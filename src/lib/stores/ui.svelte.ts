@@ -1,0 +1,40 @@
+export interface Toast {
+	id: string;
+	title: string;
+	description?: string;
+	icon?: string;
+	variant?: 'default' | 'success' | 'error' | 'info';
+	timeout?: number;
+}
+
+class UIStore {
+	toasts = $state<Toast[]>([]);
+	cmdkOpen = $state(false);
+	mobileNavOpen = $state(false);
+
+	toast(input: Omit<Toast, 'id'>) {
+		const id = Math.random().toString(36).slice(2);
+		const t: Toast = { id, timeout: 4000, variant: 'default', ...input };
+		this.toasts.push(t);
+		if (t.timeout && t.timeout > 0) {
+			setTimeout(() => this.dismiss(id), t.timeout);
+		}
+		return id;
+	}
+
+	success(title: string, description?: string) {
+		return this.toast({ title, description, variant: 'success' });
+	}
+	error(title: string, description?: string) {
+		return this.toast({ title, description, variant: 'error' });
+	}
+	info(title: string, description?: string) {
+		return this.toast({ title, description, variant: 'info' });
+	}
+
+	dismiss(id: string) {
+		this.toasts = this.toasts.filter((t) => t.id !== id);
+	}
+}
+
+export const ui = new UIStore();
