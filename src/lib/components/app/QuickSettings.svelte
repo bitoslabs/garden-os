@@ -5,15 +5,21 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import { cn } from '$lib/utils';
 	import { clickOutside } from '$lib/actions/clickOutside';
+	import { t } from '$lib/utils/i18n.svelte';
 
 	let open = $state(false);
 
 	const themePref = $derived(userPrefersMode.current);
 
 	const themeOpts = [
-		{ value: 'light', label: 'Light', icon: 'sun' },
-		{ value: 'dark', label: 'Dark', icon: 'moon' },
-		{ value: 'system', label: 'Auto', icon: 'monitor' }
+		{ value: 'light', labelKey: 'theme.light', icon: 'sun' },
+		{ value: 'dark', labelKey: 'theme.dark', icon: 'moon' },
+		{ value: 'system', labelKey: 'theme.auto', icon: 'monitor' }
+	] as const;
+
+	const languageOpts = [
+		{ value: 'en', shortLabel: 'EN', label: 'English' },
+		{ value: 'lo', shortLabel: 'LO', label: 'ລາວ' }
 	] as const;
 
 	const fontOpts = [
@@ -24,14 +30,14 @@
 	] as const;
 
 	const radiusOpts = [
-		{ value: 'sharp', label: 'Sharp' },
-		{ value: 'normal', label: 'Normal' },
-		{ value: 'soft', label: 'Soft' }
+		{ value: 'sharp', labelKey: 'theme.sharp' },
+		{ value: 'normal', labelKey: 'theme.normal' },
+		{ value: 'soft', labelKey: 'theme.soft' }
 	] as const;
 
 	const densityOpts = [
-		{ value: 'comfortable', label: 'Comfortable' },
-		{ value: 'compact', label: 'Compact' }
+		{ value: 'comfortable', labelKey: 'theme.comfortable' },
+		{ value: 'compact', labelKey: 'theme.compact' }
 	] as const;
 
 	function setTheme(v: string) {
@@ -42,18 +48,20 @@
 <div class="relative shrink-0" use:clickOutside={() => (open = false)}>
 	<button
 		class="btn-ghost flex h-10 w-10 items-center justify-center rounded-lg"
-		aria-label="Quick settings"
+		aria-label={t('header.quickSettings')}
 		onclick={() => (open = !open)}
 	>
 		<Icon name="sliders-horizontal" size={16} />
 	</button>
 
 	{#if open}
-		<div class="popover-panel fade-up motion-fast absolute top-12 right-0 z-50 w-72 rounded-2xl p-4">
+		<div
+			class="popover-panel fade-up motion-fast absolute top-12 right-0 z-50 w-72 rounded-2xl p-4"
+		>
 			<!-- Theme -->
 			<div class="mb-4">
 				<div class="text-muted-2 mb-2 text-[10px] font-semibold tracking-[0.15em] uppercase">
-					Theme
+					{t('theme.label')}
 				</div>
 				<div class="grid grid-cols-3 gap-1.5">
 					{#each themeOpts as o (o.value)}
@@ -65,7 +73,34 @@
 							onclick={() => setTheme(o.value)}
 						>
 							<Icon name={o.icon} size={14} />
-							<span class="text-[11px] font-medium">{o.label}</span>
+							<span class="text-[11px] font-medium">{t(o.labelKey)}</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<!-- Language -->
+			<div class="mb-4">
+				<div class="mb-2 flex items-center gap-2.5">
+					<Icon name="languages" size={14} class="text-muted" />
+					<span class="text-sm">{t('sec.language')}</span>
+				</div>
+				<div class="grid grid-cols-2 gap-1.5">
+					{#each languageOpts as o (o.value)}
+						<button
+							aria-label={o.label}
+							class={cn(
+								'flex items-center justify-center gap-2 rounded-lg border py-1.5 text-xs font-semibold transition',
+								settings.state.locale.lang === o.value
+									? 'border-accent bg-accent-dim text-fg'
+									: 'border-app bg-surface text-muted hover:bg-surface-2'
+							)}
+							onclick={() => settings.setLocale({ lang: o.value })}
+						>
+							<span>{o.shortLabel}</span>
+							{#if settings.state.locale.lang === o.value}
+								<Icon name="check" size={12} class="text-accent" />
+							{/if}
 						</button>
 					{/each}
 				</div>
@@ -75,7 +110,7 @@
 			<div class="mb-4">
 				<div class="mb-2 flex items-center justify-between">
 					<span class="text-muted-2 text-[10px] font-semibold tracking-[0.15em] uppercase"
-						>Accent</span
+						>{t('theme.accent')}</span
 					>
 					<span class="text-muted-2 text-[10px] capitalize"
 						>{settings.state.appearance.accentKey}</span
@@ -110,7 +145,7 @@
 				<div class="py-2">
 					<div class="mb-2 flex items-center gap-2.5">
 						<Icon name="type" size={14} class="text-muted" />
-						<span class="text-sm">Font size</span>
+						<span class="text-sm">{t('theme.fontSize')}</span>
 					</div>
 					<div class="grid grid-cols-4 gap-1.5">
 						{#each fontOpts as o (o.value)}
@@ -129,7 +164,7 @@
 				<div class="py-2">
 					<div class="mb-2 flex items-center gap-2.5">
 						<Icon name="corner-up-left" size={14} class="text-muted" />
-						<span class="text-sm">Radius</span>
+						<span class="text-sm">{t('theme.radius')}</span>
 					</div>
 					<div class="grid grid-cols-3 gap-1.5">
 						{#each radiusOpts as o (o.value)}
@@ -140,7 +175,7 @@
 										? 'border-accent bg-accent-dim text-fg'
 										: 'border-app bg-surface text-muted hover:bg-surface-2'
 								)}
-								onclick={() => settings.setRadius(o.value)}>{o.label}</button
+								onclick={() => settings.setRadius(o.value)}>{t(o.labelKey)}</button
 							>
 						{/each}
 					</div>
@@ -148,7 +183,7 @@
 				<div class="py-2">
 					<div class="mb-2 flex items-center gap-2.5">
 						<Icon name="align-vertical-justify-center" size={14} class="text-muted" />
-						<span class="text-sm">Density</span>
+						<span class="text-sm">{t('theme.density')}</span>
 					</div>
 					<div class="grid grid-cols-2 gap-1.5">
 						{#each densityOpts as o (o.value)}
@@ -159,7 +194,7 @@
 										? 'border-accent bg-accent-dim text-fg'
 										: 'border-app bg-surface text-muted hover:bg-surface-2'
 								)}
-								onclick={() => settings.setDensity(o.value)}>{o.label}</button
+								onclick={() => settings.setDensity(o.value)}>{t(o.labelKey)}</button
 							>
 						{/each}
 					</div>
@@ -167,11 +202,11 @@
 				<div class="flex items-center justify-between py-2">
 					<div class="flex items-center gap-2.5">
 						<Icon name="wifi-off" size={14} class="text-muted" />
-						<span class="text-sm">Offline mode</span>
+						<span class="text-sm">{t('sec.offlineMode')}</span>
 					</div>
 					<button
 						role="switch"
-						aria-label="Offline mode"
+						aria-label={t('sec.offlineMode')}
 						aria-checked={settings.state.sync.offlineMode}
 						class="relative h-5 w-9 rounded-full transition {settings.state.sync.offlineMode
 							? 'bg-[var(--accent)]'
@@ -189,12 +224,12 @@
 			</div>
 
 			<a
-				href="/settings/appearance"
+				href="/settings"
 				class="border-app text-accent mt-3 flex items-center justify-center gap-2 border-t pt-3 text-sm font-semibold hover:underline"
 				onclick={() => (open = false)}
 			>
 				<Icon name="settings-2" size={12} />
-				Settings
+				{t('settings.title')}
 			</a>
 		</div>
 	{/if}

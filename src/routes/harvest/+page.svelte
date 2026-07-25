@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
 	import ConfirmModal from '$lib/components/overlays/ConfirmModal.svelte';
@@ -13,6 +14,7 @@
 	import { createListControls } from '$lib/utils/list.svelte';
 	import { date, number } from '$lib/utils/format';
 	import { t } from '$lib/utils/i18n.svelte';
+	import { page } from '$app/state';
 	import type { Harvest, Unit } from '$lib/types/garden';
 
 	const qualityColor: Record<string, string> = {
@@ -29,7 +31,11 @@
 		},
 		sortOptions: () => [
 			{ key: 'harvestedAt', label: t('common.date'), value: (h) => h.harvestedAt },
-			{ key: 'crop', label: 'Crop', value: (h) => garden.cropById[h.cropId]?.name ?? '' },
+			{
+				key: 'crop',
+				label: t('plantings.crop'),
+				value: (h) => garden.cropById[h.cropId]?.name ?? ''
+			},
 			{ key: 'quantity', label: t('common.quantity'), value: (h) => h.quantity }
 		],
 		defaultSortKey: 'harvestedAt',
@@ -56,6 +62,21 @@
 		};
 		open = true;
 	}
+
+	// Deep-link from Plantings: ?planting=<id> pre-selects a ready planting + opens the modal
+	let deepLinked = $state(false);
+	$effect(() => {
+		if (deepLinked) return;
+		const id = page.url.searchParams.get('planting');
+		if (
+			typeof id === 'string' &&
+			garden.state.plantings.some((p) => p.id === id && p.stage === 'ready')
+		) {
+			deepLinked = true;
+			form = { plantingId: id, quantity: 1, unit: 'kg', quality: 'A' };
+			open = true;
+		}
+	});
 	function save() {
 		const p = garden.state.plantings.find((x) => x.id === form.plantingId);
 		if (!p) return;
@@ -82,10 +103,18 @@
 		}
 	}
 
-	const readyPlantings = $derived(garden.state.plantings.filter((p) => p.stage !== 'harvested'));
+	// Keep historically quick-advanced plantings selectable until a yield record
+	// exists, even if their stage was already set to Harvested.
+	const readyPlantings = $derived(
+		garden.state.plantings.filter(
+			(p) =>
+				p.stage !== 'harvested' ||
+				!garden.state.harvests.some((harvest) => harvest.plantingId === p.id)
+		)
+	);
 </script>
 
-<svelte:head><title>Harvest · GardenOS</title></svelte:head>
+<svelte:head><title>{t('harvest.title')} · GardenOS</title></svelte:head>
 
 <div>
 	<PageHeader
@@ -135,7 +164,59 @@
 		/>
 	{/if}
 
-	{#if controls.list.length && controls.viewMode === 'table'}
+	{#if controls.list.length && controls.viewMode === 'grid'}
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			{#each controls.list as h (h.id)}
+				<GlassCard hover class="p-5">
+					<div class="mb-4 flex items-start justify-between">
+						<div class="flex items-center gap-3">
+							<div
+								class="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-dim)]"
+							>
+								<Icon name="shopping-basket" size={16} class="text-accent" />
+							</div>
+							<div>
+								<h3 class="font-semibold">{garden.cropById[h.cropId]?.name ?? '—'}</h3>
+								<div class="text-muted text-[11px]">{garden.plotById[h.plotId]?.name ?? '—'}</div>
+							</div>
+						</div>
+						<RowActions
+							actions={[
+								[
+									{
+										label: t('crud.delete'),
+										icon: 'trash-2',
+										danger: true,
+										onSelect: () => {
+											delTarget = h.id;
+											delOpen = true;
+										}
+									}
+								]
+							]}
+						/>
+					</div>
+					<div class="mb-4 flex items-end justify-between">
+						<div>
+							<div class="text-muted mb-1 text-xs tracking-wider uppercase">
+								{t('common.quantity')}
+							</div>
+							<div class="text-xl font-semibold">
+								{number(h.quantity)}
+								{t('enums.unit.' + h.unit)}
+							</div>
+						</div>
+						<span
+							class="bg-surface-2 rounded-md px-2 py-1 text-sm font-semibold {qualityColor[
+								h.quality
+							]}">{t('harvest.grade')} {h.quality}</span
+						>
+					</div>
+					<div class="text-muted border-app border-t pt-3 text-xs">{date(h.harvestedAt)}</div>
+				</GlassCard>
+			{/each}
+		</div>
+	{:else if controls.list.length}
 		<GlassCard class="list-workspace overflow-hidden" delay={0.2}>
 			<ListToolbar
 				bind:search={controls.search}
@@ -152,11 +233,11 @@
 				<table class="w-full text-sm">
 					<thead
 						><tr class="text-muted border-app border-b text-xs tracking-wider uppercase">
-							<th class="px-5 py-3 text-left font-semibold">Crop</th>
-							<th class="px-5 py-3 text-left font-semibold">Plot</th>
-							<th class="px-5 py-3 text-right font-semibold">{t('common.quantity')}</th>
+							<SortableTh column="crop" active={controls.sortKey === 'crop'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('plantings.crop')}</SortableTh>
+							<th class="px-5 py-3 text-left font-semibold">{t('plantings.plot')}</th>
+							<SortableTh column="quantity" active={controls.sortKey === 'quantity'} direction={controls.sortDir} align="right" applySort={controls.applySort}>{t('common.quantity')}</SortableTh>
 							<th class="px-5 py-3 text-left font-semibold">{t('harvest.grade')}</th>
-							<th class="px-5 py-3 text-left font-semibold">{t('common.date')}</th>
+							<SortableTh column="harvestedAt" active={controls.sortKey === 'harvestedAt'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.date')}</SortableTh>
 							<th class="w-10 px-5 py-3"></th>
 						</tr></thead
 					>
@@ -174,7 +255,9 @@
 									</div></td
 								>
 								<td class="text-muted px-5 py-4">{garden.plotById[h.plotId]?.name ?? '—'}</td>
-								<td class="px-5 py-4 text-right font-semibold">{number(h.quantity)} {h.unit}</td>
+								<td class="px-5 py-4 text-right font-semibold"
+									>{number(h.quantity)} {t('enums.unit.' + h.unit)}</td
+								>
 								<td class="px-5 py-4 font-semibold {qualityColor[h.quality]}">{h.quality}</td>
 								<td class="text-muted px-5 py-4">{date(h.harvestedAt)}</td>
 								<td class="px-5 py-4 text-right"
@@ -235,7 +318,8 @@
 				<label class="block"
 					><span class="text-muted text-xs tracking-wider uppercase">{t('common.unit')}</span
 					><select bind:value={form.unit} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
-						>{#each ['kg', 'g', 'piece', 'bunch'] as u (u)}<option value={u}>{u}</option
+						>{#each ['kg', 'g', 'piece', 'bunch'] as u (u)}<option value={u}
+								>{t('enums.unit.' + u)}</option
 							>{/each}</select
 					></label
 				>

@@ -5,7 +5,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import SettingsSection from './SettingsSection.svelte';
-	import Toggle from './Toggle.svelte';
+	import Toggle from '$lib/components/ui/Toggle.svelte';
 
 	let newUrl = $state('');
 	const status = $state<Record<string, 'connected' | 'connecting' | 'offline'>>({});

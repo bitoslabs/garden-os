@@ -7,13 +7,15 @@
 		hover = false,
 		class: className,
 		delay = 0,
-		style = ''
+		style = '',
+		...rest
 	}: {
 		children?: import('svelte').Snippet;
 		hover?: boolean;
 		class?: string;
 		delay?: number;
 		style?: string;
+		[key: string]: any;
 	} = $props();
 
 	const delayClass = $derived(
@@ -24,6 +26,7 @@
 <div
 	class={cn('glass fade-up rounded-2xl', hover && 'stat-card', delayClass, className)}
 	style={delay ? `--motion-delay: ${delay}s; ${style}` : style}
+	{...rest}
 >
 	{@render children?.()}
 </div>

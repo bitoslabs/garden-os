@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
 	import ConfirmModal from '$lib/components/overlays/ConfirmModal.svelte';
@@ -36,7 +37,7 @@
 		sortOptions: () => [
 			{ key: 'name', label: t('common.name'), value: (i) => i.name },
 			{ key: 'category', label: t('common.type'), value: (i) => i.category },
-			{ key: 'stock', label: 'Stock', value: (i) => i.stock }
+			{ key: 'stock', label: t('inventory.stock'), value: (i) => i.stock }
 		],
 		defaultSortKey: 'name',
 		defaultViewMode: 'table',
@@ -106,7 +107,7 @@
 	}
 </script>
 
-<svelte:head><title>Inventory · GardenOS</title></svelte:head>
+<svelte:head><title>{t('inventory.title')} · GardenOS</title></svelte:head>
 
 <div>
 	<PageHeader
@@ -129,14 +130,18 @@
 			><div class="text-muted mb-1 text-xs tracking-wider uppercase">
 				{t('inventory.totalValue')}
 			</div>
-			<AnimatedMetric value={totalValue} prefix="$" /></GlassCard
+			<div class="display-font text-2xl font-bold tabular-nums">
+				{currency(totalValue, settings.state.locale.currency, lang)}
+			</div></GlassCard
 		>
 		<GlassCard class="p-4" delay={0.15}
 			><div class="text-muted mb-1 text-xs tracking-wider uppercase">{t('inventory.lowStock')}</div>
 			<AnimatedMetric value={garden.lowStockItems.length} /></GlassCard
 		>
 		<GlassCard class="p-4" delay={0.2}
-			><div class="text-muted mb-1 text-xs tracking-wider uppercase">Categories</div>
+			><div class="text-muted mb-1 text-xs tracking-wider uppercase">
+				{t('inventory.categories')}
+			</div>
 			<AnimatedMetric
 				value={new Set(garden.state.inventory.map((i) => i.category)).size}
 			/></GlassCard
@@ -175,9 +180,9 @@
 				<table class="w-full text-sm">
 					<thead
 						><tr class="text-muted border-app border-b text-xs tracking-wider uppercase">
-							<th class="px-5 py-3 text-left font-semibold">{t('common.name')}</th>
-							<th class="px-5 py-3 text-left font-semibold">{t('common.type')}</th>
-							<th class="px-5 py-3 text-right font-semibold">Stock</th>
+							<SortableTh column="name" active={controls.sortKey === 'name'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.name')}</SortableTh>
+							<SortableTh column="category" active={controls.sortKey === 'category'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.type')}</SortableTh>
+							<SortableTh column="stock" active={controls.sortKey === 'stock'} direction={controls.sortDir} align="right" applySort={controls.applySort}>{t('inventory.stock')}</SortableTh>
 							<th class="px-5 py-3 text-right font-semibold">{t('inventory.cost')}</th>
 							<th class="px-5 py-3 text-right font-semibold">{t('inventory.value')}</th>
 							<th class="w-10 px-5 py-3"></th>
@@ -194,13 +199,15 @@
 										<div>
 											<div class="font-semibold">{item.name}</div>
 											{#if item.stock <= item.reorderLevel}<div class="text-warning text-[11px]">
-													Low stock
+													{t('inventory.lowStock')}
 												</div>{/if}
 										</div>
 									</div></td
 								>
-								<td class="text-muted px-5 py-4 capitalize">{item.category}</td>
-								<td class="px-5 py-4 text-right">{number(item.stock, lang)} {item.unit}</td>
+								<td class="text-muted px-5 py-4">{t('enums.inputCat.' + item.category)}</td>
+								<td class="px-5 py-4 text-right"
+									>{number(item.stock, lang)} {t('enums.unit.' + item.unit)}</td
+								>
 								<td class="text-muted px-5 py-4 text-right"
 									>{currency(item.costPerUnit, item.currency, lang)}</td
 								>
@@ -257,11 +264,12 @@
 						/>
 					</div>
 					<h3 class="mb-1 text-lg font-semibold">{item.name}</h3>
-					<div class="text-muted mb-4 text-xs capitalize">{item.category}</div>
+					<div class="text-muted mb-4 text-xs">{t('enums.inputCat.' + item.category)}</div>
 					<div class="mb-2 flex items-baseline justify-between">
-						<span class="text-muted text-xs">In stock</span><span
+						<span class="text-muted text-xs">{t('inventory.inStock')}</span><span
 							class="display-font text-xl font-bold"
-							>{number(item.stock, lang)} <span class="text-muted text-sm">{item.unit}</span></span
+							>{number(item.stock, lang)}
+							<span class="text-muted text-sm">{t('enums.unit.' + item.unit)}</span></span
 						>
 					</div>
 					<div class="bg-surface-2 mb-2 h-1.5 overflow-hidden rounded-full">
@@ -275,8 +283,11 @@
 					<div
 						class="text-muted border-app flex items-center justify-between border-t pt-3 text-xs"
 					>
-						<span>{currency(item.costPerUnit, item.currency, lang)} / {item.unit}</span><span
-							class="font-semibold"
+						<span
+							>{currency(item.costPerUnit, item.currency, lang)} / {t(
+								'enums.unit.' + item.unit
+							)}</span
+						><span class="font-semibold"
 							>{currency(item.stock * item.costPerUnit, item.currency, lang)}</span
 						>
 					</div>
@@ -308,32 +319,34 @@
 			<div class="grid grid-cols-2 gap-4">
 				<label class="block"
 					><span class="text-muted text-xs tracking-wider uppercase">{t('common.type')}</span
-					><select
-						bind:value={form.category}
-						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5 capitalize"
+					><select bind:value={form.category} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
 						>{#each ['seed', 'fertilizer', 'pesticide', 'soil', 'tool'] as c (c)}<option value={c}
-								>{c}</option
+								>{t('enums.inputCat.' + c)}</option
 							>{/each}</select
 					></label
 				>
 				<label class="block"
 					><span class="text-muted text-xs tracking-wider uppercase">{t('common.unit')}</span
 					><select bind:value={form.unit} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
-						>{#each ['kg', 'g', 'piece', 'bunch', 'liter'] as u (u)}<option value={u}>{u}</option
+						>{#each ['kg', 'g', 'piece', 'bunch', 'liter'] as u (u)}<option value={u}
+								>{t('enums.unit.' + u)}</option
 							>{/each}</select
 					></label
 				>
 			</div>
 			<div class="grid grid-cols-2 gap-4">
 				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">Stock</span><input
+					><span class="text-muted text-xs tracking-wider uppercase">{t('inventory.stock')}</span
+					><input
 						bind:value={form.stock}
 						type="number"
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
 					/></label
 				>
 				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">Reorder level</span><input
+					><span class="text-muted text-xs tracking-wider uppercase"
+						>{t('inventory.reorderLevel')}</span
+					><input
 						bind:value={form.reorderLevel}
 						type="number"
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
@@ -343,7 +356,7 @@
 			<div class="grid grid-cols-2 gap-4">
 				<label class="block"
 					><span class="text-muted text-xs tracking-wider uppercase"
-						>{t('inventory.cost')} / {form.unit}</span
+						>{t('inventory.cost')} / {t('enums.unit.' + form.unit)}</span
 					><input
 						bind:value={form.costPerUnit}
 						type="number"
@@ -352,7 +365,8 @@
 					/></label
 				>
 				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">Currency</span><input
+					><span class="text-muted text-xs tracking-wider uppercase">{t('inventory.currency')}</span
+					><input
 						bind:value={form.currency}
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
 					/></label

@@ -11,6 +11,7 @@
 				'glass fade-up motion-fast pointer-events-auto flex items-start gap-3 rounded-xl p-4',
 				toast.variant === 'success' && 'border-l-2 border-l-[var(--positive)]',
 				toast.variant === 'error' && 'border-l-2 border-l-[var(--negative)]',
+				toast.variant === 'warning' && 'border-l-2 border-l-[var(--warning)]',
 				toast.variant === 'info' && 'border-l-2 border-l-[var(--info)]'
 			)}
 			role="alert"

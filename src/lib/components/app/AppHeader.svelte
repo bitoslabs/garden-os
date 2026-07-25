@@ -5,16 +5,19 @@
 	import QuickSettings from './QuickSettings.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
+	import { t } from '$lib/utils/i18n.svelte';
 	import { goto } from '$app/navigation';
 	import { clickOutside } from '$lib/actions/clickOutside';
 
 	let menuOpen = $state(false);
 
 	const identity = $derived(settings.state.identity);
-	const displayName = $derived(identity.name?.trim() || 'Anonymous farmer');
+	const rawName = $derived(identity.name?.trim() ?? '');
+	const isAnonymous = $derived(!rawName);
+	const displayName = $derived(rawName || t('account.anonymous'));
 	const displayPicture = $derived(identity.picture);
 	const initials = $derived(
-		displayName === 'Anonymous farmer'
+		isAnonymous
 			? 'AN'
 			: displayName
 					.split(/\s+/)
@@ -40,14 +43,14 @@
 >
 	<button
 		class="btn-ghost flex h-10 w-10 shrink-0 items-center justify-center rounded-lg md:hidden"
-		aria-label="Open menu"
+		aria-label={t('header.openMenu')}
 		onclick={() => (ui.mobileNavOpen = true)}
 	>
 		<Icon name="menu" size={16} />
 	</button>
 
 	<div class="md:hidden">
-		<a href="/" aria-label="GardenOS home"><AppLogo size={28} compact /></a>
+		<a href="/" aria-label={t('header.home')}><AppLogo size={28} compact /></a>
 	</div>
 
 	<button
@@ -55,13 +58,13 @@
 		onclick={() => (ui.cmdkOpen = true)}
 	>
 		<Icon name="search" size={14} class="text-muted-2 absolute top-1/2 left-4 -translate-y-1/2" />
-		<span class="flex-1">Search plots, crops, tasks…</span>
+		<span class="flex-1">{t('header.searchPlaceholder')}</span>
 		<kbd class="bg-surface-2 text-muted rounded px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
 	</button>
 
 	<button
 		class="btn-ghost ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-lg sm:hidden"
-		aria-label="Search"
+		aria-label={t('header.search')}
 		onclick={() => (ui.cmdkOpen = true)}
 	>
 		<Icon name="search" size={16} />
@@ -73,7 +76,7 @@
 
 		<button
 			class="btn-ghost relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-			aria-label="Notifications"
+			aria-label={t('header.notifications')}
 		>
 			<Icon name="bell" size={14} />
 			<span class="notif-dot"></span>
@@ -86,14 +89,16 @@
 				href="/login"
 				class="btn-ghost hidden items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium lg:flex"
 			>
-				<Icon name="log-in" size={12} />Sign in
+				<Icon name="log-in" size={12} />{t('header.signIn')}
 			</a>
 			<a
 				href="/register"
 				class="btn-accent flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold"
 			>
 				<Icon name="user-plus" size={12} />
-				<span class="hidden sm:inline">Get started</span><span class="sm:hidden">Start</span>
+				<span class="hidden sm:inline">{t('header.getStarted')}</span><span class="sm:hidden"
+					>{t('header.start')}</span
+				>
 			</a>
 		{:else}
 			<div class="relative shrink-0" use:clickOutside={() => (menuOpen = false)}>
@@ -104,7 +109,7 @@
 					{#if settings.locked}
 						<div
 							class="flex h-8 w-8 items-center justify-center rounded-full bg-[rgba(251,191,36,0.15)]"
-							title="Identity locked"
+							title={t('account.lockedHint')}
 						>
 							<Icon name="lock" size={12} class="text-warning" />
 						</div>
@@ -134,20 +139,20 @@
 							class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
 							onclick={() => nav(`/u/${settings.npub}`)}
 						>
-							<Icon name="external-link" size={14} class="text-muted" />Public profile
+							<Icon name="external-link" size={14} class="text-muted" />{t('account.publicProfile')}
 						</button>
 						<button
 							class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
 							onclick={() => nav('/settings/account')}
 						>
-							<Icon name="settings" size={14} class="text-muted" />Settings
+							<Icon name="settings" size={14} class="text-muted" />{t('account.settings')}
 						</button>
 						{#if settings.locked}
 							<button
 								class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
 								onclick={() => nav('/settings/account')}
 							>
-								<Icon name="lock-open" size={14} class="text-muted" />Unlock identity
+								<Icon name="lock-open" size={14} class="text-muted" />{t('account.unlock')}
 							</button>
 						{:else if canLock}
 							<button
@@ -157,7 +162,7 @@
 									menuOpen = false;
 								}}
 							>
-								<Icon name="lock" size={14} class="text-muted" />Lock identity
+								<Icon name="lock" size={14} class="text-muted" />{t('account.lock')}
 							</button>
 						{/if}
 						<div class="my-1 h-px bg-[var(--border)]"></div>
@@ -168,7 +173,7 @@
 								menuOpen = false;
 							}}
 						>
-							<Icon name="log-out" size={14} />Sign out
+							<Icon name="log-out" size={14} />{t('account.signOut')}
 						</button>
 					</div>
 				{/if}

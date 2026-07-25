@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
 	import ConfirmModal from '$lib/components/overlays/ConfirmModal.svelte';
@@ -30,8 +31,8 @@
 			c.species.toLowerCase().includes(q),
 		sortOptions: () => [
 			{ key: 'name', label: t('common.name'), value: (c) => c.name },
-			{ key: 'family', label: 'Family', value: (c) => c.family },
-			{ key: 'days', label: 'Days to maturity', value: (c) => c.daysToMaturity }
+			{ key: 'family', label: t('crops.family'), value: (c) => c.family },
+			{ key: 'days', label: t('crops.daysToMaturity'), value: (c) => c.daysToMaturity }
 		],
 		defaultSortKey: 'name',
 		defaultViewMode: 'grid',
@@ -102,7 +103,7 @@
 	}
 </script>
 
-<svelte:head><title>Crops · GardenOS</title></svelte:head>
+<svelte:head><title>{t('crops.title')} · GardenOS</title></svelte:head>
 
 <div>
 	<PageHeader
@@ -126,7 +127,7 @@
 			<AnimatedMetric value={garden.state.crops.length} />
 		</GlassCard>
 		<GlassCard class="p-4" delay={0.1}>
-			<div class="text-muted mb-1 text-xs tracking-wider uppercase">Families</div>
+			<div class="text-muted mb-1 text-xs tracking-wider uppercase">{t('crops.families')}</div>
 			<AnimatedMetric value={new Set(garden.state.crops.map((c) => c.family)).size} />
 		</GlassCard>
 		<GlassCard class="p-4" delay={0.15}>
@@ -183,18 +184,18 @@
 								''}">{crop.family || '—'}</span
 						>
 						<span class="bg-surface-2 text-muted rounded-md px-2 py-0.5 text-[11px]"
-							>{crop.daysToMaturity}d</span
+							>{crop.daysToMaturity}{t('crops.days')}</span
 						>
 						{#each crop.season as s (s)}<span
 								class="bg-surface-2 text-muted rounded-md px-2 py-0.5 text-[11px] capitalize"
-								>{s}</span
+								>{t('enums.season.' + s)}</span
 							>{/each}
 					</div>
 					<div
 						class="text-muted border-app flex items-center justify-between border-t pt-3 text-xs"
 					>
-						<span>{crop.spacingCm} cm spacing</span>
-						<span class="text-accent">{plantingCount(crop.id)} plantings</span>
+						<span>{t('crops.cmSpacing', { n: crop.spacingCm })}</span>
+						<span class="text-accent">{plantingCount(crop.id)} {t('crops.plantings')}</span>
 					</div>
 				</GlassCard>
 			{/each}
@@ -216,10 +217,10 @@
 				<table class="w-full text-sm">
 					<thead
 						><tr class="text-muted border-app border-b text-xs tracking-wider uppercase">
-							<th class="px-5 py-3 text-left font-semibold">{t('common.name')}</th>
-							<th class="px-5 py-3 text-left font-semibold">Family</th>
-							<th class="px-5 py-3 text-right font-semibold">Days</th>
-							<th class="px-5 py-3 text-left font-semibold">Season</th>
+							<SortableTh column="name" active={controls.sortKey === 'name'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.name')}</SortableTh>
+							<SortableTh column="family" active={controls.sortKey === 'family'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('crops.family')}</SortableTh>
+							<SortableTh column="days" active={controls.sortKey === 'days'} direction={controls.sortDir} align="right" applySort={controls.applySort}>{t('crops.days')}</SortableTh>
+							<th class="px-5 py-3 text-left font-semibold">{t('crops.season')}</th>
 							<th class="w-10 px-5 py-3"></th>
 						</tr></thead
 					>
@@ -234,7 +235,9 @@
 									>{crop.family || '—'}</td
 								>
 								<td class="px-5 py-4 text-right">{crop.daysToMaturity}</td>
-								<td class="text-muted px-5 py-4 capitalize">{crop.season.join(', ')}</td>
+								<td class="text-muted px-5 py-4 capitalize"
+									>{crop.season.map((s) => t('enums.season.' + s)).join(', ')}</td
+								>
 								<td class="px-5 py-4 text-right"
 									><RowActions
 										actions={[
@@ -284,13 +287,15 @@
 			>
 			<div class="grid grid-cols-2 gap-4">
 				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">Species</span><input
+					><span class="text-muted text-xs tracking-wider uppercase">{t('crops.species')}</span
+					><input
 						bind:value={form.species}
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
 					/></label
 				>
 				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">Family</span><input
+					><span class="text-muted text-xs tracking-wider uppercase">{t('crops.family')}</span
+					><input
 						bind:value={form.family}
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
 					/></label
@@ -298,14 +303,17 @@
 			</div>
 			<div class="grid grid-cols-2 gap-4">
 				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">Days to maturity</span><input
+					><span class="text-muted text-xs tracking-wider uppercase"
+						>{t('crops.daysToMaturity')}</span
+					><input
 						bind:value={form.daysToMaturity}
 						type="number"
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
 					/></label
 				>
 				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">Spacing (cm)</span><input
+					><span class="text-muted text-xs tracking-wider uppercase">{t('crops.spacingCm')}</span
+					><input
 						bind:value={form.spacingCm}
 						type="number"
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
@@ -313,7 +321,7 @@
 				>
 			</div>
 			<label class="block"
-				><span class="text-muted text-xs tracking-wider uppercase">Seasons</span>
+				><span class="text-muted text-xs tracking-wider uppercase">{t('crops.seasons')}</span>
 				<div class="mt-1 flex gap-2">
 					<label class="flex items-center gap-2 text-sm"
 						><input
@@ -326,7 +334,8 @@
 									: form.season.filter((s) => s !== 'wet');
 							}}
 							class="accent-[var(--accent)]"
-						/>Wet</label
+						/>
+						{t('enums.season.wet')}</label
 					>
 					<label class="flex items-center gap-2 text-sm"
 						><input
@@ -339,7 +348,8 @@
 									: form.season.filter((s) => s !== 'dry');
 							}}
 							class="accent-[var(--accent)]"
-						/>Dry</label
+						/>
+						{t('enums.season.dry')}</label
 					>
 				</div>
 			</label>

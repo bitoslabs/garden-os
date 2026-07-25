@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
 	import ConfirmModal from '$lib/components/overlays/ConfirmModal.svelte';
@@ -235,10 +236,10 @@
 				<table class="w-full text-sm">
 					<thead>
 						<tr class="text-muted border-app border-b text-xs tracking-wider uppercase">
-							<th class="px-5 py-3 text-left font-semibold">{t('common.name')}</th>
-							<th class="px-5 py-3 text-left font-semibold">{t('common.type')}</th>
-							<th class="px-5 py-3 text-right font-semibold">{t('land.area')}</th>
-							<th class="px-5 py-3 text-left font-semibold">{t('land.zone')}</th>
+							<SortableTh column="name" active={controls.sortKey === 'name'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.name')}</SortableTh>
+							<SortableTh column="type" active={controls.sortKey === 'type'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.type')}</SortableTh>
+							<SortableTh column="area" active={controls.sortKey === 'area'} direction={controls.sortDir} align="right" applySort={controls.applySort}>{t('land.area')}</SortableTh>
+							<SortableTh column="zone" active={controls.sortKey === 'zone'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('land.zone')}</SortableTh>
 							<th class="px-5 py-3 text-left font-semibold">{t('land.soilType')}</th>
 							<th class="px-5 py-3 text-left font-semibold">{t('land.activeCrops')}</th>
 							<th class="w-10 px-5 py-3"></th>
@@ -330,9 +331,9 @@
 						bind:value={form.sunExposure}
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
 					>
-						<option value="full">Full sun</option>
-						<option value="partial">Partial shade</option>
-						<option value="shade">Shade</option>
+						<option value="full">{t('land.fullSun')}</option>
+						<option value="partial">{t('land.partialShade')}</option>
+						<option value="shade">{t('land.shade')}</option>
 					</select>
 				</label>
 			</div>

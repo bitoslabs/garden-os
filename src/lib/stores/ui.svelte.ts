@@ -3,7 +3,7 @@ export interface Toast {
 	title: string;
 	description?: string;
 	icon?: string;
-	variant?: 'default' | 'success' | 'error' | 'info';
+	variant?: 'default' | 'success' | 'error' | 'warning' | 'info';
 	timeout?: number;
 }
 
@@ -30,6 +30,9 @@ class UIStore {
 	}
 	info(title: string, description?: string) {
 		return this.toast({ title, description, variant: 'info' });
+	}
+	warn(title: string, description?: string) {
+		return this.toast({ title, description, variant: 'warning' });
 	}
 
 	dismiss(id: string) {

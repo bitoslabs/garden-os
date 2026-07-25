@@ -8,7 +8,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
 	import SettingsSection from './SettingsSection.svelte';
-	import Toggle from './Toggle.svelte';
+	import Toggle from '$lib/components/ui/Toggle.svelte';
 
 	let confirmReset = $state(false);
 

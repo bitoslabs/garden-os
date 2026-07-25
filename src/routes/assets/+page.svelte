@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
 	import ConfirmModal from '$lib/components/overlays/ConfirmModal.svelte';
@@ -40,7 +41,12 @@
 		sortOptions: () => [
 			{ key: 'name', label: t('common.name'), value: (a) => a.name },
 			{ key: 'category', label: t('common.type'), value: (a) => a.category },
-			{ key: 'value', label: 'Value', value: (a) => a.currentValue ?? a.purchaseCost ?? 0 }
+			{ key: 'status', label: t('common.status'), value: (a) => a.status },
+			{
+				key: 'value',
+				label: t('common.value'),
+				value: (a) => a.currentValue ?? a.purchaseCost ?? 0
+			}
 		],
 		defaultSortKey: 'name',
 		defaultViewMode: 'grid',
@@ -118,7 +124,7 @@
 	}
 </script>
 
-<svelte:head><title>Assets · GardenOS</title></svelte:head>
+<svelte:head><title>{t('assets.title')} · GardenOS</title></svelte:head>
 
 <div>
 	<PageHeader
@@ -132,22 +138,24 @@
 			>{/snippet}
 	</PageHeader>
 
-	<div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
-		<GlassCard class="p-4" delay={0.05}
+	<div class="mb-10 grid grid-cols-2 gap-5 md:grid-cols-4">
+		<GlassCard class="p-5" delay={0.05}
 			><div class="text-muted mb-1 text-xs tracking-wider uppercase">{t('assets.total')}</div>
 			<AnimatedMetric value={garden.state.assets.length} /></GlassCard
 		>
-		<GlassCard class="p-4" delay={0.1}
+		<GlassCard class="p-5" delay={0.1}
 			><div class="text-muted mb-1 text-xs tracking-wider uppercase">{t('assets.value')}</div>
-			<AnimatedMetric value={garden.assetValue} prefix="$" /></GlassCard
+			<div class="display-font text-2xl font-bold tabular-nums">
+				{currency(garden.assetValue, settings.state.locale.currency, lang)}
+			</div></GlassCard
 		>
-		<GlassCard class="p-4" delay={0.15}
+		<GlassCard class="p-5" delay={0.15}
 			><div class="text-muted mb-1 text-xs tracking-wider uppercase">{t('assets.active')}</div>
 			<AnimatedMetric
 				value={garden.state.assets.filter((a) => a.status === 'active').length}
 			/></GlassCard
 		>
-		<GlassCard class="p-4" delay={0.2}
+		<GlassCard class="p-5" delay={0.2}
 			><div class="text-muted mb-1 text-xs tracking-wider uppercase">{t('assets.maintenance')}</div>
 			<AnimatedMetric value={garden.maintenanceDue.length} /></GlassCard
 		>
@@ -196,17 +204,18 @@
 					<h3 class="mb-0.5 text-lg font-semibold">{a.name}</h3>
 					<div class="mb-4 flex flex-wrap items-center gap-2">
 						<span class="bg-surface-2 text-muted rounded-md px-2 py-0.5 text-[11px] capitalize"
-							>{a.category}</span
+							>{t('enums.assetCat.' + a.category)}</span
 						><span
 							class="bg-surface-2 rounded-md px-2 py-0.5 text-[11px] capitalize {statusColor[
 								a.status
-							]}">{a.status}</span
+							]}">{t('enums.assetStatus.' + a.status)}</span
 						>
 					</div>
 					<div
 						class="text-muted border-app flex items-center justify-between border-t pt-3 text-xs"
 					>
-						<span class="capitalize">{a.condition}</span><span class="text-accent font-semibold"
+						<span class="capitalize">{t('enums.assetCondition.' + a.condition)}</span><span
+							class="text-accent font-semibold"
 							>{currency(a.currentValue ?? a.purchaseCost ?? 0, a.currency, lang)}</span
 						>
 					</div>
@@ -230,10 +239,34 @@
 				<table class="w-full text-sm">
 					<thead
 						><tr class="text-muted border-app border-b text-xs tracking-wider uppercase">
-							<th class="px-5 py-3 text-left font-semibold">{t('common.name')}</th>
-							<th class="px-5 py-3 text-left font-semibold">Type</th>
-							<th class="px-5 py-3 text-left font-semibold">Status</th>
-							<th class="px-5 py-3 text-right font-semibold">Value</th>
+							<SortableTh
+								column="name"
+								active={controls.sortKey === 'name'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('common.name')}</SortableTh
+							>
+							<SortableTh
+								column="category"
+								active={controls.sortKey === 'category'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('common.type')}</SortableTh
+							>
+							<SortableTh
+								column="status"
+								active={controls.sortKey === 'status'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('common.status')}</SortableTh
+							>
+							<SortableTh
+								column="value"
+								active={controls.sortKey === 'value'}
+								direction={controls.sortDir}
+								align="right"
+								applySort={controls.applySort}>{t('common.value')}</SortableTh
+							>
 							<th class="w-10 px-5 py-3"></th>
 						</tr></thead
 					>
@@ -248,8 +281,10 @@
 										<span class="font-semibold">{a.name}</span>
 									</div></td
 								>
-								<td class="text-muted px-5 py-4 capitalize">{a.category}</td>
-								<td class="px-5 py-4 capitalize {statusColor[a.status]}">{a.status}</td>
+								<td class="text-muted px-5 py-4 capitalize">{t('enums.assetCat.' + a.category)}</td>
+								<td class="px-5 py-4 capitalize {statusColor[a.status]}"
+									>{t('enums.assetStatus.' + a.status)}</td
+								>
 								<td class="px-5 py-4 text-right font-semibold"
 									>{currency(a.currentValue ?? a.purchaseCost ?? 0, a.currency, lang)}</td
 								>
@@ -306,16 +341,17 @@
 						bind:value={form.category}
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5 capitalize"
 						>{#each ['equipment', 'vehicle', 'building', 'tool', 'irrigation', 'other'] as c (c)}<option
-								value={c}>{c}</option
+								value={c}>{t('enums.assetCat.' + c)}</option
 							>{/each}</select
 					></label
 				>
 				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">Status</span><select
+					><span class="text-muted text-xs tracking-wider uppercase">{t('common.status')}</span
+					><select
 						bind:value={form.status}
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5 capitalize"
 						>{#each ['active', 'maintenance', 'retired', 'lost'] as s (s)}<option value={s}
-								>{s}</option
+								>{t('enums.assetStatus.' + s)}</option
 							>{/each}</select
 					></label
 				>
@@ -329,7 +365,9 @@
 					/></label
 				>
 				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">Current value</span><input
+					><span class="text-muted text-xs tracking-wider uppercase"
+						>{t('assets.currentValue')}</span
+					><input
 						bind:value={form.currentValue}
 						type="number"
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"

@@ -23,6 +23,27 @@
 		high: 'text-negative'
 	};
 
+	const priorityStyles: Record<TaskPriority, { dot: string; active: string; idle: string }> = {
+		low: {
+			dot: 'bg-muted-2',
+			active: 'border-app bg-surface-2 text-fg',
+			idle: 'text-muted'
+		},
+		medium: {
+			dot: 'bg-warning',
+			active: 'border-[rgba(251,191,36,0.45)] bg-[rgba(251,191,36,0.12)] text-warning',
+			idle: 'text-muted'
+		},
+		high: {
+			dot: 'bg-negative',
+			active: 'border-[rgba(248,113,113,0.45)] bg-[rgba(248,113,113,0.12)] text-negative',
+			idle: 'text-muted'
+		}
+	};
+	const PRIORITIES: TaskPriority[] = ['low', 'medium', 'high'];
+
+	const openCount = $derived(garden.state.tasks.filter((tk) => tk.status !== 'done').length);
+
 	function tasksByStatus(status: TaskStatus): Task[] {
 		return garden.state.tasks.filter((tk) => tk.status === status);
 	}
@@ -100,13 +121,13 @@
 	}
 </script>
 
-<svelte:head><title>Tasks · GardenOS</title></svelte:head>
+<svelte:head><title>{t('tasks.title')} · GardenOS</title></svelte:head>
 
 <div>
 	<PageHeader
 		eyebrow={t('navGroups.operations')}
 		title={t('tasks.title')}
-		subtitle={t('tasks.subtitle')}
+		subtitle={t('tasks.subtitle', { n: openCount })}
 	>
 		{#snippet actions()}
 			<button
@@ -134,7 +155,7 @@
 								<h3 class="text-sm leading-snug font-semibold">{tk.title}</h3>
 								<button
 									class="text-muted-2 hover:text-fg shrink-0"
-									aria-label="Edit"
+									aria-label={t('common.edit')}
 									onclick={() => openEdit(tk)}
 								>
 									<Icon name="pencil" size={12} />
@@ -145,12 +166,14 @@
 								</p>{/if}
 							<div class="mb-3 flex flex-wrap items-center gap-2 text-[11px]">
 								<span
-									class="bg-surface-2 rounded-md px-1.5 py-0.5 capitalize {priorityColor[
+									class="bg-surface-2 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 {priorityColor[
 										tk.priority
-									]}">{tk.priority}</span
+									]}"
+									><span class="h-1.5 w-1.5 rounded-full {priorityStyles[tk.priority].dot}"
+									></span>{t('enums.priority.' + tk.priority)}</span
 								>
-								<span class="bg-surface-2 text-muted rounded-md px-1.5 py-0.5 capitalize"
-									>{tk.category}</span
+								<span class="bg-surface-2 text-muted rounded-md px-1.5 py-0.5"
+									>{t('enums.taskCat.' + tk.category)}</span
 								>
 								{#if tk.assignee}<span class="text-muted">@{tk.assignee}</span>{/if}
 							</div>
@@ -163,12 +186,12 @@
 										<button
 											class="text-accent text-[11px] font-medium hover:underline"
 											onclick={() => move(tk, tk.status === 'todo' ? 'in_progress' : 'done')}
-											>Advance →</button
+											>{t('tasks.advance')} →</button
 										>
 									{/if}
 									<button
 										class="text-muted-2 hover:text-negative ml-1"
-										aria-label="Delete"
+										aria-label={t('common.delete')}
 										onclick={() => {
 											delTarget = tk.id;
 											delOpen = true;
@@ -181,7 +204,9 @@
 						</GlassCard>
 					{/each}
 					{#if !tasksByStatus(col.status).length}
-						<div class="glass text-muted-2 rounded-xl p-6 text-center text-xs">No tasks</div>
+						<div class="glass text-muted-2 rounded-xl p-6 text-center text-xs">
+							{t('tasks.nothing')}
+						</div>
 					{/if}
 				</div>
 			{/each}
@@ -216,27 +241,32 @@
 					rows="2"
 					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"></textarea></label
 			>
-			<div class="grid grid-cols-2 gap-4">
-				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">{t('common.type')}</span>
-					<select
-						bind:value={form.category}
-						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5 capitalize"
-					>
-						{#each ['planting', 'irrigation', 'harvest', 'pest', 'maintenance', 'other'] as c (c)}<option
-								value={c}>{c}</option
-							>{/each}
-					</select>
-				</label>
-				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">{t('tasks.priority')}</span>
-					<select
-						bind:value={form.priority}
-						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5 capitalize"
-					>
-						{#each ['low', 'medium', 'high'] as p (p)}<option value={p}>{p}</option>{/each}
-					</select>
-				</label>
+			<label class="block"
+				><span class="text-muted text-xs tracking-wider uppercase">{t('common.type')}</span><select
+					bind:value={form.category}
+					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+					>{#each ['planting', 'irrigation', 'harvest', 'pest', 'maintenance', 'other'] as c (c)}<option
+							value={c}>{t('enums.taskCat.' + c)}</option
+						>{/each}</select
+				></label
+			>
+			<div>
+				<span class="text-muted text-xs tracking-wider uppercase">{t('tasks.priority')}</span>
+				<div class="mt-1.5 flex gap-2" role="radiogroup" aria-label={t('tasks.priority')}>
+					{#each PRIORITIES as p (p)}<button
+							type="button"
+							role="radio"
+							aria-checked={form.priority === p}
+							onclick={() => (form.priority = p)}
+							class="flex flex-1 items-center justify-center gap-1.5 rounded-lg border px-3 py-2.5 text-sm font-medium transition {form.priority ===
+							p
+								? priorityStyles[p].active
+								: 'border-app ' + priorityStyles[p].idle}"
+							><span class="h-2 w-2 rounded-full {priorityStyles[p].dot}"></span>{t(
+								'enums.priority.' + p
+							)}</button
+						>{/each}
+				</div>
 			</div>
 			<div class="grid grid-cols-2 gap-4">
 				<label class="block"
@@ -248,7 +278,8 @@
 					/></label
 				>
 				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">Assignee</span><input
+					><span class="text-muted text-xs tracking-wider uppercase">{t('tasks.assignee')}</span
+					><input
 						bind:value={form.assignee}
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
 					/></label
@@ -256,13 +287,13 @@
 			</div>
 			{#if editingId}
 				<label class="block"
-					><span class="text-muted text-xs tracking-wider uppercase">Status</span>
+					><span class="text-muted text-xs tracking-wider uppercase">{t('common.status')}</span>
 					<select
 						bind:value={form.status}
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5 capitalize"
 					>
 						{#each ['todo', 'in_progress', 'done'] as s (s)}<option value={s}
-								>{s.replace('_', ' ')}</option
+								>{t(s === 'in_progress' ? 'tasks.inProgress' : 'tasks.' + s)}</option
 							>{/each}
 					</select>
 				</label>

@@ -19,6 +19,7 @@ import type {
 	LivestockMovement
 } from '$lib/types/garden';
 import { emptyState } from '$lib/utils/emptyState';
+import { financeCategoryLabel } from '$lib/utils/i18n.svelte';
 import {
 	plotEvent,
 	cropEvent,
@@ -149,8 +150,8 @@ function buildActivity(state: GardenState): ActivityItem[] {
 		items.push({
 			id: `act_f_${f.id}`,
 			kind: 'finance',
-			title: f.description ?? f.category,
-			detail: `${formatRel(f.date)} · ${f.category}`,
+			title: f.description ?? financeCategoryLabel(f.category),
+			detail: `${formatRel(f.date)} · ${financeCategoryLabel(f.category)}`,
 			amount: f.amount,
 			positive: f.type === 'income',
 			at: f.date,
@@ -500,7 +501,7 @@ class GardenStore {
 			const finance: FinanceRecord = {
 				id: newId('f'),
 				type: input.type === 'sale' ? 'income' : 'expense',
-				category: input.type === 'sale' ? 'Livestock sale' : 'Livestock',
+				category: input.type === 'sale' ? 'livestockSale' : 'livestock',
 				amount,
 				currency: input.currency || 'USD',
 				date: input.date,

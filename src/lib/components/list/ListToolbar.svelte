@@ -14,7 +14,8 @@
 		applySort,
 		setViewMode,
 		delay = 0,
-		class: className
+		class: className,
+		children
 	}: {
 		search?: string;
 		sortKey?: string;
@@ -27,6 +28,7 @@
 		setViewMode?: (mode: 'grid' | 'table') => void;
 		delay?: number;
 		class?: string;
+		children?: import('svelte').Snippet;
 	} = $props();
 </script>
 
@@ -47,6 +49,7 @@
 		/>
 	</div>
 	<div class="ml-auto flex items-center gap-2">
+		{@render children?.()}
 		{#if sortItems.length > 1}
 			<div class="relative">
 				<select

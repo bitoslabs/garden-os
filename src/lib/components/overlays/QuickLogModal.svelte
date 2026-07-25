@@ -47,7 +47,7 @@
 		priority: 'medium',
 		dueAt: ''
 	});
-	let finForm = $state({ amount: 0, category: 'Inputs', description: '', date: today() });
+	let finForm = $state({ amount: 0, category: 'inputs', description: '', date: today() });
 	let harvForm = $state<{
 		plantingId: string;
 		quantity: number;
@@ -98,7 +98,7 @@
 
 	function reset() {
 		taskForm = { title: '', category: 'maintenance', priority: 'medium', dueAt: '' };
-		finForm = { amount: 0, category: 'Inputs', description: '', date: today() };
+		finForm = { amount: 0, category: 'inputs', description: '', date: today() };
 		harvForm = { plantingId: readyPlantings[0]?.id ?? '', quantity: 1, unit: 'kg', quality: 'A' };
 		maintForm = {
 			assetId: garden.state.assets[0]?.id ?? '',
@@ -276,18 +276,18 @@
 		<div class="space-y-4">
 			<div class="grid grid-cols-2 gap-4">
 				<label class="block">
-					<span class="text-muted text-xs tracking-wider uppercase">Category</span>
+					<span class="text-muted text-xs tracking-wider uppercase">{t('finance.category')}</span>
 					<select
 						bind:value={finForm.category}
 						class="input-glass mt-1 w-full rounded-lg px-3 py-2"
 					>
-						{#each ['Produce sale', 'Inputs', 'Labor', 'Equipment', 'Seed', 'Other'] as c (c)}
-							<option value={c}>{c}</option>
+						{#each ['sale', 'inputs', 'labor', 'equipment', 'seed', 'other'] as c (c)}
+							<option value={c}>{t('finance.cats.' + c)}</option>
 						{/each}
 					</select>
 				</label>
 				<label class="block">
-					<span class="text-muted text-xs tracking-wider uppercase">Amount</span>
+					<span class="text-muted text-xs tracking-wider uppercase">{t('finance.amount')}</span>
 					<input
 						bind:value={finForm.amount}
 						type="number"
@@ -297,7 +297,7 @@
 				</label>
 			</div>
 			<label class="block">
-				<span class="text-muted text-xs tracking-wider uppercase">Date</span>
+				<span class="text-muted text-xs tracking-wider uppercase">{t('common.date')}</span>
 				<input
 					bind:value={finForm.date}
 					type="date"

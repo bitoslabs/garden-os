@@ -1,76 +1,54 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { browser } from '$app/environment';
+	import { fly } from 'svelte/transition';
 	import PageHeader from '$lib/components/ui/PageHeader.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { t } from '$lib/utils/i18n.svelte';
+	import { allSettingsSections, findSettingsSection } from '$lib/components/settings/sections';
 
 	let { children } = $props();
 
-	const sections = [
-		{ key: 'account', to: '/settings/account', label: 'settings.account', icon: 'key-round' },
-		{ key: 'profile', to: '/settings/profile', label: 'settings.profile', icon: 'tractor' },
-		{ key: 'appearance', to: '/settings/appearance', label: 'settings.appearance', icon: 'palette' },
-		{ key: 'relays', to: '/settings/relays', label: 'settings.relays', icon: 'radio' },
-		{ key: 'locale', to: '/settings/locale', label: 'settings.locale', icon: 'globe' },
-		{ key: 'notifications', to: '/settings/notifications', label: 'settings.notifications', icon: 'bell' },
-		{ key: 'data', to: '/settings/data', label: 'settings.data', icon: 'database' },
-		{ key: 'about', to: '/settings/about', label: 'settings.about', icon: 'info' }
-	] as const;
-
 	const path = $derived(page.url.pathname);
+	const isIndex = $derived(path === '/settings' || path === '/settings/');
+	const current = $derived(findSettingsSection(path));
+	const mobileTitle = $derived(isIndex ? t('settings.title') : current ? t(current.labelKey) : '');
 	function isActive(to: string) {
 		return path === to;
 	}
 
-	// Keep the active chip scrolled into view on mobile when the section changes.
-	let chipBar = $state<HTMLDivElement | null>(null);
+	// Desktop keeps the original instant section swap (no slide transition);
+	// the iOS slide-in only plays on mobile.
+	let isDesktop = $state(false);
 	$effect(() => {
-		// depend on path so it re-runs on navigation
-		void path;
-		if (!chipBar) return;
-		const active = chipBar.querySelector<HTMLElement>('[data-active="true"]');
-		active?.scrollIntoView({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
+		if (!browser) return;
+		const mq = window.matchMedia('(min-width: 1024px)');
+		const sync = () => (isDesktop = mq.matches);
+		sync();
+		mq.addEventListener('change', sync);
+		return () => mq.removeEventListener('change', sync);
 	});
 </script>
 
-<svelte:head><title>{t('settings.title')} · GardenOS</title></svelte:head>
+<svelte:head><title>{mobileTitle} · {t('settings.title')} · GardenOS</title></svelte:head>
 
-<PageHeader
-	eyebrow={t('navGroups.system')}
-	title={t('settings.title')}
-	subtitle={t('settings.subtitle')}
-/>
-
-<!-- Mobile: sticky, horizontally scrollable section chips -->
-<div
-	class="bg-[var(--bg)]/85 sticky top-0 z-20 -mx-[var(--content-padding)] mb-4 border-b border-app px-[var(--content-padding)] py-2.5 backdrop-blur-md sm:-mx-[var(--content-padding-sm)] sm:px-[var(--content-padding-sm)] md:-mx-[var(--content-padding-md)] md:px-[var(--content-padding-md)] lg:hidden"
->
-	<div bind:this={chipBar} class="no-scrollbar flex snap-x gap-2 overflow-x-auto">
-		{#each sections as s (s.key)}
-			<a
-				href={s.to}
-				data-active={isActive(s.to)}
-				class="flex shrink-0 snap-start items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-medium transition {isActive(
-					s.to
-				)
-					? 'border-accent bg-accent-dim text-accent'
-					: 'border-app bg-surface text-muted'}"
-			>
-				<Icon name={s.icon} size={14} />
-				<span>{t(s.label)}</span>
-			</a>
-		{/each}
-	</div>
+<!-- Desktop: original settings header -->
+<div class="hidden lg:block">
+	<PageHeader
+		eyebrow={t('navGroups.system')}
+		title={t('settings.title')}
+		subtitle={t('settings.subtitle')}
+	/>
 </div>
 
-<div class="flex flex-col gap-6 lg:flex-row">
-	<!-- Desktop: sticky vertical nav -->
+<div class="flex flex-col lg:flex-row lg:gap-6">
+	<!-- Desktop: original sticky vertical nav -->
 	<nav class="sticky -top-2 hidden w-60 shrink-0 self-start lg:block">
 		<div class="flex flex-col gap-1">
-			{#each sections as s (s.key)}
+			{#each allSettingsSections as s (s.key)}
 				<a
 					href={s.to}
-					class="flex items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2.5 text-sm font-medium transition {isActive(
+					class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap transition {isActive(
 						s.to
 					)
 						? 'bg-surface-2 text-fg'
@@ -81,14 +59,46 @@
 						size={16}
 						class={'shrink-0 text-center ' + (isActive(s.to) ? 'text-accent' : 'text-muted')}
 					/>
-					<span>{t(s.label)}</span>
+					<span>{t(s.labelKey)}</span>
 				</a>
 			{/each}
 		</div>
 	</nav>
 
-	<!-- active sub-page -->
+	<!-- Content column (rendered once, shared by both shells) -->
 	<div class="min-w-0 flex-1">
-		{@render children?.()}
+		<!-- Mobile only: iOS sticky nav bar with back button (hidden on sub-pages' index) -->
+		{#if !isIndex}
+			<div
+				class="border-app sticky -top-4 z-30 -mx-[var(--content-padding)] border-b bg-[var(--bg)]/80 px-[var(--content-padding)] backdrop-blur-xl sm:-mx-[var(--content-padding-sm)] sm:px-[var(--content-padding-sm)] md:-mx-[var(--content-padding-md)] md:px-[var(--content-padding-md)] lg:hidden"
+			>
+				<div class="mx-auto flex h-12 max-w-2xl items-center gap-1">
+					<a
+						href="/settings"
+						aria-label={t('settings.title')}
+						class="ios-back text-accent flex items-center gap-0.5 text-[15px] font-medium transition-transform active:scale-95"
+					>
+						<Icon name="chevron-left" size={24} strokeWidth={2.25} class="-ml-1 h-6 w-6" />
+						<span class="-ml-1">{t('settings.title')}</span>
+					</a>
+					<div class="flex-1"></div>
+					<span class="truncate pr-0.5 text-[15px] font-semibold">{mobileTitle}</span>
+				</div>
+			</div>
+		{/if}
+
+		<div class="mx-auto w-full max-w-2xl pt-4 pb-12 lg:max-w-none lg:pt-0 lg:pb-0">
+			{#key path}
+				<div in:fly={{ x: 16, duration: isDesktop ? 0 : 220, opacity: 0.6 }} class="min-w-0">
+					{@render children?.()}
+				</div>
+			{/key}
+		</div>
 	</div>
 </div>
+
+<style>
+	.ios-back:active {
+		opacity: 0.55;
+	}
+</style>

@@ -1,15 +1,19 @@
 <script lang="ts">
+	import { cn } from '$lib/utils';
+
 	/** Animated metric counter (for stat tiles). */
 	let {
 		value,
 		prefix = '',
 		suffix = '',
-		decimals = 0
+		decimals = 0,
+		class: className
 	}: {
 		value: number;
 		prefix?: string;
 		suffix?: string;
 		decimals?: number;
+		class?: string;
 	} = $props();
 
 	let display = $state(0);
@@ -42,4 +46,4 @@
 	);
 </script>
 
-<span class="display-font text-2xl font-bold tabular-nums">{formatted}</span>
+<span class={cn('display-font text-2xl font-bold tabular-nums', className)}>{formatted}</span>

@@ -66,7 +66,9 @@ export function createListControls<T>(opts: ListControlsOptions<T>) {
 	const list = $derived.by(() => {
 		const items = opts.items();
 		const q = search.trim().toLowerCase();
-		const filtered = q ? items.filter((item) => opts.search(item, q)) : items;
+		// `items` can be a reactive store array. Always copy before sorting so this
+		// derived computation never mutates its source state.
+		const filtered = q ? items.filter((item) => opts.search(item, q)) : [...items];
 
 		const option = opts.sortOptions().find((o) => o.key === sortKey);
 		if (option) {

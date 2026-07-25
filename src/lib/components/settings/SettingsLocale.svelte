@@ -9,7 +9,7 @@
 		{ value: 'en', label: 'English', flag: '🇬🇧' },
 		{ value: 'lo', label: 'ລາວ (Lao)', flag: '🇱🇦' }
 	] as const;
-	const currencies = ['USD', 'LAK', 'THB', 'VND', 'EUR', 'JPY', 'CNY'];
+	const currencies = ['BTC', 'SATS', ...['USD', 'LAK', 'THB', 'VND', 'EUR', 'JPY', 'CNY'].sort()];
 	const units = [
 		{ value: 'metric', label: t('sec.unitsMetric') },
 		{ value: 'imperial', label: t('sec.unitsImperial') }

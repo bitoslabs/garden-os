@@ -4,12 +4,15 @@
 	let {
 		open = $bindable(false),
 		title = '',
+		maxWidth = 'max-w-lg',
 		children,
 		footer,
 		onClose
 	}: {
 		open?: boolean;
 		title?: string;
+		/** tailwind max-width class for the panel, e.g. 'max-w-xl' */
+		maxWidth?: string;
 		children?: import('svelte').Snippet;
 		footer?: import('svelte').Snippet;
 		onClose?: () => void;
@@ -30,7 +33,7 @@
 		onclick={close}
 	>
 		<div
-			class="overlay-panel fade-up motion-fast w-full max-w-lg overflow-hidden rounded-2xl"
+			class="overlay-panel fade-up motion-fast w-full {maxWidth} overflow-hidden rounded-2xl"
 			role="dialog"
 			aria-modal="true"
 			aria-label={title}
