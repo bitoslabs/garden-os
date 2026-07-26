@@ -1,42 +1,67 @@
-# sv
+# GardenOS (Svelte)
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+GardenOS is an offline-first, Nostr-native farm and garden management system,
+ported from a [Nuxt 4 / Vue 3 + Nuxt UI](../garden-os-nuxt) application to
+**SvelteKit 2 + Svelte 5 (runes) + shadcn-svelte**.
 
-## Creating a project
+This is a faithful UI conversion: the same design system (glassmorphic, dark-first,
+lime accent), the same navigation model (Garden / Farm modes), the same
+domain model, and the same offline-first Nostr sync layer — rebuilt on the
+SvelteKit stack.
 
-If you're seeing this, you've probably already done this step. Congrats!
+## Technology
+
+- **SvelteKit 2** + **Svelte 5** (runes mode throughout)
+- **Tailwind CSS v4** (via `@tailwindcss/vite`)
+- **shadcn-svelte** primitives + a custom GardenOS design system
+- **mode-watcher** for dark/light theming
+- **@lucide/svelte** for icons
+- **nostr-tools** for the identity + relay sync layer
+- TypeScript end to end
+
+## Architecture
+
+| Nuxt source | Svelte port |
+| --- | --- |
+| `composables/useGardenStore.ts` | `src/lib/stores/garden.svelte.ts` (runes class) |
+| `composables/useSettings.ts` | `src/lib/stores/settings.svelte.ts` |
+| `composables/useNostr.ts` | `src/lib/stores/nostr.svelte.ts` |
+| `composables/useNav.ts` | `src/lib/stores/nav.svelte.ts` |
+| `useToast` / `useState` | `src/lib/stores/ui.svelte.ts` |
+| `composables/useFormat.ts` / `useI18n` | `src/lib/utils/format.ts` + `src/lib/utils/i18n.svelte.ts` |
+| `composables/useListControls.ts` | `src/lib/utils/list.svelte.ts` |
+| `plugins/*.client.ts` | `src/lib/client.ts` (init on mount) |
+| `types/*`, `utils/*`, `i18n/*` | ported as-is under `src/lib/` |
+| Vue components (`*.vue`) | Svelte components under `src/lib/components/` + `src/routes/` |
+
+State is reactive via Svelte 5 runes (`$state`, `$derived`). Stores are
+singletons exported from `.svelte.ts` modules, so every component reads the
+same live state.
+
+## Getting started
 
 ```sh
-# create a new project
-npx sv create my-app
+yarn install
+yarn dev        # http://localhost:5173
 ```
-
-To recreate this project with the same configuration:
 
 ```sh
-# recreate this project
-npx sv@0.16.3 create --template minimal --types ts --add prettier eslint vitest="usages:component,unit" playwright tailwindcss="plugins:typography" --install yarn garden-os-svelte
+yarn build      # production build
+yarn preview    # preview the build
+yarn check      # svelte-check (type-check)
 ```
 
-## Developing
+## Design system
 
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+The full token set lives in `src/routes/layout.css` as CSS variables
+(`--accent`, `--surface`, `--bg`, …) with light/dark parity, exactly as in the
+Nuxt app. Tailwind v4 maps these to utility classes (`.glass`, `.btn-accent`,
+`.text-accent`, …). `mode-watcher` toggles `.dark` on `<html>`; accent / font /
+radius / density are applied imperatively from the settings store.
 
-```sh
-npm run dev
+## Routes
 
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+All modules from the source app are present: dashboard, land, crops, plantings,
+harvest, tasks (kanban), inventory, assets, livestock, irrigation, pests,
+finance, reports, marketplace, knowledge, settings, plus auth (`/login`,
+`/register`) and the public profile (`/u/[npub]`).
