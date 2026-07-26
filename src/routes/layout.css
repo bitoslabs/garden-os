@@ -380,6 +380,73 @@ body {
 	background: color-mix(in srgb, var(--accent-dim) 35%, transparent);
 }
 
+/* --------------------------------------------------------------------------
+   Sticky bottom pagination bar (shared by every list/data-table page)
+   -------------------------------------------------------------------------- */
+.list-page-shell {
+	display: flex;
+	min-height: calc(100dvh - var(--app-header-height) - var(--content-padding) - var(--content-padding));
+	flex-direction: column;
+}
+
+.list-pagination {
+	--list-pagination-edge-inset: var(--content-padding);
+	position: sticky;
+	bottom: calc(-1 * var(--list-pagination-edge-inset));
+	z-index: 20;
+	/* Bleed to the edges of the content area, mirroring `.list-workspace`. */
+	margin-inline: calc(-1 * var(--content-padding));
+	margin-bottom: calc(-1 * var(--list-pagination-edge-inset));
+	margin-top: auto;
+	background: color-mix(in srgb, var(--bg) 86%, transparent);
+	border-top: 1px solid var(--border);
+	backdrop-filter: blur(var(--glass-blur));
+	-webkit-backdrop-filter: blur(var(--glass-blur));
+	padding-inline: var(--content-padding);
+	padding-block: 0.75rem;
+}
+
+.list-pagination::after {
+	content: '';
+	position: absolute;
+	right: 0;
+	bottom: calc(-1 * var(--list-pagination-edge-inset) - env(safe-area-inset-bottom));
+	left: 0;
+	height: calc(var(--list-pagination-edge-inset) + env(safe-area-inset-bottom));
+	background: inherit;
+	backdrop-filter: inherit;
+	-webkit-backdrop-filter: inherit;
+	pointer-events: none;
+}
+
+@media (min-width: 640px) {
+	.list-page-shell {
+		min-height: calc(
+			100dvh - var(--app-header-height) - var(--content-padding-sm) - var(--content-padding-sm)
+		);
+	}
+
+	.list-pagination {
+		--list-pagination-edge-inset: var(--content-padding-sm);
+		margin-inline: calc(-1 * var(--content-padding-sm));
+		padding-inline: var(--content-padding-sm);
+	}
+}
+
+@media (min-width: 768px) {
+	.list-page-shell {
+		min-height: calc(
+			100dvh - var(--app-header-height) - var(--content-padding-md) - var(--content-padding-md)
+		);
+	}
+
+	.list-pagination {
+		--list-pagination-edge-inset: var(--content-padding-md);
+		margin-inline: calc(-1 * var(--content-padding-md));
+		padding-inline: var(--content-padding-md);
+	}
+}
+
 .pulse-dot {
 	animation: pulseDot 2s ease-in-out infinite;
 }

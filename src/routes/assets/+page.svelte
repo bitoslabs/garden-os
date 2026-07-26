@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import Pagination from '$lib/components/list/Pagination.svelte';
 	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
@@ -126,7 +127,7 @@
 
 <svelte:head><title>{t('assets.title')} · GardenOS</title></svelte:head>
 
-<div>
+<div class="list-page-shell">
 	<PageHeader
 		eyebrow={t('navGroups.operations')}
 		title={t('assets.title')}
@@ -157,7 +158,7 @@
 		>
 		<GlassCard class="p-5" delay={0.2}
 			><div class="text-muted mb-1 text-xs tracking-wider uppercase">{t('assets.maintenance')}</div>
-			<AnimatedMetric value={garden.maintenanceDue.length} /></GlassCard
+			<AnimatedMetric value={garden.assetsInMaintenance.length} /></GlassCard
 		>
 	</div>
 
@@ -178,7 +179,7 @@
 
 	{#if controls.list.length && controls.viewMode === 'grid'}
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each controls.list as a (a.id)}
+			{#each controls.pagedList as a (a.id)}
 				<GlassCard hover class="p-5"
 					><div class="mb-4 flex items-start justify-between">
 						<div class="icon-box flex h-10 w-10 items-center justify-center rounded-xl">
@@ -271,7 +272,7 @@
 						</tr></thead
 					>
 					<tbody>
-						{#each controls.list as a (a.id)}
+						{#each controls.pagedList as a (a.id)}
 							<tr class="border-app transaction-row border-b last:border-0">
 								<td class="px-5 py-4"
 									><div class="flex items-center gap-3">
@@ -324,6 +325,10 @@
 					>{/if}</EmptyState
 			></GlassCard
 		>
+	{/if}
+
+	{#if controls.list.length}
+		<Pagination {controls} />
 	{/if}
 
 	<Modal bind:open title={editingId ? t('crud.edit') : t('assets.add')}>

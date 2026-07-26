@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import Pagination from '$lib/components/list/Pagination.svelte';
 	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
@@ -109,7 +110,7 @@
 
 <svelte:head><title>{t('inventory.title')} · GardenOS</title></svelte:head>
 
-<div>
+<div class="list-page-shell">
 	<PageHeader
 		eyebrow={t('navGroups.operations')}
 		title={t('inventory.title')}
@@ -180,16 +181,34 @@
 				<table class="w-full text-sm">
 					<thead
 						><tr class="text-muted border-app border-b text-xs tracking-wider uppercase">
-							<SortableTh column="name" active={controls.sortKey === 'name'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.name')}</SortableTh>
-							<SortableTh column="category" active={controls.sortKey === 'category'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.type')}</SortableTh>
-							<SortableTh column="stock" active={controls.sortKey === 'stock'} direction={controls.sortDir} align="right" applySort={controls.applySort}>{t('inventory.stock')}</SortableTh>
+							<SortableTh
+								column="name"
+								active={controls.sortKey === 'name'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('common.name')}</SortableTh
+							>
+							<SortableTh
+								column="category"
+								active={controls.sortKey === 'category'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('common.type')}</SortableTh
+							>
+							<SortableTh
+								column="stock"
+								active={controls.sortKey === 'stock'}
+								direction={controls.sortDir}
+								align="right"
+								applySort={controls.applySort}>{t('inventory.stock')}</SortableTh
+							>
 							<th class="px-5 py-3 text-right font-semibold">{t('inventory.cost')}</th>
 							<th class="px-5 py-3 text-right font-semibold">{t('inventory.value')}</th>
 							<th class="w-10 px-5 py-3"></th>
 						</tr></thead
 					>
 					<tbody>
-						{#each controls.list as item (item.id)}
+						{#each controls.pagedList as item (item.id)}
 							<tr class="border-app transaction-row border-b last:border-0">
 								<td class="px-5 py-4"
 									><div class="flex items-center gap-3">
@@ -240,7 +259,7 @@
 		</GlassCard>
 	{:else if controls.list.length}
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each controls.list as item (item.id)}
+			{#each controls.pagedList as item (item.id)}
 				<GlassCard hover class="p-5"
 					><div class="mb-4 flex items-start justify-between">
 						<div class="icon-box flex h-10 w-10 items-center justify-center rounded-xl">
@@ -306,6 +325,10 @@
 					>{/if}</EmptyState
 			></GlassCard
 		>
+	{/if}
+
+	{#if controls.list.length}
+		<Pagination {controls} />
 	{/if}
 
 	<Modal bind:open title={editingId ? t('crud.edit') : t('inventory.add')}>

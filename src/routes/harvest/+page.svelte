@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import Pagination from '$lib/components/list/Pagination.svelte';
 	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
@@ -116,7 +117,7 @@
 
 <svelte:head><title>{t('harvest.title')} · GardenOS</title></svelte:head>
 
-<div>
+<div class="list-page-shell">
 	<PageHeader
 		eyebrow={t('navGroups.cultivation')}
 		title={t('harvest.title')}
@@ -166,7 +167,7 @@
 
 	{#if controls.list.length && controls.viewMode === 'grid'}
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each controls.list as h (h.id)}
+			{#each controls.pagedList as h (h.id)}
 				<GlassCard hover class="p-5">
 					<div class="mb-4 flex items-start justify-between">
 						<div class="flex items-center gap-3">
@@ -233,16 +234,34 @@
 				<table class="w-full text-sm">
 					<thead
 						><tr class="text-muted border-app border-b text-xs tracking-wider uppercase">
-							<SortableTh column="crop" active={controls.sortKey === 'crop'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('plantings.crop')}</SortableTh>
+							<SortableTh
+								column="crop"
+								active={controls.sortKey === 'crop'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('plantings.crop')}</SortableTh
+							>
 							<th class="px-5 py-3 text-left font-semibold">{t('plantings.plot')}</th>
-							<SortableTh column="quantity" active={controls.sortKey === 'quantity'} direction={controls.sortDir} align="right" applySort={controls.applySort}>{t('common.quantity')}</SortableTh>
+							<SortableTh
+								column="quantity"
+								active={controls.sortKey === 'quantity'}
+								direction={controls.sortDir}
+								align="right"
+								applySort={controls.applySort}>{t('common.quantity')}</SortableTh
+							>
 							<th class="px-5 py-3 text-left font-semibold">{t('harvest.grade')}</th>
-							<SortableTh column="harvestedAt" active={controls.sortKey === 'harvestedAt'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.date')}</SortableTh>
+							<SortableTh
+								column="harvestedAt"
+								active={controls.sortKey === 'harvestedAt'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('common.date')}</SortableTh
+							>
 							<th class="w-10 px-5 py-3"></th>
 						</tr></thead
 					>
 					<tbody>
-						{#each controls.list as h (h.id)}
+						{#each controls.pagedList as h (h.id)}
 							<tr class="border-app transaction-row border-b last:border-0">
 								<td class="px-5 py-4"
 									><div class="flex items-center gap-3">
@@ -291,6 +310,10 @@
 				description={controls.search ? '' : t('harvest.emptyDesc')}
 			></EmptyState></GlassCard
 		>
+	{/if}
+
+	{#if controls.list.length}
+		<Pagination {controls} />
 	{/if}
 
 	<Modal bind:open title={t('harvest.record')}>

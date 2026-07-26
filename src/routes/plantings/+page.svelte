@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import Pagination from '$lib/components/list/Pagination.svelte';
 	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
@@ -75,8 +76,16 @@
 			(garden.cropById[p.cropId]?.name ?? '').toLowerCase().includes(q) ||
 			(garden.plotById[p.plotId]?.name ?? '').toLowerCase().includes(q),
 		sortOptions: () => [
-			{ key: 'crop', label: t('plantings.crop'), value: (p) => garden.cropById[p.cropId]?.name ?? '' },
-			{ key: 'plot', label: t('plantings.plot'), value: (p) => garden.plotById[p.plotId]?.name ?? '' },
+			{
+				key: 'crop',
+				label: t('plantings.crop'),
+				value: (p) => garden.cropById[p.cropId]?.name ?? ''
+			},
+			{
+				key: 'plot',
+				label: t('plantings.plot'),
+				value: (p) => garden.plotById[p.plotId]?.name ?? ''
+			},
 			{ key: 'stage', label: t('plantings.stage'), value: (p) => STAGES.indexOf(p.stage) },
 			{ key: 'progress', label: t('plantings.progress'), value: (p) => p.progress },
 			{ key: 'planted', label: t('plantings.planted'), value: (p) => p.plantedAt }
@@ -260,7 +269,7 @@
 
 <svelte:head><title>{t('plantings.title')} · GardenOS</title></svelte:head>
 
-<div>
+<div class="list-page-shell">
 	<PageHeader
 		eyebrow={t('navGroups.cultivation')}
 		title={t('plantings.title')}
@@ -288,7 +297,9 @@
 			<AnimatedMetric value={garden.state.plantings.filter((p) => p.stage === 'ready').length} />
 		</GlassCard>
 		<GlassCard class="p-4" delay={0.2}>
-			<div class="text-muted mb-1 text-xs tracking-wider uppercase">{t('plantings.avgProgress')}</div>
+			<div class="text-muted mb-1 text-xs tracking-wider uppercase">
+				{t('plantings.avgProgress')}
+			</div>
 			<AnimatedMetric value={garden.seasonProgress} suffix="%" />
 		</GlassCard>
 	</div>
@@ -322,7 +333,7 @@
 	{#if controls.list.length && controls.viewMode === 'grid'}
 		<!-- GRID VIEW -->
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each controls.list as p (p.id)}
+			{#each controls.pagedList as p (p.id)}
 				{@const crop = garden.cropById[p.cropId]}
 				{@const plot = garden.plotById[p.plotId]}
 				{@const care = lastCareByPlanting[p.id]}
@@ -371,22 +382,22 @@
 						{#if p.stage !== 'harvested'}
 							<button
 								class="btn-accent flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold"
-								onclick={() => openActivity(p)}><Icon name="plus" size={10}
-									/>{t('plantings.logActivity')}</button
+								onclick={() => openActivity(p)}
+								><Icon name="plus" size={10} />{t('plantings.logActivity')}</button
 							>
 						{/if}
 						{#if p.stage !== 'harvested' && p.stage !== 'ready'}
 							<button
 								class="btn-ghost flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium"
-								onclick={() => advance(p)}><Icon name="chevron-right" size={10}
-									/>{t('plantings.advance')}</button
+								onclick={() => advance(p)}
+								><Icon name="chevron-right" size={10} />{t('plantings.advance')}</button
 							>
 						{/if}
 						{#if p.stage === 'ready'}
 							<button
 								class="btn-accent flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold"
-								onclick={() => goto(`/harvest?planting=${p.id}`)}><Icon name="shopping-basket"
-									size={10} />{t('plantings.harvest')}</button
+								onclick={() => goto(`/harvest?planting=${p.id}`)}
+								><Icon name="shopping-basket" size={10} />{t('plantings.harvest')}</button
 							>
 						{/if}
 					</div>
@@ -458,7 +469,7 @@
 						</tr>
 					</thead>
 					<tbody>
-						{#each controls.list as p (p.id)}
+						{#each controls.pagedList as p (p.id)}
 							{@const care = lastCareByPlanting[p.id]}
 							<tr
 								class="border-app transaction-row border-b last:border-0 {p.stage === 'ready'
@@ -479,20 +490,21 @@
 								<td class="text-muted px-5 py-4">{garden.plotById[p.plotId]?.name ?? '—'}</td>
 								<td class="px-5 py-4">
 									<div class="flex flex-wrap items-center gap-2">
-										<span class="whitespace-nowrap font-medium {stageColor[p.stage]}"
+										<span class="font-medium whitespace-nowrap {stageColor[p.stage]}"
 											>{t('enums.stage.' + p.stage)}</span
 										>
 										{#if p.stage !== 'harvested' && p.stage !== 'ready'}
 											<button
 												type="button"
-												class="text-accent hover:underline inline-flex items-center gap-0.5 whitespace-nowrap text-[11px] font-semibold"
+												class="text-accent inline-flex items-center gap-0.5 text-[11px] font-semibold whitespace-nowrap hover:underline"
 												onclick={() => advance(p)}
 											>
-												{t('plantings.next')} <Icon name="chevron-right" size={10} />
+												{t('plantings.next')}
+												<Icon name="chevron-right" size={10} />
 											</button>
 										{:else if p.stage === 'ready'}
 											<button
-												class="text-accent hover:underline inline-flex items-center gap-0.5 whitespace-nowrap text-[11px] font-semibold"
+												class="text-accent inline-flex items-center gap-0.5 text-[11px] font-semibold whitespace-nowrap hover:underline"
 												onclick={() => goto(`/harvest?planting=${p.id}`)}
 											>
 												<Icon name="shopping-basket" size={10} />{t('plantings.harvest')}
@@ -511,7 +523,7 @@
 								<td class="text-muted px-5 py-4 whitespace-nowrap">{relTime(p.plantedAt)}</td>
 								<td class="px-5 py-4">
 									{#if care}
-										<div class="whitespace-nowrap text-xs">
+										<div class="text-xs whitespace-nowrap">
 											<div class="text-fg">{t('enums.activityType.' + care.type)}</div>
 											<div class="text-muted text-[11px]">{relTime(care.date)}</div>
 										</div>
@@ -523,8 +535,8 @@
 									{#if p.stage !== 'harvested'}
 										<button
 											class="btn-accent mr-1 inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold"
-											onclick={() => openActivity(p)}><Icon name="plus" size={10}
-												/>{t('plantings.logActivity')}</button
+											onclick={() => openActivity(p)}
+											><Icon name="plus" size={10} />{t('plantings.logActivity')}</button
 										>
 									{/if}
 									<button
@@ -548,9 +560,8 @@
 				description={controls.search ? '' : t('plantings.emptyDesc')}
 			>
 				{#if !controls.search}
-					<button
-						class="btn-accent rounded-lg px-4 py-2 text-sm font-semibold"
-						onclick={openCreate}>{t('plantings.add')}</button
+					<button class="btn-accent rounded-lg px-4 py-2 text-sm font-semibold" onclick={openCreate}
+						>{t('plantings.add')}</button
 					>
 				{/if}
 			</EmptyState>
@@ -558,6 +569,10 @@
 	{/if}
 
 	<!-- add / edit modal -->
+	{#if controls.list.length}
+		<Pagination {controls} />
+	{/if}
+
 	<Modal bind:open title={editingId ? t('crud.edit') : t('plantings.addTitle')}>
 		<div class="space-y-4">
 			<label class="block">
@@ -592,7 +607,10 @@
 					<span class="text-muted text-xs tracking-wider uppercase"
 						>{t('plantings.initialStage')}</span
 					>
-					<select bind:value={form.stage} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5 capitalize">
+					<select
+						bind:value={form.stage}
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5 capitalize"
+					>
 						{#each STAGES as s (s)}
 							<option value={s}>{t('enums.stage.' + s)}</option>
 						{/each}
@@ -600,15 +618,15 @@
 				</label>
 			</div>
 			<label class="block">
-				<span class="text-muted text-xs tracking-wider uppercase"
-					>{t('plantings.plantedDate')}</span
+				<span class="text-muted text-xs tracking-wider uppercase">{t('plantings.plantedDate')}</span
 				>
 				<input
 					bind:value={form.date}
 					type="date"
 					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
 				/>
-				<span class="text-muted-2 mt-1 block text-[11px]">{t('plantings.plantedDateOptional')}</span>
+				<span class="text-muted-2 mt-1 block text-[11px]">{t('plantings.plantedDateOptional')}</span
+				>
 			</label>
 			<div class="grid grid-cols-2 gap-4">
 				<label class="block">
@@ -653,17 +671,21 @@
 						<Icon name="sprout" size={16} class="text-accent" />
 					</div>
 					<div class="min-w-0 flex-1">
-						<h3 class="text-lg font-semibold"
-							>{garden.cropById[detailPlanting.cropId]?.name ?? '—'}</h3
-						>
+						<h3 class="text-lg font-semibold">
+							{garden.cropById[detailPlanting.cropId]?.name ?? '—'}
+						</h3>
 						<div class="text-muted text-xs">
-							{garden.plotById[detailPlanting.plotId]?.name} · {t('enums.method.' +
-								detailPlanting.method)} · {t('plantings.planted')} {relTime(detailPlanting.plantedAt)}
+							{garden.plotById[detailPlanting.plotId]?.name} · {t(
+								'enums.method.' + detailPlanting.method
+							)} · {t('plantings.planted')}
+							{relTime(detailPlanting.plantedAt)}
 						</div>
 					</div>
-					<span class="whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-semibold {stageColor[
-						detailPlanting.stage
-					]}">{t('enums.stage.' + detailPlanting.stage)}</span>
+					<span
+						class="rounded-md px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap {stageColor[
+							detailPlanting.stage
+						]}">{t('enums.stage.' + detailPlanting.stage)}</span
+					>
 				</div>
 
 				<!-- progress -->
@@ -695,8 +717,9 @@
 							{#each detailHarvests as h (h.id)}
 								<div class="bg-surface-2 flex items-center gap-3 rounded-lg px-3 py-2 text-sm">
 									<span class="text-muted flex-1">{fmtDate(h.harvestedAt)}</span>
-									<span class="text-positive whitespace-nowrap font-semibold">
-										+{number(h.quantity, locale(), { maximumFractionDigits: 1 })} {t('enums.unit.' + h.unit)}
+									<span class="text-positive font-semibold whitespace-nowrap">
+										+{number(h.quantity, locale(), { maximumFractionDigits: 1 })}
+										{t('enums.unit.' + h.unit)}
 									</span>
 									<span
 										class="rounded-md px-1.5 py-0.5 text-[11px] font-semibold {h.quality === 'A'
@@ -718,9 +741,9 @@
 							{t('plantings.activityLog')}
 						</div>
 						<button
-							class="text-accent hover:underline flex items-center gap-1 text-[11px] font-semibold"
-							onclick={() => openActivity()}><Icon name="plus" size={10}
-								/>{t('plantings.logActivity')}</button
+							class="text-accent flex items-center gap-1 text-[11px] font-semibold hover:underline"
+							onclick={() => openActivity()}
+							><Icon name="plus" size={10} />{t('plantings.logActivity')}</button
 						>
 					</div>
 					<ActivityLog plantingId={detailPlanting.id} />
@@ -732,14 +755,14 @@
 				{#if detailPlanting && detailPlanting.stage !== 'harvested' && detailPlanting.stage !== 'ready'}
 					<button
 						class="btn-ghost flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm"
-						onclick={() => advance(detailPlanting)}><Icon name="chevron-right" size={12}
-							/>{t('plantings.advance')}</button
+						onclick={() => advance(detailPlanting)}
+						><Icon name="chevron-right" size={12} />{t('plantings.advance')}</button
 					>
 				{:else if detailPlanting && detailPlanting.stage === 'ready'}
 					<button
 						class="btn-accent flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold"
-						onclick={() => goto(`/harvest?planting=${detailPlanting.id}`)}><Icon
-							name="shopping-basket" size={12} />{t('plantings.harvest')}</button
+						onclick={() => goto(`/harvest?planting=${detailPlanting.id}`)}
+						><Icon name="shopping-basket" size={12} />{t('plantings.harvest')}</button
 					>
 				{:else}
 					<div></div>
@@ -756,7 +779,10 @@
 		<div class="space-y-4">
 			<label class="block">
 				<span class="text-muted text-xs tracking-wider uppercase">{t('plantings.title')}</span>
-				<select bind:value={actForm.plantingId} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5">
+				<select
+					bind:value={actForm.plantingId}
+					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+				>
 					{#each garden.activePlantings as p (p.id)}
 						<option value={p.id}
 							>{garden.cropById[p.cropId]?.name ?? '—'} · {garden.plotById[p.plotId]?.name ?? ''} · {t(
@@ -786,21 +812,29 @@
 			</div>
 			<label class="block">
 				<span class="text-muted text-xs tracking-wider uppercase">{t('common.notes')}</span>
-				<textarea bind:value={actForm.note} rows="2" class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
-				></textarea>
+				<textarea
+					bind:value={actForm.note}
+					rows="2"
+					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"></textarea>
 			</label>
 			{#if usesInput}
 				<div class="grid grid-cols-2 gap-4">
 					<label class="block">
-						<span class="text-muted text-xs tracking-wider uppercase">{t('plantings.inputUsed')}</span>
-						<select bind:value={actForm.inputId} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5">
+						<span class="text-muted text-xs tracking-wider uppercase"
+							>{t('plantings.inputUsed')}</span
+						>
+						<select
+							bind:value={actForm.inputId}
+							class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+						>
 							{#each garden.state.inventory as i (i.id)}
 								<option value={i.id}>{i.name} ({i.stock} {t('enums.unit.' + i.unit)})</option>
 							{/each}
 						</select>
 					</label>
 					<label class="block">
-						<span class="text-muted text-xs tracking-wider uppercase">{t('plantings.qtyUsed')}</span>
+						<span class="text-muted text-xs tracking-wider uppercase">{t('plantings.qtyUsed')}</span
+						>
 						<input
 							bind:value={actForm.inputQty}
 							type="number"

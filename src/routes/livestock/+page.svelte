@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import Pagination from '$lib/components/list/Pagination.svelte';
 	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import EmptyState from '$lib/components/feedback/EmptyState.svelte';
@@ -61,9 +62,7 @@
 
 	// ---- KPIs ----
 	const totalHead = $derived(garden.state.livestock.reduce((s, l) => s + l.count, 0));
-	const activeHead = $derived(
-		garden.activeLivestock.reduce((s, l) => s + l.count, 0)
-	);
+	const activeHead = $derived(garden.activeLivestock.reduce((s, l) => s + l.count, 0));
 	const speciesCount = $derived(new Set(garden.state.livestock.map((l) => l.species)).size);
 	const prodThisMonth = $derived.by(() => {
 		const now = new Date();
@@ -82,12 +81,14 @@
 	let speciesFilter = $state<string>(ALL_SPECIES);
 	const speciesItems = [
 		{ label: t('livestock.species') + ': ' + t('common.all'), value: ALL_SPECIES },
-		...(['chicken', 'duck', 'cow', 'pig', 'goat', 'sheep', 'fish', 'other'] as LivestockSpecies[]).map(
-			(s) => ({ label: t('enums.species.' + s), value: s })
-		)
+		...(
+			['chicken', 'duck', 'cow', 'pig', 'goat', 'sheep', 'fish', 'other'] as LivestockSpecies[]
+		).map((s) => ({ label: t('enums.species.' + s), value: s }))
 	];
 	const speciesFiltered = $derived(
-		garden.state.livestock.filter((l) => speciesFilter === ALL_SPECIES || l.species === speciesFilter)
+		garden.state.livestock.filter(
+			(l) => speciesFilter === ALL_SPECIES || l.species === speciesFilter
+		)
 	);
 
 	const controls = createListControls<LivestockProfile>({
@@ -136,7 +137,17 @@
 
 	function openCreate() {
 		editingId = null;
-		form = { name: '', species: 'chicken', breed: '', tagId: '', sex: 'female', count: 1, birthDate: '', status: 'active', notes: '' };
+		form = {
+			name: '',
+			species: 'chicken',
+			breed: '',
+			tagId: '',
+			sex: 'female',
+			count: 1,
+			birthDate: '',
+			status: 'active',
+			notes: ''
+		};
 		acq = {
 			enabled: true,
 			date: new Date().toISOString().slice(0, 10),
@@ -312,20 +323,29 @@
 				onSelect: () => goto(`/livestock/${a.id}`)
 			}
 		];
-		const lifecycle = a.status === 'active'
-			? [
-					{ label: t('livestock.healthLog'), icon: 'stethoscope', onSelect: () => openHealth(a) },
-					{ label: t('livestock.productionLog'), icon: 'egg', onSelect: () => openProduction(a) },
-					{ label: t('livestock.recordBirth'), icon: 'baby', onSelect: () => openBirth(a) },
-					{ label: t('livestock.recordSale'), icon: 'hand-coins', onSelect: () => openMovement(a, 'sale') },
-					{ label: t('livestock.recordDeath'), icon: 'skull', onSelect: () => openMovement(a, 'death') },
-					{
-						label: t('livestock.recordTransfer'),
-						icon: 'arrow-up-from-line',
-						onSelect: () => openMovement(a, 'transfer_out')
-					}
-				]
-			: [];
+		const lifecycle =
+			a.status === 'active'
+				? [
+						{ label: t('livestock.healthLog'), icon: 'stethoscope', onSelect: () => openHealth(a) },
+						{ label: t('livestock.productionLog'), icon: 'egg', onSelect: () => openProduction(a) },
+						{ label: t('livestock.recordBirth'), icon: 'baby', onSelect: () => openBirth(a) },
+						{
+							label: t('livestock.recordSale'),
+							icon: 'hand-coins',
+							onSelect: () => openMovement(a, 'sale')
+						},
+						{
+							label: t('livestock.recordDeath'),
+							icon: 'skull',
+							onSelect: () => openMovement(a, 'death')
+						},
+						{
+							label: t('livestock.recordTransfer'),
+							icon: 'arrow-up-from-line',
+							onSelect: () => openMovement(a, 'transfer_out')
+						}
+					]
+				: [];
 		const manage = [
 			{ label: t('crud.edit'), icon: 'pencil', onSelect: () => openEdit(a) },
 			{
@@ -338,7 +358,7 @@
 				}
 			}
 		];
-		return [view, ...lifecycle.length ? [lifecycle] : [], manage];
+		return [view, ...(lifecycle.length ? [lifecycle] : []), manage];
 	}
 
 	const healthList = $derived(
@@ -351,7 +371,7 @@
 
 <svelte:head><title>{t('livestock.title')} · GardenOS</title></svelte:head>
 
-<div>
+<div class="list-page-shell">
 	<PageHeader
 		eyebrow={t('navGroups.operations')}
 		title={t('livestock.title')}
@@ -367,11 +387,15 @@
 
 	<div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
 		<GlassCard class="p-4" delay={0.05}>
-			<div class="text-muted mb-1 text-xs tracking-wider uppercase">{t('livestock.totalAnimals')}</div>
+			<div class="text-muted mb-1 text-xs tracking-wider uppercase">
+				{t('livestock.totalAnimals')}
+			</div>
 			<AnimatedMetric value={totalHead} suffix={` ${t('livestock.head')}`} />
 		</GlassCard>
 		<GlassCard class="p-4" delay={0.1}>
-			<div class="text-muted mb-1 text-xs tracking-wider uppercase">{t('livestock.activeAnimals')}</div>
+			<div class="text-muted mb-1 text-xs tracking-wider uppercase">
+				{t('livestock.activeAnimals')}
+			</div>
 			<span class="text-positive"><AnimatedMetric value={activeHead} /></span>
 		</GlassCard>
 		<GlassCard class="p-4" delay={0.15}>
@@ -379,7 +403,9 @@
 			<AnimatedMetric value={speciesCount} />
 		</GlassCard>
 		<GlassCard class="p-4" delay={0.2}>
-			<div class="text-muted mb-1 text-xs tracking-wider uppercase">{t('livestock.recentProduction')}</div>
+			<div class="text-muted mb-1 text-xs tracking-wider uppercase">
+				{t('livestock.recentProduction')}
+			</div>
 			<span class="text-accent"><AnimatedMetric value={prodThisMonth} decimals={1} /></span>
 		</GlassCard>
 	</div>
@@ -435,14 +461,9 @@
 
 		{#if controls.list.length && controls.viewMode === 'grid'}
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-				{#each controls.list as a (a.id)}
+				{#each controls.pagedList as a (a.id)}
 					<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-					<GlassCard
-						hover
-						class="p-5"
-						delay={0.3}
-						onclick={() => goto(`/livestock/${a.id}`)}
-					>
+					<GlassCard hover class="p-5" delay={0.3} onclick={() => goto(`/livestock/${a.id}`)}>
 						<div class="mb-3 flex items-start justify-between">
 							<div class="bg-surface-2 flex h-11 w-11 items-center justify-center rounded-xl">
 								<Icon name={speciesIcon[a.species] ?? 'paw-print'} size={16} class="text-accent" />
@@ -451,15 +472,15 @@
 								<span
 									class="bg-surface-2 rounded-md px-2 py-0.5 text-[11px] capitalize {statusColor[
 										a.status
-									]}"
-									>{t('enums.livestockStatus.' + a.status)}</span
+									]}">{t('enums.livestockStatus.' + a.status)}</span
 								>
 								<RowActions actions={rowActions(a)} />
 							</div>
 						</div>
 						<h3 class="text-lg font-semibold">{a.name}</h3>
 						<div class="text-muted mb-3 text-xs">
-							{t('enums.species.' + a.species)}{#if a.breed} · {a.breed}{/if} · {number(a.count, lang)}
+							{t('enums.species.' + a.species)}{#if a.breed}
+								· {a.breed}{/if} · {number(a.count, lang)}
 							{t('livestock.head')}
 						</div>
 						<div class="text-muted flex flex-wrap gap-x-4 gap-y-1 text-xs">
@@ -514,25 +535,53 @@
 					<table class="w-full text-sm">
 						<thead>
 							<tr class="text-muted border-app border-b text-xs tracking-wider uppercase">
-								<SortableTh column="name" active={controls.sortKey === 'name'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.name')}</SortableTh>
-								<SortableTh column="species" active={controls.sortKey === 'species'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('livestock.species')}</SortableTh>
-								<SortableTh column="status" active={controls.sortKey === 'status'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('livestock.status')}</SortableTh>
-								<SortableTh column="count" active={controls.sortKey === 'count'} direction={controls.sortDir} align="right" applySort={controls.applySort}>{t('livestock.count')}</SortableTh>
-								<SortableTh column="birth" active={controls.sortKey === 'birth'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('livestock.birthDate')}</SortableTh>
+								<SortableTh
+									column="name"
+									active={controls.sortKey === 'name'}
+									direction={controls.sortDir}
+									align="left"
+									applySort={controls.applySort}>{t('common.name')}</SortableTh
+								>
+								<SortableTh
+									column="species"
+									active={controls.sortKey === 'species'}
+									direction={controls.sortDir}
+									align="left"
+									applySort={controls.applySort}>{t('livestock.species')}</SortableTh
+								>
+								<SortableTh
+									column="status"
+									active={controls.sortKey === 'status'}
+									direction={controls.sortDir}
+									align="left"
+									applySort={controls.applySort}>{t('livestock.status')}</SortableTh
+								>
+								<SortableTh
+									column="count"
+									active={controls.sortKey === 'count'}
+									direction={controls.sortDir}
+									align="right"
+									applySort={controls.applySort}>{t('livestock.count')}</SortableTh
+								>
+								<SortableTh
+									column="birth"
+									active={controls.sortKey === 'birth'}
+									direction={controls.sortDir}
+									align="left"
+									applySort={controls.applySort}>{t('livestock.birthDate')}</SortableTh
+								>
 								<th class="w-10 px-5 py-3"></th>
 							</tr>
 						</thead>
 						<tbody>
-							{#each controls.list as a (a.id)}
+							{#each controls.pagedList as a (a.id)}
 								<tr
-									class="border-app transaction-row border-b last:border-0 cursor-pointer"
+									class="border-app transaction-row cursor-pointer border-b last:border-0"
 									onclick={() => goto(`/livestock/${a.id}`)}
 								>
 									<td class="px-5 py-4">
 										<div class="flex items-center gap-3">
-											<div
-												class="bg-surface-2 flex h-9 w-9 items-center justify-center rounded-lg"
-											>
+											<div class="bg-surface-2 flex h-9 w-9 items-center justify-center rounded-lg">
 												<Icon
 													name={speciesIcon[a.species] ?? 'paw-print'}
 													size={14}
@@ -586,7 +635,8 @@
 			<button
 				class="btn-ghost flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium"
 				disabled={!garden.state.livestock.length}
-				onclick={() => openHealth()}><Icon name="plus" size={10} />{t('livestock.healthLog')}</button
+				onclick={() => openHealth()}
+				><Icon name="plus" size={10} />{t('livestock.healthLog')}</button
 			>
 		</div>
 		<GlassCard class="overflow-hidden" delay={0.25}>
@@ -600,13 +650,13 @@
 								<Icon name={healthIcon[h.type]} size={14} class={sevTint[h.severity]} />
 							</div>
 							<div class="min-w-0 flex-1">
-								<div class="truncate font-semibold"
-									>{animalName(h.animalId)} · {t('enums.healthType.' + h.type)}</div
-								>
-								<div class="text-muted truncate text-xs"
-									>{h.description} · {relTime(h.date, lang)}{#if h.vetName}
-										· {h.vetName}{/if}</div
-								>
+								<div class="truncate font-semibold">
+									{animalName(h.animalId)} · {t('enums.healthType.' + h.type)}
+								</div>
+								<div class="text-muted truncate text-xs">
+									{h.description} · {relTime(h.date, lang)}{#if h.vetName}
+										· {h.vetName}{/if}
+								</div>
 							</div>
 							<span class="text-[11px] {sevTint[h.severity]}"
 								>{t('enums.priority.' + h.severity)}</span
@@ -636,7 +686,8 @@
 			<button
 				class="btn-ghost flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-medium"
 				disabled={!garden.state.livestock.length}
-				onclick={() => openProduction()}><Icon name="plus" size={10} />{t('livestock.productionLog')}</button
+				onclick={() => openProduction()}
+				><Icon name="plus" size={10} />{t('livestock.productionLog')}</button
 			>
 		</div>
 		<GlassCard class="overflow-hidden" delay={0.25}>
@@ -650,17 +701,18 @@
 								<Icon name="egg" size={14} class="text-positive" />
 							</div>
 							<div class="min-w-0 flex-1">
-								<div class="truncate font-semibold"
-									>{animalName(p.animalId)} · {t('enums.product.' + p.product)}</div
-								>
-								<div class="text-muted truncate text-xs"
-									>{relTime(p.date, lang)}{#if p.notes} · {p.notes}{/if}</div
-								>
+								<div class="truncate font-semibold">
+									{animalName(p.animalId)} · {t('enums.product.' + p.product)}
+								</div>
+								<div class="text-muted truncate text-xs">
+									{relTime(p.date, lang)}{#if p.notes}
+										· {p.notes}{/if}
+								</div>
 							</div>
-							<div class="text-positive text-sm font-semibold whitespace-nowrap"
-								>+{number(p.quantity, lang, { maximumFractionDigits: 1 })} {t('enums.unit.' +
-									p.unit)}</div
-							>
+							<div class="text-positive text-sm font-semibold whitespace-nowrap">
+								+{number(p.quantity, lang, { maximumFractionDigits: 1 })}
+								{t('enums.unit.' + p.unit)}
+							</div>
 							<button
 								class="text-muted-2 hover:text-negative flex h-8 w-8 items-center justify-center rounded-lg transition"
 								onclick={() => {
@@ -678,6 +730,10 @@
 	{/if}
 
 	<!-- animal modal -->
+	{#if controls.list.length}
+		<Pagination {controls} />
+	{/if}
+
 	<Modal bind:open title={editingId ? t('crud.edit') : t('livestock.add')}>
 		<div class="space-y-4">
 			<div class="grid grid-cols-2 gap-4">
@@ -710,7 +766,10 @@
 			<div class="grid grid-cols-3 gap-4">
 				<label class="block">
 					<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.sex')}</span>
-					<select bind:value={form.sex} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5 capitalize">
+					<select
+						bind:value={form.sex}
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5 capitalize"
+					>
 						{#each ['male', 'female', 'mixed'] as s (s)}
 							<option value={s}>{t('enums.sex.' + s)}</option>
 						{/each}
@@ -746,22 +805,27 @@
 			</label>
 			<label class="block">
 				<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.notes')}</span>
-				<textarea bind:value={form.notes} rows="2" class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
-				></textarea>
+				<textarea
+					bind:value={form.notes}
+					rows="2"
+					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"></textarea>
 			</label>
 
 			<!-- acquisition / purchase details (new records only) -->
 			{#if !editingId}
 				<div class="border-app space-y-4 border-t pt-2">
-					<div
-						class="text-muted flex items-center gap-1.5 text-xs tracking-wider uppercase"
-					>
+					<div class="text-muted flex items-center gap-1.5 text-xs tracking-wider uppercase">
 						<Icon name="shopping-cart" size={10} />{t('livestock.acquire')}
 					</div>
 					<div class="grid grid-cols-2 gap-4">
 						<label class="block">
-							<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.supplier')}</span>
-							<input bind:value={acq.supplier} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5" />
+							<span class="text-muted text-xs tracking-wider uppercase"
+								>{t('livestock.supplier')}</span
+							>
+							<input
+								bind:value={acq.supplier}
+								class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+							/>
 						</label>
 						<label class="block">
 							<span class="text-muted text-xs tracking-wider uppercase">{t('common.date')}</span>
@@ -797,12 +861,20 @@
 						</label>
 						<label class="block">
 							<span class="text-muted text-xs tracking-wider uppercase">{t('sec.currency')}</span>
-							<input bind:value={acq.currency} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5" />
+							<input
+								bind:value={acq.currency}
+								class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+							/>
 						</label>
 					</div>
 					<label class="block">
-						<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.reference')}</span>
-						<input bind:value={acq.reference} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5" />
+						<span class="text-muted text-xs tracking-wider uppercase"
+							>{t('livestock.reference')}</span
+						>
+						<input
+							bind:value={acq.reference}
+							class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+						/>
 					</label>
 				</div>
 			{/if}
@@ -824,7 +896,10 @@
 		<div class="space-y-4">
 			<label class="block">
 				<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.animal')}</span>
-				<select bind:value={healthForm.animalId} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5">
+				<select
+					bind:value={healthForm.animalId}
+					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+				>
 					{#each garden.state.livestock as a (a.id)}
 						<option value={a.id}>{a.name} ({t('enums.species.' + a.species)})</option>
 					{/each}
@@ -833,7 +908,10 @@
 			<div class="grid grid-cols-2 gap-4">
 				<label class="block">
 					<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.type')}</span>
-					<select bind:value={healthForm.type} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5">
+					<select
+						bind:value={healthForm.type}
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+					>
 						{#each ['vaccination', 'treatment', 'checkup', 'illness'] as x (x)}
 							<option value={x}>{t('enums.healthType.' + x)}</option>
 						{/each}
@@ -852,12 +930,12 @@
 				</label>
 			</div>
 			<label class="block">
-				<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.description')}</span>
+				<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.description')}</span
+				>
 				<textarea
 					bind:value={healthForm.description}
 					rows="2"
-					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
-				></textarea>
+					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"></textarea>
 			</label>
 			<div class="grid grid-cols-2 gap-4">
 				<label class="block">
@@ -871,7 +949,10 @@
 				</label>
 				<label class="block">
 					<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.vet')}</span>
-					<input bind:value={healthForm.vetName} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5" />
+					<input
+						bind:value={healthForm.vetName}
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+					/>
 				</label>
 			</div>
 			<label class="block">
@@ -900,16 +981,22 @@
 		<div class="space-y-4">
 			<label class="block">
 				<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.animal')}</span>
-				<select bind:value={prodForm.animalId} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5">
+				<select
+					bind:value={prodForm.animalId}
+					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+				>
 					{#each garden.state.livestock as a (a.id)}
 						<option value={a.id}>{a.name} ({t('enums.species.' + a.species)})</option>
 					{/each}
 				</select>
 			</label>
 			<div class="grid grid-cols-3 gap-4">
-				<label class="block col-span-2">
+				<label class="col-span-2 block">
 					<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.product')}</span>
-					<select bind:value={prodForm.product} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5">
+					<select
+						bind:value={prodForm.product}
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+					>
 						{#each ['eggs', 'milk', 'wool', 'meat', 'offspring', 'other'] as p (p)}
 							<option value={p}>{t('enums.product.' + p)}</option>
 						{/each}
@@ -953,8 +1040,9 @@
 				<button class="btn-ghost rounded-lg px-4 py-2 text-sm" onclick={() => (prodOpen = false)}
 					>{t('common.cancel')}</button
 				>
-				<button class="btn-accent rounded-lg px-4 py-2 text-sm font-semibold" onclick={saveProduction}
-					>{t('common.save')}</button
+				<button
+					class="btn-accent rounded-lg px-4 py-2 text-sm font-semibold"
+					onclick={saveProduction}>{t('common.save')}</button
 				>
 			</div>
 		{/snippet}

@@ -591,7 +591,15 @@
 		"ascending": "Ascending",
 		"descending": "Descending",
 		"grid": "Grid",
-		"table": "Table"
+		"table": "Table",
+		"rowsPerPage": "Rows per page",
+		"showing": "Showing {from}–{to} of {total}",
+		"showingEmpty": "No rows",
+		"page": "Page {page} of {total}",
+		"prev": "Previous page",
+		"next": "Next page",
+		"first": "First page",
+		"last": "Last page"
 	},
 	"crud": {
 		"edit": "Edit",

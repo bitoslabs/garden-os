@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import Pagination from '$lib/components/list/Pagination.svelte';
 	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
@@ -40,11 +41,11 @@
 
 	// ---- period filter (affects stats + list + breakdown) ----
 	let period = $state<'all' | 'month' | '3m'>('all');
-	const periods = [
+	const periods = $derived([
 		{ k: 'all', l: t('finance.periodAll') },
 		{ k: 'month', l: t('finance.periodMonth') },
 		{ k: '3m', l: t('finance.period3m') }
-	] as const;
+	] as const);
 	function cutoffMs() {
 		const now = Date.now();
 		if (period === 'month') {
@@ -57,7 +58,9 @@
 	const periodFinance = $derived(
 		garden.state.finance.filter((f) => new Date(f.date).getTime() >= cutoffMs())
 	);
-	const pIncome = $derived(periodFinance.filter((f) => f.type === 'income').reduce((s, f) => s + f.amount, 0));
+	const pIncome = $derived(
+		periodFinance.filter((f) => f.type === 'income').reduce((s, f) => s + f.amount, 0)
+	);
 	const pExpense = $derived(
 		periodFinance.filter((f) => f.type === 'expense').reduce((s, f) => s + f.amount, 0)
 	);
@@ -66,11 +69,11 @@
 
 	// ---- type filter (applied before shared list controls) ----
 	let typeFilter = $state<'all' | 'income' | 'expense'>('all');
-	const typeFilterItems = [
+	const typeFilterItems = $derived([
 		{ k: 'all', l: t('common.all') },
 		{ k: 'income', l: t('finance.income') },
 		{ k: 'expense', l: t('finance.expense') }
-	] as const;
+	] as const);
 	const typeFiltered = $derived(
 		typeFilter === 'all' ? periodFinance : periodFinance.filter((f) => f.type === typeFilter)
 	);
@@ -95,7 +98,8 @@
 	// ---- category breakdown (expenses in period) ----
 	const byCategory = $derived.by(() => {
 		const map: Record<string, number> = {};
-		for (const f of periodFinance) if (f.type === 'expense') map[f.category] = (map[f.category] || 0) + f.amount;
+		for (const f of periodFinance)
+			if (f.type === 'expense') map[f.category] = (map[f.category] || 0) + f.amount;
 		const total = Object.values(map).reduce((s, v) => s + v, 0) || 1;
 		return Object.entries(map)
 			.map(([cat, amt]) => ({ cat, amt, pct: Math.round((amt / total) * 100) }))
@@ -185,7 +189,11 @@
 	const plantingItems = $derived(
 		garden.state.plantings
 			.filter((p) => !form.cropId || p.cropId === form.cropId)
-			.map((p) => ({ id: p.id, crop: garden.cropById[p.cropId]?.name ?? '—', plot: garden.plotById[p.plotId]?.name ?? '' }))
+			.map((p) => ({
+				id: p.id,
+				crop: garden.cropById[p.cropId]?.name ?? '—',
+				plot: garden.plotById[p.plotId]?.name ?? ''
+			}))
 	);
 
 	function rowActions(f: FinanceRecord) {
@@ -208,7 +216,7 @@
 
 <svelte:head><title>{t('finance.title')} · GardenOS</title></svelte:head>
 
-<div>
+<div class="list-page-shell">
 	<PageHeader
 		eyebrow={t('navGroups.business')}
 		title={t('finance.title')}
@@ -239,14 +247,18 @@
 		<GlassCard class="p-5" delay={0.05}>
 			<div class="mb-2 flex items-center gap-1.5">
 				<Icon name="arrow-down-left" size={14} class="text-positive" />
-				<span class="text-muted text-xs font-semibold tracking-wider uppercase">{t('finance.income')}</span>
+				<span class="text-muted text-xs font-semibold tracking-wider uppercase"
+					>{t('finance.income')}</span
+				>
 			</div>
 			<AnimatedMetric value={pIncome} class="text-positive text-3xl" />
 		</GlassCard>
 		<GlassCard class="p-5" delay={0.1}>
 			<div class="mb-2 flex items-center gap-1.5">
 				<Icon name="arrow-up-right" size={14} class="text-negative" />
-				<span class="text-muted text-xs font-semibold tracking-wider uppercase">{t('finance.expense')}</span>
+				<span class="text-muted text-xs font-semibold tracking-wider uppercase"
+					>{t('finance.expense')}</span
+				>
 			</div>
 			<AnimatedMetric value={pExpense} class="text-negative text-3xl" />
 		</GlassCard>
@@ -257,7 +269,10 @@
 					>{t('finance.net', { n: pMargin })}</span
 				>
 			</div>
-			<AnimatedMetric value={pNet} class={pNet >= 0 ? 'text-accent text-3xl' : 'text-negative text-3xl'} />
+			<AnimatedMetric
+				value={pNet}
+				class={pNet >= 0 ? 'text-accent text-3xl' : 'text-negative text-3xl'}
+			/>
 		</GlassCard>
 	</div>
 
@@ -268,10 +283,14 @@
 				<h2 class="font-semibold">{t('dashboard.incomeVsSpending')}</h2>
 				<div class="flex items-center gap-4">
 					<span class="text-muted flex items-center gap-1.5 text-xs">
-						<span class="bg-[var(--accent)] h-2.5 w-2.5 rounded-full"></span>{t('finance.income')}</span
+						<span class="h-2.5 w-2.5 rounded-full bg-[var(--accent)]"></span>{t(
+							'finance.income'
+						)}</span
 					>
 					<span class="text-muted flex items-center gap-1.5 text-xs">
-						<span class="bg-[var(--negative)] h-2.5 w-2.5 rounded-full"></span>{t('finance.expense')}</span
+						<span class="h-2.5 w-2.5 rounded-full bg-[var(--negative)]"></span>{t(
+							'finance.expense'
+						)}</span
 					>
 				</div>
 			</div>
@@ -322,7 +341,9 @@
 						setViewMode={controls.setViewMode}
 						embedded
 					>
-						<div class="border-app bg-surface flex shrink-0 items-center gap-1 rounded-lg border p-1">
+						<div
+							class="border-app bg-surface flex shrink-0 items-center gap-1 rounded-lg border p-1"
+						>
 							{#each typeFilterItems as f (f.k)}
 								<button
 									class="rounded-md px-3 py-1 text-xs font-medium transition {typeFilter === f.k
@@ -363,7 +384,7 @@
 								</tr>
 							</thead>
 							<tbody>
-								{#each controls.list as f (f.id)}
+								{#each controls.pagedList as f (f.id)}
 									<tr class="border-app transaction-row border-b last:border-0">
 										<td class="text-muted px-5 py-4 whitespace-nowrap">{relTime(f.date, lang)}</td>
 										<td class="px-5 py-4">
@@ -372,17 +393,24 @@
 													class="flex h-9 w-9 items-center justify-center rounded-full"
 													style={`background: color-mix(in srgb, ${catColor(f.category)} 14%, transparent)`}
 												>
-													<Icon name={catIcon(f.category)} size={14} style={`color: ${catColor(f.category)}`} />
+													<Icon
+														name={catIcon(f.category)}
+														size={14}
+														style={`color: ${catColor(f.category)}`}
+													/>
 												</div>
 												<div>
-													<div class="font-semibold">{f.description ?? financeCategoryLabel(f.category)}</div>
+													<div class="font-semibold">
+														{f.description ?? financeCategoryLabel(f.category)}
+													</div>
 													{#if f.plotId}
 														<div class="text-muted-2 text-[11px]">
 															{garden.plotById[f.plotId]?.name ?? ''}
 														</div>
 													{:else if f.sourceType}
 														<div class="text-muted-2 text-[11px] capitalize">
-															{t('finance.via')} {f.sourceType}
+															{t('finance.via')}
+															{f.sourceType}
 														</div>
 													{/if}
 												</div>
@@ -390,7 +418,8 @@
 										</td>
 										<td class="text-muted px-5 py-4">{financeCategoryLabel(f.category)}</td>
 										<td
-											class="px-5 py-4 text-right font-semibold whitespace-nowrap {f.type === 'income'
+											class="px-5 py-4 text-right font-semibold whitespace-nowrap {f.type ===
+											'income'
 												? 'text-positive'
 												: 'text-negative'}"
 										>
@@ -408,23 +437,30 @@
 			{:else if controls.list.length}
 				<!-- grid view -->
 				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-					{#each controls.list as f (f.id)}
+					{#each controls.pagedList as f (f.id)}
 						<GlassCard hover class="p-5">
 							<div class="mb-3 flex items-start justify-between">
 								<div
 									class="flex h-10 w-10 items-center justify-center rounded-xl"
 									style={`background: color-mix(in srgb, ${catColor(f.category)} 14%, transparent)`}
 								>
-									<Icon name={catIcon(f.category)} size={16} style={`color: ${catColor(f.category)}`} />
+									<Icon
+										name={catIcon(f.category)}
+										size={16}
+										style={`color: ${catColor(f.category)}`}
+									/>
 								</div>
 								<RowActions actions={rowActions(f)} />
 							</div>
-							<h3 class="text-lg font-semibold">{f.description ?? financeCategoryLabel(f.category)}</h3>
+							<h3 class="text-lg font-semibold">
+								{f.description ?? financeCategoryLabel(f.category)}
+							</h3>
 							<div class="text-muted mb-3 text-xs">
 								{financeCategoryLabel(f.category)} · {relTime(f.date, lang)}
 							</div>
 							<div
-								class="border-app flex items-center justify-between border-t pt-3 {f.type === 'income'
+								class="border-app flex items-center justify-between border-t pt-3 {f.type ===
+								'income'
 									? 'text-positive'
 									: 'text-negative'}"
 							>
@@ -490,6 +526,10 @@
 	</div>
 
 	<!-- add / edit modal -->
+	{#if controls.list.length}
+		<Pagination {controls} />
+	{/if}
+
 	<Modal bind:open title={editingId ? t('crud.edit') : t('finance.addTitle')}>
 		<div class="space-y-4">
 			<!-- type toggle -->
@@ -498,18 +538,20 @@
 					type="button"
 					class="flex items-center justify-center gap-2 rounded-xl border-2 p-3 text-sm font-semibold transition {form.type ===
 					'expense'
-						? 'border-[var(--negative)] text-negative'
+						? 'text-negative border-[var(--negative)]'
 						: 'border-app text-muted'}"
-					onclick={() => (form.type = 'expense')}>
+					onclick={() => (form.type = 'expense')}
+				>
 					<Icon name="arrow-up-right" size={14} />{t('finance.expense')}
 				</button>
 				<button
 					type="button"
 					class="flex items-center justify-center gap-2 rounded-xl border-2 p-3 text-sm font-semibold transition {form.type ===
 					'income'
-						? 'border-[var(--positive)] text-positive'
+						? 'text-positive border-[var(--positive)]'
 						: 'border-app text-muted'}"
-					onclick={() => (form.type = 'income')}>
+					onclick={() => (form.type = 'income')}
+				>
 					<Icon name="arrow-down-left" size={14} />{t('finance.income')}
 				</button>
 			</div>
@@ -544,7 +586,10 @@
 			</label>
 			<label class="block">
 				<span class="text-muted text-xs tracking-wider uppercase">{t('finance.description')}</span>
-				<input bind:value={form.description} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5" />
+				<input
+					bind:value={form.description}
+					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+				/>
 			</label>
 			<div class="grid grid-cols-2 gap-4">
 				<label class="block">

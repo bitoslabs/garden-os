@@ -12,7 +12,7 @@
 
 	const taskCount = $derived(garden.pendingTasks.length);
 	const stockCount = $derived(garden.lowStockItems.length);
-	const maintCount = $derived(garden.maintenanceDue.length);
+	const maintCount = $derived(garden.assetsInMaintenance.length);
 
 	function badgeValue(b?: 'tasks' | 'stock' | 'maintenance'): number {
 		if (b === 'tasks') return taskCount;

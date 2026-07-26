@@ -278,6 +278,9 @@ class GardenStore {
 	get maintenanceDue(): Task[] {
 		return this.state.tasks.filter((t) => t.category === 'maintenance' && t.status !== 'done');
 	}
+	get assetsInMaintenance(): FarmAsset[] {
+		return this.state.assets.filter((a) => a.status === 'maintenance');
+	}
 	get maintenanceHistory(): MaintenanceLog[] {
 		return [...this.state.maintenanceLogs].sort((a, b) => b.date.localeCompare(a.date));
 	}

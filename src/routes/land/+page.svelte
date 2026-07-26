@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import Pagination from '$lib/components/list/Pagination.svelte';
 	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
@@ -120,7 +121,7 @@
 
 <svelte:head><title>Land · GardenOS</title></svelte:head>
 
-<div>
+<div class="list-page-shell">
 	<PageHeader
 		eyebrow={t('navGroups.cultivation')}
 		title={t('land.title')}
@@ -168,7 +169,7 @@
 
 	{#if controls.list.length && controls.viewMode === 'grid'}
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each controls.list as plot, index (plot.id)}
+			{#each controls.pagedList as plot, index (plot.id)}
 				<GlassCard
 					hover
 					class="relative p-5"
@@ -236,17 +237,41 @@
 				<table class="w-full text-sm">
 					<thead>
 						<tr class="text-muted border-app border-b text-xs tracking-wider uppercase">
-							<SortableTh column="name" active={controls.sortKey === 'name'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.name')}</SortableTh>
-							<SortableTh column="type" active={controls.sortKey === 'type'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.type')}</SortableTh>
-							<SortableTh column="area" active={controls.sortKey === 'area'} direction={controls.sortDir} align="right" applySort={controls.applySort}>{t('land.area')}</SortableTh>
-							<SortableTh column="zone" active={controls.sortKey === 'zone'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('land.zone')}</SortableTh>
+							<SortableTh
+								column="name"
+								active={controls.sortKey === 'name'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('common.name')}</SortableTh
+							>
+							<SortableTh
+								column="type"
+								active={controls.sortKey === 'type'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('common.type')}</SortableTh
+							>
+							<SortableTh
+								column="area"
+								active={controls.sortKey === 'area'}
+								direction={controls.sortDir}
+								align="right"
+								applySort={controls.applySort}>{t('land.area')}</SortableTh
+							>
+							<SortableTh
+								column="zone"
+								active={controls.sortKey === 'zone'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('land.zone')}</SortableTh
+							>
 							<th class="px-5 py-3 text-left font-semibold">{t('land.soilType')}</th>
 							<th class="px-5 py-3 text-left font-semibold">{t('land.activeCrops')}</th>
 							<th class="w-10 px-5 py-3"></th>
 						</tr>
 					</thead>
 					<tbody>
-						{#each controls.list as plot (plot.id)}
+						{#each controls.pagedList as plot (plot.id)}
 							<tr class="border-app transaction-row border-b last:border-0">
 								<td class="px-5 py-4">
 									<div class="flex items-center gap-3">
@@ -308,6 +333,10 @@
 				{/if}
 			</EmptyState>
 		</GlassCard>
+	{/if}
+
+	{#if controls.list.length}
+		<Pagination {controls} />
 	{/if}
 
 	<Modal bind:open title={editingId ? t('crud.edit') : t('land.add')}>

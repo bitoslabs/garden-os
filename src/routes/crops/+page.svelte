@@ -3,6 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import ListToolbar from '$lib/components/list/ListToolbar.svelte';
+	import Pagination from '$lib/components/list/Pagination.svelte';
 	import SortableTh from '$lib/components/list/SortableTh.svelte';
 	import RowActions from '$lib/components/list/RowActions.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
@@ -105,7 +106,7 @@
 
 <svelte:head><title>{t('crops.title')} · GardenOS</title></svelte:head>
 
-<div>
+<div class="list-page-shell">
 	<PageHeader
 		eyebrow={t('navGroups.cultivation')}
 		title={t('crops.title')}
@@ -153,7 +154,7 @@
 
 	{#if controls.list.length && controls.viewMode === 'grid'}
 		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-			{#each controls.list as crop (crop.id)}
+			{#each controls.pagedList as crop (crop.id)}
 				<GlassCard hover class="p-5">
 					<div class="mb-4 flex items-start justify-between">
 						<div class="icon-box flex h-10 w-10 items-center justify-center rounded-xl">
@@ -217,15 +218,33 @@
 				<table class="w-full text-sm">
 					<thead
 						><tr class="text-muted border-app border-b text-xs tracking-wider uppercase">
-							<SortableTh column="name" active={controls.sortKey === 'name'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('common.name')}</SortableTh>
-							<SortableTh column="family" active={controls.sortKey === 'family'} direction={controls.sortDir} align="left" applySort={controls.applySort}>{t('crops.family')}</SortableTh>
-							<SortableTh column="days" active={controls.sortKey === 'days'} direction={controls.sortDir} align="right" applySort={controls.applySort}>{t('crops.days')}</SortableTh>
+							<SortableTh
+								column="name"
+								active={controls.sortKey === 'name'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('common.name')}</SortableTh
+							>
+							<SortableTh
+								column="family"
+								active={controls.sortKey === 'family'}
+								direction={controls.sortDir}
+								align="left"
+								applySort={controls.applySort}>{t('crops.family')}</SortableTh
+							>
+							<SortableTh
+								column="days"
+								active={controls.sortKey === 'days'}
+								direction={controls.sortDir}
+								align="right"
+								applySort={controls.applySort}>{t('crops.days')}</SortableTh
+							>
 							<th class="px-5 py-3 text-left font-semibold">{t('crops.season')}</th>
 							<th class="w-10 px-5 py-3"></th>
 						</tr></thead
 					>
 					<tbody>
-						{#each controls.list as crop (crop.id)}
+						{#each controls.pagedList as crop (crop.id)}
 							<tr class="border-app transaction-row border-b last:border-0">
 								<td class="px-5 py-4"
 									><div class="font-semibold">{crop.name}</div>
@@ -275,6 +294,10 @@
 					>{/if}
 			</EmptyState></GlassCard
 		>
+	{/if}
+
+	{#if controls.list.length}
+		<Pagination {controls} />
 	{/if}
 
 	<Modal bind:open title={editingId ? t('crud.edit') : t('crops.add')}>
