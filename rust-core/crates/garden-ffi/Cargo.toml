@@ -1,0 +1,23 @@
+[package]
+name = "garden-ffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[dependencies]
+garden-contract.workspace = true
+garden-domain.workspace = true
+garden-nostr.workspace = true
+garden-sim.workspace = true
+garden-storage.workspace = true
+garden-sync.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ts-rs.workspace = true
+
+[lints.rust]
+# Domain/sim/storage/nostr/sync crates forbid unsafe_code; only this thin C-ABI boundary allows `unsafe`.
+unsafe_code = "allow"

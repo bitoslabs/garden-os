@@ -41,14 +41,14 @@ same live state.
 ## Getting started
 
 ```sh
-yarn install
-yarn dev        # http://localhost:5173
+pnpm install
+pnpm dev        # http://localhost:5173
 ```
 
 ```sh
-yarn build      # production build
-yarn preview    # preview the build
-yarn check      # svelte-check (type-check)
+pnpm build      # production build
+pnpm preview    # preview the build
+pnpm check      # svelte-check (type-check)
 ```
 
 ## Design system

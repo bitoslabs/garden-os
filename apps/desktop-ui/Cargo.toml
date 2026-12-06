@@ -1,0 +1,10 @@
+[package]
+name = "garden-desktop-ui"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+garden-contract = { path = "../../rust-core/crates/garden-contract" }
+garden-ffi = { path = "../../rust-core/crates/garden-ffi" }
+serde_json = "1"

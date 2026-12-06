@@ -1,0 +1,11 @@
+[package]
+name = "garden-sim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+garden-contract.workspace = true
+
+[lints]
+workspace = true
