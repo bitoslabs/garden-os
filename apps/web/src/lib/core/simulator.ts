@@ -21,11 +21,72 @@ import type { SimulationResult } from './generated/SimulationResult';
 import type { SunExposure } from './generated/SunExposure';
 import type { WeatherDay } from './generated/WeatherDay';
 
+export type PlantArchetype =
+	| 'leafy'
+	| 'trellis'
+	| 'vine'
+	| 'fruiting'
+	| 'grain'
+	| 'root'
+	| 'tree';
+
 export interface SimPreset extends CropSimProfile {
 	kind: 'crop' | 'tree';
+	archetype: PlantArchetype;
 	emoji: string;
 	cycleDays: number;
 	tagline: string;
+}
+
+/**
+ * Automatically detect the botanical growth silhouette from crop name, species, or family
+ * (supports English, Lao, and Thai crop names such as ຜັກກາດ, ຖົວ, ໝາກແຕງ, ເຂົ້າ, ໝາກພ້າວ).
+ */
+export function detectPlantArchetype(
+	name = '',
+	species = '',
+	family = ''
+): PlantArchetype {
+	const hay = `${name} ${species} ${family}`.toLowerCase();
+	if (
+		/bean|pea|yardlong|cowpea|fabaceae|leguminosae|ຖົວ|ถั่ว/.test(hay)
+	) {
+		return 'trellis';
+	}
+	if (
+		/cucumber|melon|watermelon|pumpkin|squash|gourd|zucchini|cucurbitaceae|ໝາກແຕງ|ແຕງ|แตง|ฟัก/.test(
+			hay
+		)
+	) {
+		return 'vine';
+	}
+	if (
+		/lettuce|cabbage|kale|spinach|bok choy|pak choi|mustard|greens|herb|basil|mint|cilantro|coriander|asteraceae|brassicaceae|lamiaceae|ຜັກກາດ|ຜັກສະຫຼັດ|ຜັກຫອມ|ผักกาด|สลัด|คะน้า|กะหล่ำ/.test(
+			hay
+		)
+	) {
+		return 'leafy';
+	}
+	if (
+		/rice|corn|maize|wheat|barley|sorghum|poaceae|ເຂົ້າ|ສາລີ|ข้าว/.test(hay)
+	) {
+		return 'grain';
+	}
+	if (
+		/carrot|radish|onion|garlic|shallot|potato|cassava|ginger|turmeric|apiaceae|alliaceae|ແຄຣອດ|ຫົວຜັກ|ກະທຽມ|ຫົວຫອມ|แครอท|หัวไชเท้า|กระเทียม|หอม/.test(
+			hay
+		)
+	) {
+		return 'root';
+	}
+	if (
+		/coconut|durian|mango|coffee|banana|papaya|orange|lemon|lime|avocado|orchard|tree|arecaceae|malvaceae|anacardiaceae|rutaceae|ໝາກພ້າວ|ທຸລຽນ|ໝາກມ່ວງ|ກາເຟ|มะพร้าว|ทุเรียน|มะม่วง/.test(
+			hay
+		)
+	) {
+		return 'tree';
+	}
+	return 'fruiting';
 }
 
 export interface DayIntervention {
@@ -115,13 +176,77 @@ export const SCALE_CAPABILITIES: Record<ScaleTier, ScaleCapabilities> = {
 
 export const SIM_PRESETS: SimPreset[] = [
 	{
+		cropId: 'preset_lettuce',
+		name: 'Lettuce / ຜັກກາດ',
+		family: 'Asteraceae',
+		kind: 'crop',
+		archetype: 'leafy',
+		emoji: '🥬',
+		cycleDays: 45,
+		tagline: 'Fast leafy rosette — ideal for Day 1–45 home beds & market gardens',
+		baseTempC: 5,
+		optimalTempC: 19,
+		maxTempC: 28,
+		targetGdd: 620,
+		waterKc: 0.9,
+		maxYieldKgPerM2: 2.8,
+		pricePerKg: 2.1,
+		inputCostPerM2: 0.5,
+		laborHoursPerM2: 0.14,
+		companionFamilies: ['Apiaceae', 'Alliaceae'],
+		antagonistFamilies: []
+	},
+	{
+		cropId: 'preset_bean',
+		name: 'Yardlong Bean / ຖົວຝັກຍາວ',
+		family: 'Fabaceae',
+		kind: 'crop',
+		archetype: 'trellis',
+		emoji: '🫛',
+		cycleDays: 65,
+		tagline: 'Climbing bamboo-trellis legume — fixes soil nitrogen naturally',
+		baseTempC: 10,
+		optimalTempC: 26,
+		maxTempC: 35,
+		targetGdd: 880,
+		waterKc: 0.95,
+		maxYieldKgPerM2: 2.4,
+		pricePerKg: 1.9,
+		inputCostPerM2: 0.45,
+		laborHoursPerM2: 0.18,
+		companionFamilies: ['Poaceae', 'Cucurbitaceae'],
+		antagonistFamilies: ['Alliaceae']
+	},
+	{
+		cropId: 'preset_cucumber',
+		name: 'Cucumber / ໝາກແຕງ',
+		family: 'Cucurbitaceae',
+		kind: 'crop',
+		archetype: 'vine',
+		emoji: '🥒',
+		cycleDays: 60,
+		tagline: 'Sprawling vine with yellow flowers — needs steady moisture during fruiting',
+		baseTempC: 12,
+		optimalTempC: 26,
+		maxTempC: 34,
+		targetGdd: 820,
+		waterKc: 1.05,
+		maxYieldKgPerM2: 3.8,
+		pricePerKg: 1.3,
+		inputCostPerM2: 0.55,
+		laborHoursPerM2: 0.15,
+		companionFamilies: ['Fabaceae', 'Poaceae'],
+		antagonistFamilies: ['Lamiaceae']
+	},
+	{
 		cropId: 'preset_tomato',
-		name: 'Roma Tomato',
+		name: 'Roma Tomato / ໝາກເລັ່ນ',
 		family: 'Solanaceae',
 		kind: 'crop',
+		archetype: 'fruiting',
 		emoji: '🍅',
 		cycleDays: 95,
-		tagline: 'Fast fruiting bed crop — responds strongly to watering & potassium',
+		tagline: 'Fruiting bush crop — responds strongly to watering & potassium',
 		baseTempC: 10,
 		optimalTempC: 25,
 		maxTempC: 34,
@@ -135,30 +260,11 @@ export const SIM_PRESETS: SimPreset[] = [
 		antagonistFamilies: ['Brassicaceae']
 	},
 	{
-		cropId: 'preset_chili',
-		name: "Bird's Eye Chili",
-		family: 'Solanaceae',
-		kind: 'crop',
-		emoji: '🌶️',
-		cycleDays: 110,
-		tagline: 'High-value tropical spice crop — heat tolerant',
-		baseTempC: 12,
-		optimalTempC: 28,
-		maxTempC: 36,
-		targetGdd: 1250,
-		waterKc: 0.95,
-		maxYieldKgPerM2: 1.8,
-		pricePerKg: 3.2,
-		inputCostPerM2: 0.55,
-		laborHoursPerM2: 0.22,
-		companionFamilies: ['Lamiaceae'],
-		antagonistFamilies: ['Fabaceae']
-	},
-	{
 		cropId: 'preset_rice',
-		name: 'Jasmine Rice (Khao Dawk Mali)',
+		name: 'Jasmine Rice / ເຂົ້າຫອມມະລິ',
 		family: 'Poaceae',
 		kind: 'crop',
+		archetype: 'grain',
 		emoji: '🌾',
 		cycleDays: 125,
 		tagline: 'Classic paddy field grain — high water demand',
@@ -175,53 +281,14 @@ export const SIM_PRESETS: SimPreset[] = [
 		antagonistFamilies: []
 	},
 	{
-		cropId: 'preset_lettuce',
-		name: 'Butterhead Lettuce',
-		family: 'Asteraceae',
-		kind: 'crop',
-		emoji: '🥬',
-		cycleDays: 55,
-		tagline: 'Quick leafy cycle for balcony containers & market beds',
-		baseTempC: 5,
-		optimalTempC: 19,
-		maxTempC: 28,
-		targetGdd: 680,
-		waterKc: 0.9,
-		maxYieldKgPerM2: 2.8,
-		pricePerKg: 2.1,
-		inputCostPerM2: 0.5,
-		laborHoursPerM2: 0.14,
-		companionFamilies: ['Apiaceae', 'Alliaceae'],
-		antagonistFamilies: []
-	},
-	{
-		cropId: 'preset_coconut',
-		name: 'Aromatic Coconut Tree',
-		family: 'Arecaceae',
-		kind: 'tree',
-		emoji: '🥥',
-		cycleDays: 180,
-		tagline: 'Perennial orchard tree — seasonal bunch development & steady yield',
-		baseTempC: 15,
-		optimalTempC: 29,
-		maxTempC: 38,
-		targetGdd: 1950,
-		waterKc: 1.1,
-		maxYieldKgPerM2: 1.4,
-		pricePerKg: 1.1,
-		inputCostPerM2: 0.25,
-		laborHoursPerM2: 0.05,
-		companionFamilies: ['Fabaceae'],
-		antagonistFamilies: []
-	},
-	{
 		cropId: 'preset_durian',
-		name: 'Monthong Durian Tree',
+		name: 'Durian Tree / ຕົ້ນທຸລຽນ',
 		family: 'Malvaceae',
 		kind: 'tree',
+		archetype: 'tree',
 		emoji: '🌳',
 		cycleDays: 160,
-		tagline: 'High-value orchard tree — sensitive to drought during flowering',
+		tagline: 'Perennial orchard tree — sensitive to drought during flowering',
 		baseTempC: 14,
 		optimalTempC: 28,
 		maxTempC: 35,

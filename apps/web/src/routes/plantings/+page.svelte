@@ -12,6 +12,7 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import GrowthTimeline from '$lib/components/charts/GrowthTimeline.svelte';
 	import ActivityLog from '$lib/components/charts/ActivityLog.svelte';
+	import PlantingLivePreview from '$lib/components/simulator/PlantingLivePreview.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
 	import { createListControls } from '$lib/utils/list.svelte';
@@ -698,6 +699,14 @@
 						<div class="progress-fill" style={`width: ${detailPlanting.progress}%`}></div>
 					</div>
 				</div>
+
+				<!-- live simulator preview (Day 1 -> Today -> Harvest) -->
+				<PlantingLivePreview
+					planting={detailPlanting}
+					crop={garden.cropById[detailPlanting.cropId]}
+					plot={garden.plotById[detailPlanting.plotId]}
+					activities={garden.state.activities.filter((a) => a.plantingId === detailPlanting.id)}
+				/>
 
 				<!-- growth timeline -->
 				<GrowthTimeline

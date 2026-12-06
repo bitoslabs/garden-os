@@ -4,13 +4,14 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import PlantStageCanvas from './PlantStageCanvas.svelte';
+	import PlantStageCanvas from '$lib/components/simulator/PlantStageCanvas.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
 	import { t } from '$lib/utils/i18n.svelte';
 	import {
 		SIM_PRESETS,
 		SCALE_CAPABILITIES,
+		detectPlantArchetype,
 		generateWeather,
 		simulateInteractive,
 		runWebMonteCarlo,
@@ -72,17 +73,24 @@
 
 	const activeProfile = $derived.by(() => {
 		if (simMode === 'live' && liveSourceType === 'orchard' && selectedOrchard) {
-			const treePreset = SIM_PRESETS.find((p) => p.kind === 'tree') ?? SIM_PRESETS[4];
+			const treePreset = SIM_PRESETS.find((p) => p.kind === 'tree') ?? SIM_PRESETS[5];
 			return {
 				...treePreset,
+				archetype: 'tree' as const,
 				name: `${selectedOrchard.name} (${selectedOrchard.species})`,
 				cropId: selectedOrchard.id
 			};
 		}
 		if (simMode === 'live' && liveSourceType === 'planting' && selectedPlanting) {
 			const crop = garden.state.crops.find((c) => c.id === selectedPlanting.cropId);
+			const detected = detectPlantArchetype(
+				crop?.name ?? '',
+				crop?.species ?? '',
+				crop?.family ?? ''
+			);
 			return {
 				...selectedPreset,
+				archetype: detected,
 				name: crop ? `${crop.name} (Live)` : selectedPreset.name,
 				family: crop?.family || selectedPreset.family,
 				cycleDays: Math.max(45, crop?.daysToMaturity ?? selectedPreset.cycleDays)
@@ -308,7 +316,7 @@
 			<GlassCard class="space-y-4 p-4">
 				{#if activeTick}
 					<PlantStageCanvas
-						kind={activeProfile.kind}
+						archetype={activeProfile.archetype}
 						emoji={activeProfile.emoji}
 						name={activeProfile.name}
 						stage={activeTick.stage}
