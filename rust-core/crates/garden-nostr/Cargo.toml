@@ -6,6 +6,7 @@ license.workspace = true
 
 [dependencies]
 garden-contract.workspace = true
+nostr.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

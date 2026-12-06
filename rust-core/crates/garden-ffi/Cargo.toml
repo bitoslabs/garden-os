@@ -13,7 +13,6 @@ garden-domain.workspace = true
 garden-nostr.workspace = true
 garden-sim.workspace = true
 garden-storage.workspace = true
-garden-sync.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 ts-rs.workspace = true

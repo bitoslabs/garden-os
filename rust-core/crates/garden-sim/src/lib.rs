@@ -68,14 +68,15 @@ pub fn simulate_crop(req: &SimulationRequest) -> SimulationResult {
     }
     ecology_multiplier += (companion_hits as f64 * 0.05).min(0.15);
 
-    if let Some(prev) = &req.soil.previous_family {
-        if !req.crop.family.is_empty() && prev.eq_ignore_ascii_case(&req.crop.family) {
-            ecology_multiplier *= 0.85;
-            alerts.push(format!(
-                "Continuous '{}' rotation detected — soil disease risk (-15% yield).",
-                req.crop.family
-            ));
-        }
+    if let Some(prev) = &req.soil.previous_family
+        && !req.crop.family.is_empty()
+        && prev.eq_ignore_ascii_case(&req.crop.family)
+    {
+        ecology_multiplier *= 0.85;
+        alerts.push(format!(
+            "Continuous '{}' rotation detected — soil disease risk (-15% yield).",
+            req.crop.family
+        ));
     }
 
     let env_multiplier = sun_multiplier(req.sun_exposure)

@@ -7,15 +7,26 @@
 
 pub mod c_api;
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, RwLock};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use garden_contract::*;
 use garden_domain::{apply_command, FarmMetrics};
+use garden_nostr::{build_d_tag, IdentityInfo, NostrSigner};
 use garden_sim::{run_monte_carlo, simulate_crop};
-use garden_storage::{InMemoryStoreRepository, StoreRepository};
-use garden_sync::OutboxQueue;
+use garden_storage::{
+    InMemoryStoreRepository, SqliteStoreRepository, StorageError, StoreRepository, StoredOutboxItem,
+};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
+
+/// Configuration for opening a `GardenCore` instance.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CoreConfig {
+    /// SQLite database file path; `None` or empty uses in-memory storage (tests/previews).
+    pub db_path: Option<String>,
+}
 
 /// Standard response envelope returned across FFI / IPC / WASM boundaries.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -43,6 +54,15 @@ pub struct DispatchOutput {
     pub result: CommandResult,
 }
 
+/// Generated keypair returned once so the host OS can store `nsec` in Keychain/Keystore.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GeneratedIdentity {
+    pub pubkey_hex: String,
+    pub npub: String,
+    pub nsec: String,
+}
+
 /// Single JSON RPC request routed by `GardenCore::invoke_json`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "method", content = "params", rename_all = "snake_case")]
@@ -66,20 +86,38 @@ pub enum CoreRequest {
     ScaleCapabilities {
         tier: ScaleTier,
     },
-    PendingOutboxCount,
+    PendingOutboxCount {
+        owner: String,
+    },
+    GenerateIdentity,
+    LoadSecretKey {
+        secret: String,
+    },
+    GetIdentity,
 }
 
 /// Stateful cross-platform core instance held by Swift, Kotlin, Windows, and Linux shells.
 pub struct GardenCore {
     store: Arc<dyn StoreRepository>,
-    outbox: Mutex<OutboxQueue>,
+    signer: RwLock<Option<NostrSigner>>,
 }
 
 impl GardenCore {
+    pub fn open(config: CoreConfig) -> Result<Self, StorageError> {
+        let store: Arc<dyn StoreRepository> = match config.db_path.as_deref() {
+            Some(path) if !path.trim().is_empty() => Arc::new(SqliteStoreRepository::open(path)?),
+            _ => Arc::new(InMemoryStoreRepository::new()),
+        };
+        Ok(Self {
+            store,
+            signer: RwLock::new(None),
+        })
+    }
+
     pub fn in_memory() -> Self {
         Self {
             store: Arc::new(InMemoryStoreRepository::new()),
-            outbox: Mutex::new(OutboxQueue::default()),
+            signer: RwLock::new(None),
         }
     }
 
@@ -106,10 +144,21 @@ impl GardenCore {
                         if let Err(e) = self.store.save_state(&owner, &state) {
                             return serialize_err(e.to_string());
                         }
-                        if let Ok(mut outbox) = self.outbox.lock() {
-                            for entity in &result.affected {
-                                outbox.enqueue(entity);
-                            }
+                        let now = SystemTime::now()
+                            .duration_since(UNIX_EPOCH)
+                            .map(|d| d.as_millis() as i64)
+                            .unwrap_or(0);
+                        for entity in &result.affected {
+                            let item = StoredOutboxItem {
+                                d_tag: build_d_tag(entity.kind, &entity.id),
+                                owner: owner.clone(),
+                                nostr_kind: entity.nostr_kind,
+                                entity_id: entity.id.clone(),
+                                payload_json: "{}".into(),
+                                attempts: 0,
+                                updated_at: now,
+                            };
+                            let _ = self.store.upsert_outbox(&item);
                         }
                         serialize_ok(DispatchOutput { state, result })
                     }
@@ -127,13 +176,47 @@ impl GardenCore {
                 seed,
             } => serialize_ok(run_monte_carlo(&request, iterations, seed)),
             CoreRequest::ScaleCapabilities { tier } => serialize_ok(tier.default_capabilities()),
-            CoreRequest::PendingOutboxCount => {
-                let count = self
-                    .outbox
-                    .lock()
-                    .map(|q| q.pending().len())
-                    .unwrap_or(0);
-                serialize_ok(count)
+            CoreRequest::PendingOutboxCount { owner } => {
+                match self.store.list_pending_outbox(&owner) {
+                    Ok(items) => serialize_ok(items.len()),
+                    Err(e) => serialize_err(e.to_string()),
+                }
+            }
+            CoreRequest::GenerateIdentity => {
+                let signer = NostrSigner::generate();
+                let generated = match (signer.npub(), signer.nsec()) {
+                    (Ok(npub), Ok(nsec)) => GeneratedIdentity {
+                        pubkey_hex: signer.pubkey_hex(),
+                        npub,
+                        nsec,
+                    },
+                    (Err(e), _) | (_, Err(e)) => return serialize_err(e.to_string()),
+                };
+                if let Ok(mut guard) = self.signer.write() {
+                    *guard = Some(signer);
+                }
+                serialize_ok(generated)
+            }
+            CoreRequest::LoadSecretKey { secret } => match NostrSigner::from_secret(&secret) {
+                Ok(signer) => {
+                    let info = match signer.identity_info() {
+                        Ok(i) => i,
+                        Err(e) => return serialize_err(e.to_string()),
+                    };
+                    if let Ok(mut guard) = self.signer.write() {
+                        *guard = Some(signer);
+                    }
+                    serialize_ok(info)
+                }
+                Err(e) => serialize_err(e.to_string()),
+            },
+            CoreRequest::GetIdentity => {
+                let info: Option<IdentityInfo> = self
+                    .signer
+                    .read()
+                    .ok()
+                    .and_then(|g| g.as_ref().and_then(|s| s.identity_info().ok()));
+                serialize_ok(info)
             }
         }
     }
@@ -178,9 +261,28 @@ mod tests {
             FfiResponse::Err { error } => panic!("Unexpected error: {error}"),
         }
 
-        let count_raw =
-            core.invoke_json(&serde_json::to_string(&CoreRequest::PendingOutboxCount).unwrap());
+        let count_raw = core.invoke_json(
+            &serde_json::to_string(&CoreRequest::PendingOutboxCount {
+                owner: "local".into(),
+            })
+            .unwrap(),
+        );
         let count: FfiResponse<usize> = serde_json::from_str(&count_raw).unwrap();
         assert!(matches!(count, FfiResponse::Ok { data: 1 }));
+    }
+
+    #[test]
+    fn core_generates_and_reloads_nostr_identity() {
+        let core = GardenCore::in_memory();
+        let gen_raw = core.invoke_json(
+            &serde_json::to_string(&CoreRequest::GenerateIdentity).unwrap(),
+        );
+        let generated: FfiResponse<GeneratedIdentity> = serde_json::from_str(&gen_raw).unwrap();
+        let ident = match generated {
+            FfiResponse::Ok { data } => data,
+            FfiResponse::Err { error } => panic!("Unexpected error: {error}"),
+        };
+        assert!(ident.npub.starts_with("npub1"));
+        assert!(ident.nsec.starts_with("nsec1"));
     }
 }

@@ -1,4 +1,4 @@
-.PHONY: help dev check-web build-web check-rust test-rust clippy-rust check-layers gen-ts-types check-desktop check-macos test-all
+.PHONY: help dev check-web build-web check-rust test-rust clippy-rust check-layers gen-ts-types check-desktop check-macos build-desktop build-apple build-android test-all
 
 CARGO_BIN := $(shell command -v cargo 2>/dev/null || echo /opt/homebrew/opt/rustup/bin/cargo)
 TS_EXPORT_DIR := $(CURDIR)/apps/web/src/lib/core/generated
@@ -47,5 +47,14 @@ check-desktop:
 
 check-macos:
 	cd apps/macos && swift build
+
+build-desktop:
+	./scripts/build-rust-desktop.sh
+
+build-apple:
+	./scripts/build-rust-apple.sh
+
+build-android:
+	./scripts/build-rust-android.sh
 
 test-all: check-web test-rust clippy-rust check-layers

@@ -3,15 +3,42 @@
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;
 
-use crate::GardenCore;
+use crate::{CoreConfig, GardenCore};
 
-/// Create a new `GardenCore` handle (free with `garden_core_free`).
+/// Create a new in-memory `GardenCore` handle (free with `garden_core_free`).
 #[unsafe(no_mangle)]
 pub extern "C" fn garden_core_new() -> *mut GardenCore {
     Box::into_raw(Box::new(GardenCore::in_memory()))
 }
 
-/// Destroy a `GardenCore` handle created by `garden_core_new`.
+/// Open a `GardenCore` handle with a JSON `CoreConfig` (e.g. `{"dbPath":"/path/to/garden.db"}`).
+/// Returns null if opening SQLite fails.
+///
+/// # Safety
+/// `config_json` must be null or a valid NUL-terminated UTF-8 C string.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn garden_core_open(config_json: *const c_char) -> *mut GardenCore {
+    if config_json.is_null() {
+        return garden_core_new();
+    }
+    let raw = match unsafe { CStr::from_ptr(config_json) }.to_str() {
+        Ok(s) => s,
+        Err(_) => return std::ptr::null_mut(),
+    };
+    let config: CoreConfig = match serde_json::from_str(raw) {
+        Ok(c) => c,
+        Err(_) => return std::ptr::null_mut(),
+    };
+    match GardenCore::open(config) {
+        Ok(core) => Box::into_raw(Box::new(core)),
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+/// Destroy a `GardenCore` handle created by `garden_core_new` or `garden_core_open`.
+///
+/// # Safety
+/// `handle` must be null or a pointer previously returned by `garden_core_new`/`garden_core_open` and not yet freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn garden_core_free(handle: *mut GardenCore) {
     if !handle.is_null() {
@@ -20,6 +47,9 @@ pub unsafe extern "C" fn garden_core_free(handle: *mut GardenCore) {
 }
 
 /// Invoke any `CoreRequest` JSON method and return a heap-allocated C string (free with `garden_string_free`).
+///
+/// # Safety
+/// `handle` must be a valid `GardenCore` pointer and `request_json` must be a valid NUL-terminated UTF-8 C string.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn garden_invoke(
     handle: *mut GardenCore,
@@ -46,6 +76,9 @@ pub unsafe extern "C" fn garden_invoke(
 }
 
 /// Free a string returned by `garden_invoke`.
+///
+/// # Safety
+/// `ptr` must be null or a pointer previously returned by `garden_invoke` and not yet freed.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn garden_string_free(ptr: *mut c_char) {
     if !ptr.is_null() {

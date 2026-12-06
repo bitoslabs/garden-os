@@ -100,21 +100,19 @@ pub fn apply_command(
                 })?;
 
             // Crop rotation check: warn if the plot's previous/active crop shares the same family.
-            if let Some(prev_crop_id) = &plot.active_crop_id {
-                if let Some(prev_crop) = state.crops.iter().find(|c| &c.id == prev_crop_id) {
-                    if !crop.family.is_empty()
-                        && prev_crop.family.eq_ignore_ascii_case(&crop.family)
-                    {
-                        warnings.push(DomainWarning::CropRotationRisk {
-                            plot_id: plot.id.clone(),
-                            family: crop.family.clone(),
-                            message: format!(
-                                "Plot '{}' previously grew {} (same family '{}'); consider rotating to reduce soil disease pressure.",
-                                plot.name, prev_crop.name, crop.family
-                            ),
-                        });
-                    }
-                }
+            if let Some(prev_crop_id) = &plot.active_crop_id
+                && let Some(prev_crop) = state.crops.iter().find(|c| &c.id == prev_crop_id)
+                && !crop.family.is_empty()
+                && prev_crop.family.eq_ignore_ascii_case(&crop.family)
+            {
+                warnings.push(DomainWarning::CropRotationRisk {
+                    plot_id: plot.id.clone(),
+                    family: crop.family.clone(),
+                    message: format!(
+                        "Plot '{}' previously grew {} (same family '{}'); consider rotating to reduce soil disease pressure.",
+                        plot.name, prev_crop.name, crop.family
+                    ),
+                });
             }
 
             if planting.stage_history.is_empty() {
