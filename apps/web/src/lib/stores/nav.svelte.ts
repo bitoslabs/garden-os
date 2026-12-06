@@ -14,7 +14,10 @@ export interface NavGroup {
 export const NAV: NavGroup[] = [
 	{
 		title: 'navGroups.overview',
-		links: [{ label: 'nav.dashboard', to: '/', icon: 'layout-dashboard' }]
+		links: [
+			{ label: 'nav.dashboard', to: '/', icon: 'layout-dashboard' },
+			{ label: 'nav.simulator', to: '/simulator', icon: 'flask-conical' }
+		]
 	},
 	{
 		title: 'navGroups.cultivation',

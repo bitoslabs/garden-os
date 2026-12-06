@@ -29,6 +29,7 @@
 	},
 	"nav": {
 		"dashboard": "Dashboard",
+		"simulator": "Farm Simulator",
 		"land": "Land & Spaces",
 		"crops": "Crops",
 		"orchards": "Orchards",
@@ -958,6 +959,100 @@
 			"dupCode": "That tree code already exists in this orchard.",
 			"badDate": "Choose a harvest date within the selected month.",
 			"removed": "Orchard deleted"
+		}
+	},
+	"simulator": {
+		"title": "Farm & Tree Simulator",
+		"subtitle": "Rust-contract agronomic engine — Education Time-Lapse Lab & Live Digital Twin",
+		"modeLab": "Lab & Education Time-Lapse",
+		"modeLive": "Live Digital Twin (Orchards / Plantings)",
+		"kpi": {
+			"area": "Simulated Area",
+			"yield": "Projected Yield",
+			"profit": "Est. Net Profit",
+			"readiness": "Harvest Readiness",
+			"water": "Water Demand",
+			"inProgress": "In Progress",
+			"dayN": "Day {n}"
+		},
+		"canvas": {
+			"moisture": "Moisture",
+			"fertility": "Fertility (NPK)",
+			"stress": "Stress"
+		},
+		"timelapse": {
+			"label": "Time-Lapse Control (Day {day} / {total})",
+			"today": "Today = Day {day}",
+			"play": "Auto Time-Lapse",
+			"pause": "Pause Auto",
+			"plus1d": "+1 Day",
+			"plus7d": "+7 Days",
+			"slow": "1x (Slow)",
+			"normal": "4x (Normal)",
+			"fast": "10x (Fast)"
+		},
+		"care": {
+			"title": "Apply Care on Day {day}",
+			"clear": "Clear ({n})",
+			"water": "Water +15mm",
+			"fertilizer": "NPK Fertilizer",
+			"compost": "Compost",
+			"scheduleTask": "+ Schedule This Care Plan in Farm Tasks",
+			"toastApplied": "Applied {label} on Day {day}",
+			"toastScheduled": "Created care task in your Farm Tasks board"
+		},
+		"presets": {
+			"title": "Crop & Perennial Tree Presets",
+			"annual": "Annual Crop",
+			"tree": "Perennial Tree"
+		},
+		"live": {
+			"plantings": "Plantings ({n})",
+			"orchards": "Orchards ({n})",
+			"empty": "No live records yet — add one in Plantings or Orchards (previewing default twin)."
+		},
+		"controls": {
+			"areaUnit": "Area & Unit",
+			"irrigation": "Daily Irrigation: {mm} mm",
+			"sun": "Sun Exposure",
+			"sunFull": "Full Sun (100%)",
+			"sunPartial": "Partial Shade (78%)",
+			"sunShade": "Deep Shade (55%)",
+			"companion": "Companion Planting (+5%)",
+			"sameFamily": "Same Family Last Season (-15% risk)",
+			"heatwave": "Heatwave Shock Test"
+		},
+		"chart": {
+			"title": "Growth & Soil Moisture Timeline",
+			"growth": "Growth (%)",
+			"moisture": "Moisture (mm)",
+			"careEvent": "Care Event"
+		},
+		"monteCarlo": {
+			"title": "Monte Carlo Risk Analysis ({n} Weather/Price Runs)",
+			"probProfit": "Probability of positive profit:",
+			"previewBadge": "Commercial+ Tier Preview",
+			"p10": "P10 (Worst-Case)",
+			"p50": "P50 (Expected)",
+			"p90": "P90 (Best-Case)"
+		},
+		"scale": {
+			"title": "Progressive Scale Tier (garden-contract::ScaleTier)",
+			"subtitle": "Same Rust core scales cleanly from balcony home gardens to multi-site commercial farms.",
+			"personal": "Personal",
+			"smallholder": "Smallholder",
+			"commercial": "Commercial",
+			"enterprise": "Enterprise",
+			"bedPlanner": "2D Bed Planner",
+			"orchardQr": "Orchard QR Tags",
+			"livestock": "Livestock Module",
+			"marketplace": "Marketplace",
+			"rbac": "Multi-Worker RBAC",
+			"depreciation": "Asset Depreciation",
+			"gis": "GIS / GeoJSON Maps",
+			"iot": "IoT Telemetry",
+			"monteCarlo": "Monte Carlo Sim",
+			"compliance": "GAP / Organic Cert"
 		}
 	}
 }

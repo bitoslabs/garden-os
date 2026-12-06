@@ -1,6 +1,13 @@
 {
   "name": "GardenOS",
   "version": "0.1.0",
+  "typography": {
+    "display": "Space Grotesk",
+    "body": "Plus Jakarta Sans",
+    "lao": "Chanthavong",
+    "webStylesheet": "https://fonts.mts.la/fonts/chanthavong/chanthavong.css",
+    "bundledFont": "fonts/chanthavong.ttf"
+  },
   "theme": {
     "defaultMode": "dark",
     "accent": "#84cc16",
