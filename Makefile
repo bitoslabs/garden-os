@@ -1,4 +1,4 @@
-.PHONY: help dev check-web build-web check-rust test-rust clippy-rust check-layers gen-ts-types check-desktop check-macos build-desktop build-apple build-android test-all
+.PHONY: help dev check-web build-web deploy-web check-rust test-rust clippy-rust check-layers gen-ts-types check-desktop check-macos build-desktop build-apple build-android test-all
 
 CARGO_BIN := $(shell command -v cargo 2>/dev/null || echo /opt/homebrew/opt/rustup/bin/cargo)
 TS_EXPORT_DIR := $(CURDIR)/apps/web/src/lib/core/generated
@@ -8,6 +8,7 @@ help:
 	@echo "  make dev            Run SvelteKit web app locally (apps/web)"
 	@echo "  make check-web      Run svelte-check in apps/web"
 	@echo "  make build-web      Production build of apps/web"
+	@echo "  make deploy-web     Build and deploy apps/web to garden.bitos.space"
 	@echo "  make check-rust     Compile-check all crates in rust-core/"
 	@echo "  make test-rust      Run all unit & contract tests in rust-core/"
 	@echo "  make clippy-rust    Run strict Rust clippy lints (-D warnings)"
@@ -25,6 +26,9 @@ check-web:
 
 build-web:
 	pnpm --dir apps/web build
+
+deploy-web:
+	./deploy/deploy.sh
 
 check-rust:
 	cd rust-core && $(CARGO_BIN) check --workspace

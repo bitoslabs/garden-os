@@ -1,0 +1,78 @@
+name: Deploy garden.bitos.space
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "shared-resources/**"
+      - ".github/workflows/deploy-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-garden-web
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build & Deploy Web to garden.bitos.space
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.15.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install web dependencies
+        run: pnpm --dir apps/web install --frozen-lockfile
+
+      - name: Type-check web app
+        run: pnpm --dir apps/web check
+
+      - name: Build static SPA bundle
+        run: pnpm --dir apps/web build
+
+      - name: Verify build output
+        run: test -f apps/web/build/index.html
+
+      - name: Deploy to srv.bitdigo.com
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          REMOTE_HOST: ${{ vars.DEPLOY_HOST || '46.224.89.32' }}
+          REMOTE_PORT: ${{ vars.DEPLOY_PORT || '2222' }}
+          REMOTE_USER: ${{ vars.DEPLOY_USER || 'deploy' }}
+          REMOTE_DIR: ${{ vars.DEPLOY_DIR || '/var/www/garden.bitos.space' }}
+        run: |
+          if [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "Error: DEPLOY_SSH_KEY secret is not configured." >&2
+            exit 1
+          fi
+
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/garden_deploy
+          chmod 600 ~/.ssh/garden_deploy
+          printf '%s\n' '[46.224.89.32]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ9tbDbYWgbobzMlhRn/f1DHvtsd+JmFccAiO2dh4sVB' > ~/.ssh/known_hosts
+
+          rsync -az --delete-delay \
+            --chmod=Du=rwx,Dg=rx,Do=rx,Fu=rw,Fg=r,Fo=r \
+            -e "ssh -i ~/.ssh/garden_deploy -o IdentitiesOnly=yes -o BatchMode=yes -p ${REMOTE_PORT}" \
+            apps/web/build/ \
+            "${REMOTE_USER}@${REMOTE_HOST}:${REMOTE_DIR}/"
+
+      - name: Verify live site
+        run: |
+          status="$(curl -fsS -o /dev/null -w '%{http_code}' https://garden.bitos.space)"
+          echo "https://garden.bitos.space -> HTTP ${status}"
+          test "$status" = "200"
