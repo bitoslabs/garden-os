@@ -7,10 +7,12 @@
 	import { ui } from '$lib/stores/ui.svelte';
 	import { t } from '$lib/utils/i18n.svelte';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { clickOutside } from '$lib/actions/clickOutside';
 
 	let menuOpen = $state(false);
 
+	const currentPath = $derived(page.url.pathname as string);
 	const identity = $derived(settings.state.identity);
 	const rawName = $derived(identity.name?.trim() ?? '');
 	const isAnonymous = $derived(!rawName);
@@ -28,9 +30,24 @@
 					.toUpperCase()
 	);
 	const npubShort = $derived(
-		settings.npub ? `${settings.npub.slice(0, 18)}…${settings.npub.slice(-6)}` : ''
+		settings.npub ? `${settings.npub.slice(0, 14)}…${settings.npub.slice(-4)}` : ''
 	);
 	const canLock = $derived(identity.method === 'nsec' && identity.encrypted && !settings.locked);
+
+	const topTabs = [
+		{ to: '/', label: 'nav.dashboard' },
+		{ to: '/simulator', label: 'nav.simulator' },
+		{ to: '/plantings', label: 'nav.plantings' },
+		{ to: '/orchards', label: 'nav.orchards' },
+		{ to: '/tasks', label: 'nav.tasks' },
+		{ to: '/finance', label: 'nav.finance' },
+		{ to: '/reports', label: 'reports.title' }
+	];
+
+	function isTabActive(to: string): boolean {
+		if (to === '/') return currentPath === '/';
+		return currentPath === to || currentPath.startsWith(to + '/');
+	}
 
 	function nav(to: string) {
 		menuOpen = false;
@@ -38,72 +55,92 @@
 	}
 </script>
 
+<!-- Finexy-style floating top pill header -->
 <header
-	class="border-app sticky top-0 z-20 flex h-[var(--app-header-height)] items-center gap-2 border-b bg-[var(--bg)]/70 px-4 py-3 backdrop-blur-md sm:gap-3 sm:px-6 sm:py-4 md:px-8"
+	class="sticky top-0 z-20 flex items-center justify-between gap-3 bg-[var(--bg)]/85 px-3 py-3 backdrop-blur-md sm:px-5 lg:px-6"
 >
-	<button
-		class="btn-ghost flex h-10 w-10 shrink-0 items-center justify-center rounded-lg md:hidden"
-		aria-label={t('header.openMenu')}
-		onclick={() => (ui.mobileNavOpen = true)}
-	>
-		<Icon name="menu" size={16} />
-	</button>
-
-	<div class="md:hidden">
-		<a href="/" aria-label={t('header.home')}><AppLogo size={28} compact /></a>
+	<!-- Left: Mobile hamburger + Brand Logo -->
+	<div class="flex items-center gap-2.5">
+		<button
+			type="button"
+			class="bento-card flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:hidden"
+			aria-label={t('header.openMenu')}
+			onclick={() => (ui.mobileNavOpen = true)}
+		>
+			<Icon name="menu" size={17} />
+		</button>
+		<a href="/" aria-label={t('header.home')} class="flex items-center gap-2">
+			<AppLogo size={32} />
+		</a>
 	</div>
 
-	<button
-		class="input-glass text-muted-2 relative hidden max-w-md flex-1 items-center gap-3 rounded-lg py-2.5 pr-3 pl-11 text-left text-sm sm:flex"
-		onclick={() => (ui.cmdkOpen = true)}
+	<!-- Center: Floating Pill Navigation Bar (desktop lg+) -->
+	<nav
+		aria-label="Top navigation"
+		class="bento-card hidden items-center gap-1 rounded-full p-1.5 lg:flex"
 	>
-		<Icon name="search" size={14} class="text-muted-2 absolute top-1/2 left-4 -translate-y-1/2" />
-		<span class="flex-1">{t('header.searchPlaceholder')}</span>
-		<kbd class="bg-surface-2 text-muted rounded px-1.5 py-0.5 font-mono text-[10px]">⌘K</kbd>
-	</button>
+		{#each topTabs as tab (tab.to)}
+			{@const active = isTabActive(tab.to)}
+			<a
+				href={tab.to}
+				class="rounded-full px-4 py-1.5 text-xs font-semibold whitespace-nowrap transition {active
+					? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm'
+					: 'text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]'}"
+			>
+				{t(tab.label)}
+			</a>
+		{/each}
+	</nav>
 
-	<button
-		class="btn-ghost ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-lg sm:hidden"
-		aria-label={t('header.search')}
-		onclick={() => (ui.cmdkOpen = true)}
-	>
-		<Icon name="search" size={16} />
-	</button>
+	<!-- Right: Floating Icon Cluster + Profile Pill -->
+	<div class="flex items-center gap-2.5">
+		<div class="hidden xl:flex"><AppSyncStatus /></div>
 
-	<div class="flex items-center gap-2 sm:ml-auto">
-		<div class="hidden md:flex"><AppSyncStatus /></div>
-		<QuickSettings />
+		<!-- Icon pill cluster (Search, Notifications, Quick Settings) -->
+		<div class="bento-card flex items-center gap-0.5 rounded-full p-1">
+			<button
+				type="button"
+				class="flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
+				aria-label={t('header.search')}
+				title="{t('header.search')} (⌘K)"
+				onclick={() => (ui.cmdkOpen = true)}
+			>
+				<Icon name="search" size={16} />
+			</button>
 
-		<button
-			class="btn-ghost relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg"
-			aria-label={t('header.notifications')}
-		>
-			<Icon name="bell" size={14} />
-			<span class="notif-dot"></span>
-		</button>
+			<button
+				type="button"
+				class="relative flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
+				aria-label={t('header.notifications')}
+			>
+				<Icon name="bell" size={16} />
+				<span class="notif-dot"></span>
+			</button>
 
-		<div class="mx-1 hidden h-6 w-px bg-[var(--border)] lg:block"></div>
+			<QuickSettings />
+		</div>
 
+		<!-- Auth / Profile Pill -->
 		{#if !settings.isLoggedIn}
 			<a
 				href="/login"
-				class="btn-ghost hidden items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium lg:flex"
+				class="bento-card hidden items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-[var(--fg)] transition hover:border-[var(--accent)] sm:flex"
 			>
-				<Icon name="log-in" size={12} />{t('header.signIn')}
+				<Icon name="log-in" size={13} />{t('header.signIn')}
 			</a>
 			<a
 				href="/register"
-				class="btn-accent flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold"
+				class="btn-accent flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
 			>
-				<Icon name="user-plus" size={12} />
-				<span class="hidden sm:inline">{t('header.getStarted')}</span><span class="sm:hidden"
-					>{t('header.start')}</span
-				>
+				<Icon name="user-plus" size={13} />
+				<span class="hidden sm:inline">{t('header.getStarted')}</span>
+				<span class="sm:hidden">{t('header.start')}</span>
 			</a>
 		{:else}
 			<div class="relative shrink-0" use:clickOutside={() => (menuOpen = false)}>
 				<button
-					class="hover:bg-surface flex cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 transition sm:px-2"
+					type="button"
+					class="bento-card flex cursor-pointer items-center gap-2.5 rounded-full p-1 pr-2.5 transition hover:border-[var(--accent)]/60 sm:pr-3.5"
 					onclick={() => (menuOpen = !menuOpen)}
 				>
 					{#if settings.locked}
@@ -111,7 +148,7 @@
 							class="flex h-8 w-8 items-center justify-center rounded-full bg-[rgba(251,191,36,0.15)]"
 							title={t('account.lockedHint')}
 						>
-							<Icon name="lock" size={12} class="text-warning" />
+							<Icon name="lock" size={13} class="text-warning" />
 						</div>
 					{:else}
 						<div
@@ -120,20 +157,22 @@
 							{#if displayPicture}
 								<img src={displayPicture} alt={displayName} class="h-full w-full object-cover" />
 							{:else}
-								<span class="text-xs font-bold text-[var(--bg)]">{initials}</span>
+								<span class="text-xs font-bold text-[var(--accent-contrast)]">{initials}</span>
 							{/if}
 						</div>
 					{/if}
-					<div class="hidden text-left leading-tight md:block">
-						<div class="max-w-[140px] truncate text-sm font-semibold">{displayName}</div>
-						<div class="text-muted font-mono text-[11px]">{npubShort}</div>
+					<div class="hidden text-left leading-tight sm:block">
+						<div class="max-w-[120px] truncate text-xs font-semibold text-[var(--fg)]">
+							{displayName}
+						</div>
+						<div class="text-muted font-mono text-[10px]">{npubShort}</div>
 					</div>
-					<Icon name="chevron-down" size={12} class="text-muted-2 hidden md:flex" />
+					<Icon name="chevron-down" size={13} class="text-muted hidden sm:flex" />
 				</button>
 
 				{#if menuOpen}
 					<div
-						class="popover-panel fade-up motion-fast absolute top-12 right-0 z-50 w-64 rounded-2xl p-1.5"
+						class="popover-panel fade-up motion-fast absolute top-13 right-0 z-50 w-64 rounded-2xl p-1.5"
 					>
 						<button
 							class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
@@ -185,12 +224,12 @@
 <style>
 	.notif-dot {
 		position: absolute;
-		top: 6px;
-		right: 6px;
-		width: 8px;
-		height: 8px;
+		top: 7px;
+		right: 8px;
+		width: 7px;
+		height: 7px;
 		background: var(--accent);
 		border-radius: 50%;
-		border: 2px solid var(--bg);
+		border: 1.5px solid var(--panel);
 	}
 </style>

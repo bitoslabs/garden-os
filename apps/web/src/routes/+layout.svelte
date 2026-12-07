@@ -14,19 +14,15 @@
 
 	let { children } = $props();
 
-	// Keep document-level appearance in sync with both the selected color mode
-	// and all Quick Settings appearance controls.
 	$effect(() => {
 		settings.applyAppearance(mode.current === 'dark' ? 'dark' : 'light');
 	});
 
-	// Initialize client-side stores (settings, sync) on mount
 	if (browser) {
 		settings.loadFromStorage();
 		initClient();
 	}
 
-	// Command palette keyboard shortcut
 	const onKeydown = (e: KeyboardEvent) => {
 		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
@@ -34,7 +30,6 @@
 		}
 	};
 
-	// Auth routes use a bare layout (no app shell)
 	const isAuthRoute = $derived(
 		(page.url.pathname as string) === '/login' || (page.url.pathname as string) === '/register'
 	);
@@ -62,16 +57,17 @@
 		</div>
 	</div>
 {:else}
-	<div class="flex h-dvh overflow-hidden">
-		<AppSidebar />
-		<main class="flex min-h-0 min-w-0 flex-1 flex-col">
-			<AppHeader />
-			<div
-				class="min-h-0 flex-1 overflow-y-auto p-[var(--content-padding)] sm:p-[var(--content-padding-sm)] md:p-[var(--content-padding-md)]"
+	<!-- Finexy-style shell: Full-width floating top pill header + floating left icon rail + fluid workspace -->
+	<div class="flex h-dvh flex-col overflow-hidden">
+		<AppHeader />
+		<div class="flex min-h-0 flex-1 overflow-hidden">
+			<AppSidebar />
+			<main
+				class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-2 pb-8 sm:px-5 md:px-6 lg:px-7"
 			>
 				{@render children()}
-			</div>
-		</main>
+			</main>
+		</div>
 		<AppMobileNav />
 		<AppCommandPalette />
 		<Toaster />
