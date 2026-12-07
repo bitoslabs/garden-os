@@ -29,8 +29,9 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 | Harvest Lots & Packhouse Shrinkage / QR Traceability (`32033`, `PackHarvestLot`) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
 | Irrigation Schedules & Soil Lab Tests (`32020`, `32024`) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
 | Farmer Sales, POS, Buyer CRM, Orders & Price Quotes (`32080–32083`, stock→finance) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
-| CSA Subscriptions & Recurring Box Plans (`32084`, Phase 3) | `garden-contract` + `garden-domain` | ⬜ |
-| Livestock Drug Withdrawal Guard & Feed/FCR Calculator (Phase 3) | `garden-contract` + `garden-domain` | ⬜ |
+| CSA Subscriptions & Recurring Box Plans (`32084`, `UpsertCsaSubscription`, `ToggleCsaSkipDate`) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
+| Livestock Drug Withdrawal Guard & Feed/FCR Calculator (`32064`, `WithdrawalViolation`, `compute_fcr`) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
+| Succession Planting, Companion Matrix & Crop Unit Economics (`crop_economics`) | `garden-domain` + `garden-ffi` → `crop_economics` | ✅ |
 | Crew Directory, Time-Clock & Multi-Worker RBAC (`32052–32053`, Phase 4) | `garden-contract` + `garden-domain` | ⬜ |
 | IoT & CEA Telemetry (`32023`, `32034`, MQTT/LoRaWAN gateway, Phase 4) | `garden-contract` + `garden-cli` | ⬜ |
 | GAP / Organic / FSMA 204 Compliance & 24h Traceability Exports (`32095–32096`, Phase 4) | `garden-contract` + `garden-domain` | ⬜ |
@@ -51,11 +52,13 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 | **7-Archetype Living Plant Preview (`ຜັກກາດ`/`ຖົວ`/`ໝາກແຕງ`)** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Tasks Weekly Schedule + Kanban Toggle** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Land, Crops, Plantings, Harvest, Irrigation, Pests** | ✅ | 🚧 (Plots) | ⬜ | ⬜ | ⬜ |
+| **2D Bed Designer, Companion Matrix & Succession Planner** | ✅ (`/land`) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Orchards (QR Trees), Inventory, Livestock, Assets, Finance** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
+| **Crop Unit Economics & Profitability Reports** | ✅ (`/reports` + CSV) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **PHI/REI Pest Scouting & Live Weather/Irrigation** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
-| **Harvest Lots & QR Traceability** | ✅ (Lots & Packhouse SKUs) | ⬜ | ⬜ | ⬜ | ⬜ |
+| **Harvest Lots & QR Farm-to-Fork Passport** | ✅ (Lots, Packhouse, Offline SVG QR) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Farmer Sales & Offline POS (Cash/LaoQR/PromptPay/Lightning)** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
-| **CSA & Wholesale Orders** | 🚧 (Wholesale Pick-and-Pack) | ⬜ | ⬜ | ⬜ | ⬜ |
+| **CSA & Wholesale Orders** | ✅ (CSA Boxes + Wholesale Pick-and-Pack) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Crew RBAC & Compliance** | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | **OS Keychain / Keystore + Biometrics (`nsec`)** | N/A (NIP-07/Encrypted) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **QR / NFC Field Scanner (Trees, Plots, Animals)** | ⬜ | ⬜ | N/A | ⬜ | ⬜ |

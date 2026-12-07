@@ -51,6 +51,7 @@ pub mod garden_kinds {
     pub const LIVESTOCK_HEALTH_LOG: u16 = 32061;
     pub const LIVESTOCK_PRODUCTION_LOG: u16 = 32062;
     pub const LIVESTOCK_MOVEMENT: u16 = 32063;
+    pub const LIVESTOCK_FEED_LOG: u16 = 32064;
 
     // --- Pest & Disease (32070–32079) ---
     pub const PEST_SIGHTING: u16 = 32070;
@@ -61,6 +62,7 @@ pub mod garden_kinds {
     pub const MARKET_ORDER: u16 = 32081;
     pub const PRICE_QUOTE: u16 = 32082;
     pub const CUSTOMER: u16 = 32083;
+    pub const CSA_SUBSCRIPTION: u16 = 32084;
 
     // --- Financial & Compliance (32090–32097) ---
     pub const EXPENSE_RECORD: u16 = 32090;
@@ -112,12 +114,14 @@ pub enum GardenKind {
     LivestockHealthLog,
     LivestockProductionLog,
     LivestockMovement,
+    LivestockFeedLog,
     PestSighting,
     TreatmentRecord,
     MarketListing,
     MarketOrder,
     PriceQuote,
     Customer,
+    CsaSubscription,
     ExpenseRecord,
     IncomeRecord,
     SeasonReport,
@@ -164,12 +168,14 @@ impl GardenKind {
             Self::LivestockHealthLog => LIVESTOCK_HEALTH_LOG,
             Self::LivestockProductionLog => LIVESTOCK_PRODUCTION_LOG,
             Self::LivestockMovement => LIVESTOCK_MOVEMENT,
+            Self::LivestockFeedLog => LIVESTOCK_FEED_LOG,
             Self::PestSighting => PEST_SIGHTING,
             Self::TreatmentRecord => TREATMENT_RECORD,
             Self::MarketListing => MARKET_LISTING,
             Self::MarketOrder => MARKET_ORDER,
             Self::PriceQuote => PRICE_QUOTE,
             Self::Customer => CUSTOMER,
+            Self::CsaSubscription => CSA_SUBSCRIPTION,
             Self::ExpenseRecord => EXPENSE_RECORD,
             Self::IncomeRecord => INCOME_RECORD,
             Self::SeasonReport => SEASON_REPORT,
@@ -216,12 +222,14 @@ impl GardenKind {
             LIVESTOCK_HEALTH_LOG => Some(Self::LivestockHealthLog),
             LIVESTOCK_PRODUCTION_LOG => Some(Self::LivestockProductionLog),
             LIVESTOCK_MOVEMENT => Some(Self::LivestockMovement),
+            LIVESTOCK_FEED_LOG => Some(Self::LivestockFeedLog),
             PEST_SIGHTING => Some(Self::PestSighting),
             TREATMENT_RECORD => Some(Self::TreatmentRecord),
             MARKET_LISTING => Some(Self::MarketListing),
             MARKET_ORDER => Some(Self::MarketOrder),
             PRICE_QUOTE => Some(Self::PriceQuote),
             CUSTOMER => Some(Self::Customer),
+            CSA_SUBSCRIPTION => Some(Self::CsaSubscription),
             EXPENSE_RECORD => Some(Self::ExpenseRecord),
             INCOME_RECORD => Some(Self::IncomeRecord),
             SEASON_REPORT => Some(Self::SeasonReport),

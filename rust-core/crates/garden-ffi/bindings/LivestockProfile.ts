@@ -3,4 +3,4 @@ import type { LivestockSex } from "./LivestockSex";
 import type { LivestockSpecies } from "./LivestockSpecies";
 import type { LivestockStatus } from "./LivestockStatus";
 
-export type LivestockProfile = { id: string, name: string, species: LivestockSpecies, breed: string | null, tagId: string | null, sex: LivestockSex | null, count: number, birthDate: string | null, parentAnimalId: string | null, status: LivestockStatus, notes: string | null, };
+export type LivestockProfile = { id: string, name: string, species: LivestockSpecies, breed: string | null, tagId: string | null, sex: LivestockSex | null, count: number, birthDate: string | null, parentAnimalId: string | null, status: LivestockStatus, withdrawalUntil?: string | null, notes: string | null, };

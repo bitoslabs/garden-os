@@ -1,4 +1,7 @@
 import { browser } from '$app/environment';
+import type { CsaFrequency } from '$lib/core/generated/CsaFrequency';
+import type { CsaStatus } from '$lib/core/generated/CsaStatus';
+import type { CsaSubscription } from '$lib/core/generated/CsaSubscription';
 import type { Customer } from '$lib/core/generated/Customer';
 import type { CustomerType } from '$lib/core/generated/CustomerType';
 import type { FulfillmentStatus } from '$lib/core/generated/FulfillmentStatus';
@@ -18,6 +21,9 @@ import { garden } from './garden.svelte';
 import { settings } from './settings.svelte';
 
 export type {
+	CsaFrequency,
+	CsaStatus,
+	CsaSubscription,
 	Customer,
 	CustomerType,
 	FulfillmentStatus,
@@ -41,6 +47,7 @@ export interface SalesState {
 	saleOrders: SaleOrder[];
 	customers: Customer[];
 	priceQuotes: PriceQuote[];
+	csaSubscriptions: CsaSubscription[];
 }
 
 export interface PickAndPackRow {
@@ -368,12 +375,43 @@ function defaultSeed(currencyCode: string): SalesState {
 		}
 	];
 
+	const isoNextSat = new Date(now.getTime() + 3 * 86_400_000).toISOString().slice(0, 10);
+	const isoFollowingSat = new Date(now.getTime() + 10 * 86_400_000).toISOString().slice(0, 10);
+
+	const csaSubscriptions: CsaSubscription[] = [
+		{
+			id: 'csa_seed_1',
+			customerId: 'cust_seed_3',
+			planName: 'Family Seasonal Harvest Box (5 kg)',
+			frequency: 'weekly',
+			pricePerBox: price(18),
+			currency: currencyCode,
+			nextDeliveryAt: isoNextSat,
+			status: 'active',
+			skipDates: [isoFollowingSat],
+			notes: 'No bitter melon; extra cherry tomatoes when available'
+		},
+		{
+			id: 'csa_seed_2',
+			customerId: 'cust_seed_1',
+			planName: 'Chef Salad & Herb Micro-Share',
+			frequency: 'biweekly',
+			pricePerBox: price(32),
+			currency: currencyCode,
+			nextDeliveryAt: isoNextSat,
+			status: 'active',
+			skipDates: [],
+			notes: 'Morning drop-off with wholesale crate'
+		}
+	];
+
 	return {
 		harvestLots: lots,
 		productSkus: skus,
 		saleOrders: orders,
 		customers,
-		priceQuotes
+		priceQuotes,
+		csaSubscriptions
 	};
 }
 
@@ -384,12 +422,16 @@ function loadInitialState(): SalesState {
 		const raw = localStorage.getItem(STORAGE_KEY);
 		if (raw) {
 			const parsed = JSON.parse(raw) as Partial<SalesState>;
+			const seed = defaultSeed(currencyCode);
 			return {
 				harvestLots: Array.isArray(parsed.harvestLots) ? parsed.harvestLots : [],
 				productSkus: Array.isArray(parsed.productSkus) ? parsed.productSkus : [],
 				saleOrders: Array.isArray(parsed.saleOrders) ? parsed.saleOrders : [],
 				customers: Array.isArray(parsed.customers) ? parsed.customers : [],
-				priceQuotes: Array.isArray(parsed.priceQuotes) ? parsed.priceQuotes : []
+				priceQuotes: Array.isArray(parsed.priceQuotes) ? parsed.priceQuotes : [],
+				csaSubscriptions: Array.isArray(parsed.csaSubscriptions)
+					? parsed.csaSubscriptions
+					: seed.csaSubscriptions
 			};
 		}
 	} catch {
@@ -869,6 +911,85 @@ class SalesStore {
 
 	deletePriceQuote(id: string) {
 		this.state.priceQuotes = this.state.priceQuotes.filter((q) => q.id !== id);
+		this.persist();
+	}
+
+	// ---- CSA Subscriptions ----
+	get activeCsaCount(): number {
+		return this.state.csaSubscriptions.filter((s) => s.status === 'active').length;
+	}
+
+	get upcomingCsaDueCount(): number {
+		return this.state.csaSubscriptions.filter((s) => {
+			if (s.status !== 'active') return false;
+			const nextDay = s.nextDeliveryAt.slice(0, 10);
+			return !(s.skipDates ?? []).includes(nextDay);
+		}).length;
+	}
+
+	get csaMonthlyRecurringRevenue(): number {
+		const mult: Record<CsaFrequency, number> = {
+			weekly: 4,
+			biweekly: 2,
+			monthly: 1
+		};
+		return (
+			Math.round(
+				this.state.csaSubscriptions
+					.filter((s) => s.status === 'active')
+					.reduce((sum, s) => sum + s.pricePerBox * mult[s.frequency], 0) * 100
+			) / 100
+		);
+	}
+
+	upsertCsaSubscription(
+		input: Omit<CsaSubscription, 'id'> & { id?: string }
+	): CsaSubscription {
+		const id = input.id || newId('csa');
+		const sub: CsaSubscription = {
+			...input,
+			id,
+			skipDates: input.skipDates ?? []
+		};
+		const idx = this.state.csaSubscriptions.findIndex((s) => s.id === id);
+		if (idx !== -1) {
+			this.state.csaSubscriptions[idx] = sub;
+		} else {
+			this.state.csaSubscriptions = [sub, ...this.state.csaSubscriptions];
+		}
+		this.persist();
+		return sub;
+	}
+
+	setCsaStatus(id: string, status: CsaStatus) {
+		const idx = this.state.csaSubscriptions.findIndex((s) => s.id === id);
+		if (idx === -1) return;
+		this.state.csaSubscriptions[idx] = {
+			...this.state.csaSubscriptions[idx],
+			status
+		};
+		this.persist();
+	}
+
+	toggleSkipDate(id: string, isoDate: string) {
+		const clean = isoDate.trim().slice(0, 10);
+		if (!clean) return;
+		const idx = this.state.csaSubscriptions.findIndex((s) => s.id === id);
+		if (idx === -1) return;
+		const current = this.state.csaSubscriptions[idx];
+		const existing = current.skipDates ?? [];
+		const nextDates = existing.includes(clean)
+			? existing.filter((d) => d !== clean)
+			: [...existing, clean].sort();
+		this.state.csaSubscriptions[idx] = {
+			...current,
+			skipDates: nextDates
+		};
+		this.persist();
+	}
+
+	deleteCsaSubscription(id: string) {
+		this.state.csaSubscriptions = this.state.csaSubscriptions.filter((s) => s.id !== id);
 		this.persist();
 	}
 }

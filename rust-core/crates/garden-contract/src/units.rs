@@ -187,6 +187,8 @@ pub struct FeatureFlags {
     #[serde(default)]
     pub sales_pos: bool,
     #[serde(default)]
+    pub csa_subscriptions: bool,
+    #[serde(default)]
     pub packhouse_traceability: bool,
     #[serde(default)]
     pub compliance_gap: bool,
@@ -228,6 +230,7 @@ impl FeatureFlags {
                 reports: false,
                 marketplace: false,
                 sales_pos: false,
+                csa_subscriptions: false,
                 packhouse_traceability: false,
                 compliance_gap: false,
             },
@@ -249,6 +252,7 @@ impl FeatureFlags {
                 reports: false,
                 marketplace: true,
                 sales_pos: true,
+                csa_subscriptions: true,
                 packhouse_traceability: true,
                 compliance_gap: false,
             },
@@ -270,6 +274,7 @@ impl FeatureFlags {
                 reports: true,
                 marketplace: true,
                 sales_pos: true,
+                csa_subscriptions: true,
                 packhouse_traceability: true,
                 compliance_gap: true,
             },

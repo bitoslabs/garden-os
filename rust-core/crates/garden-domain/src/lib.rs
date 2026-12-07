@@ -599,6 +599,16 @@ pub fn apply_command(
                 LivestockMovementType::Sale
                 | LivestockMovementType::Death
                 | LivestockMovementType::TransferOut => {
+                    if movement.movement_type == LivestockMovementType::Sale
+                        && let Some(until) = &animal.withdrawal_until
+                        && is_iso_before(&movement.date, until)
+                    {
+                        return Err(DomainError::WithdrawalViolation {
+                            animal_id: animal.id.clone(),
+                            withdrawal_until: until.clone(),
+                            action_date: movement.date.clone(),
+                        });
+                    }
                     if animal.count < movement.count {
                         return Err(DomainError::InsufficientHeadCount {
                             animal_id: animal.id.clone(),
@@ -1042,6 +1052,132 @@ pub fn apply_command(
             affected.push(entity_ref(GardenKind::PriceQuote, &quote.id));
             upsert_by_id(&mut state.price_quotes, quote, |q| &q.id);
         }
+
+        // --- Phase 3: CSA Subscriptions & Precision Livestock (PLF) ---
+        GardenCommand::UpsertCsaSubscription(sub) => {
+            if sub.plan_name.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "CSA subscription planName cannot be empty".into(),
+                });
+            }
+            if sub.price_per_box < 0.0 {
+                return Err(DomainError::Validation {
+                    message: "CSA subscription pricePerBox must be non-negative".into(),
+                });
+            }
+            if !state.customers.iter().any(|c| c.id == sub.customer_id) {
+                return Err(DomainError::NotFound {
+                    entity: "Customer".into(),
+                    id: sub.customer_id.clone(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::CsaSubscription, &sub.id));
+            upsert_by_id(&mut state.csa_subscriptions, sub, |s| &s.id);
+        }
+
+        GardenCommand::ToggleCsaSkipDate {
+            subscription_id,
+            date,
+        } => {
+            if date.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "Skip date cannot be empty".into(),
+                });
+            }
+            let sub = state
+                .csa_subscriptions
+                .iter_mut()
+                .find(|s| s.id == subscription_id)
+                .ok_or_else(|| DomainError::NotFound {
+                    entity: "CsaSubscription".into(),
+                    id: subscription_id.clone(),
+                })?;
+            if let Some(pos) = sub.skip_dates.iter().position(|d| d == &date) {
+                sub.skip_dates.remove(pos);
+            } else {
+                sub.skip_dates.push(date);
+                sub.skip_dates.sort();
+            }
+            affected.push(entity_ref(GardenKind::CsaSubscription, subscription_id));
+        }
+
+        GardenCommand::LogLivestockHealth(log) => {
+            let animal = state
+                .livestock
+                .iter_mut()
+                .find(|a| a.id == log.animal_id)
+                .ok_or_else(|| DomainError::NotFound {
+                    entity: "LivestockProfile".into(),
+                    id: log.animal_id.clone(),
+                })?;
+
+            if let Some(days) = log.withdrawal_days.filter(|&d| d > 0) {
+                let until = add_days_iso(&log.date, days).unwrap_or_else(|| log.date.clone());
+                let should_update = animal
+                    .withdrawal_until
+                    .as_deref()
+                    .map(|existing| is_iso_before(existing, &until))
+                    .unwrap_or(true);
+                if should_update {
+                    animal.withdrawal_until = Some(until.clone());
+                }
+                warnings.push(DomainWarning::WithdrawalPeriodActive {
+                    animal_id: animal.id.clone(),
+                    name: animal.name.clone(),
+                    withdrawal_until: animal
+                        .withdrawal_until
+                        .clone()
+                        .unwrap_or(until),
+                });
+                affected.push(entity_ref(GardenKind::LivestockProfile, &animal.id));
+            }
+
+            affected.push(entity_ref(GardenKind::LivestockHealthLog, &log.id));
+            upsert_by_id(&mut state.livestock_health, log, |h| &h.id);
+        }
+
+        GardenCommand::LogLivestockFeed(log) => {
+            if log.quantity_kg <= 0.0 {
+                return Err(DomainError::Validation {
+                    message: "Livestock feed quantityKg must be positive".into(),
+                });
+            }
+            if !state.livestock.iter().any(|a| a.id == log.animal_id) {
+                return Err(DomainError::NotFound {
+                    entity: "LivestockProfile".into(),
+                    id: log.animal_id.clone(),
+                });
+            }
+            if let Some(input_id) = &log.input_id {
+                let item = state
+                    .inventory
+                    .iter_mut()
+                    .find(|i| &i.id == input_id)
+                    .ok_or_else(|| DomainError::NotFound {
+                        entity: "InventoryItem".into(),
+                        id: input_id.clone(),
+                    })?;
+                if item.stock < log.quantity_kg {
+                    return Err(DomainError::InsufficientStock {
+                        item_id: item.id.clone(),
+                        requested: log.quantity_kg,
+                        available: item.stock,
+                    });
+                }
+                item.stock -= log.quantity_kg;
+                affected.push(entity_ref(GardenKind::InputInventory, &item.id));
+                if item.stock <= item.reorder_level {
+                    warnings.push(DomainWarning::LowInventoryStock {
+                        item_id: item.id.clone(),
+                        name: item.name.clone(),
+                        remaining: item.stock,
+                        reorder_level: item.reorder_level,
+                    });
+                }
+            }
+            affected.push(entity_ref(GardenKind::LivestockFeedLog, &log.id));
+            upsert_by_id(&mut state.livestock_feed, log, |f| &f.id);
+        }
     }
 
     Ok(CommandResult { affected, warnings })
@@ -1137,6 +1273,255 @@ pub fn group_tasks_by_day(tasks: &[Task], today_iso: &str) -> Vec<TaskScheduleBu
         .into_iter()
         .map(|(date_iso, tasks)| TaskScheduleBucket { date_iso, tasks })
         .collect()
+}
+
+/// Compute Feed Conversion Ratio (`feed_kg / weight_gain_kg`).
+/// Returns `None` when `weight_gain_kg <= 0.0` or `feed_kg < 0.0`.
+pub fn compute_fcr(feed_kg: f64, weight_gain_kg: f64) -> Option<f64> {
+    if feed_kg < 0.0 || weight_gain_kg <= 0.0 {
+        return None;
+    }
+    Some(feed_kg / weight_gain_kg)
+}
+
+/// Companion planting compatibility between two botanical crop families.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CompanionRelation {
+    Beneficial,
+    Neutral,
+    Antagonistic,
+}
+
+/// Pure symmetric botanical family companion planting matrix.
+pub fn check_companion(family_a: &str, family_b: &str) -> CompanionRelation {
+    let a = family_a.trim().to_ascii_lowercase();
+    let b = family_b.trim().to_ascii_lowercase();
+    if a.is_empty() || b.is_empty() {
+        return CompanionRelation::Neutral;
+    }
+    let (x, y) = if a <= b { (a.as_str(), b.as_str()) } else { (b.as_str(), a.as_str()) };
+
+    match (x, y) {
+        // Beneficial pairings
+        ("alliaceae", "apiaceae")
+        | ("alliaceae", "brassicaceae")
+        | ("alliaceae", "solanaceae")
+        | ("apiaceae", "brassicaceae")
+        | ("apiaceae", "fabaceae")
+        | ("apiaceae", "solanaceae")
+        | ("asteraceae", "brassicaceae")
+        | ("asteraceae", "fabaceae")
+        | ("asteraceae", "solanaceae")
+        | ("brassicaceae", "fabaceae")
+        | ("cucurbitaceae", "fabaceae")
+        | ("cucurbitaceae", "poaceae")
+        | ("fabaceae", "poaceae")
+        | ("fabaceae", "solanaceae")
+        | ("lamiaceae", "solanaceae")
+        | ("lamiaceae", "brassicaceae") => CompanionRelation::Beneficial,
+
+        // Antagonistic pairings
+        ("alliaceae", "fabaceae")
+        | ("apiaceae", "cucurbitaceae")
+        | ("brassicaceae", "cucurbitaceae")
+        | ("brassicaceae", "solanaceae")
+        | ("cucurbitaceae", "solanaceae") => CompanionRelation::Antagonistic,
+
+        _ => CompanionRelation::Neutral,
+    }
+}
+
+/// One staggered round in a generated succession planting plan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SuccessionRound {
+    pub round: u32,
+    pub seed_date: IsoDate,
+    pub expected_harvest_date: IsoDate,
+}
+
+/// Generate staggered seeding and expected harvest dates for `rounds` succession plantings.
+pub fn generate_succession_plan(
+    start_date: &str,
+    interval_days: u32,
+    rounds: u32,
+    days_to_maturity: u32,
+) -> Vec<SuccessionRound> {
+    let date_only = start_date.len() == 10;
+    let mut plan = Vec::with_capacity(rounds as usize);
+    for i in 0..rounds {
+        let offset_days = i.saturating_mul(interval_days);
+        let Some(seed_full) = add_days_iso(start_date, offset_days) else {
+            break;
+        };
+        let Some(harvest_full) = add_days_iso(&seed_full, days_to_maturity) else {
+            break;
+        };
+        let seed_date = if date_only {
+            seed_full[..10].to_string()
+        } else {
+            seed_full
+        };
+        let expected_harvest_date = if date_only {
+            harvest_full[..10].to_string()
+        } else {
+            harvest_full
+        };
+        plan.push(SuccessionRound {
+            round: i + 1,
+            seed_date,
+            expected_harvest_date,
+        });
+    }
+    plan
+}
+
+/// Per-crop unit economics computed deterministically from `GardenState`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CropEconomics {
+    pub crop_id: Id,
+    pub crop_name: String,
+    pub harvested_kg: f64,
+    pub revenue: f64,
+    pub cogs: f64,
+    pub gross_margin: f64,
+    pub margin_pct: f64,
+    pub cost_per_kg: f64,
+    pub profit_per_m2: f64,
+}
+
+fn qty_to_kg(qty: f64, unit: Unit) -> f64 {
+    match unit {
+        Unit::Gram => qty / 1_000.0,
+        Unit::Kilogram => qty,
+        Unit::MetricTon => qty * 1_000.0,
+        _ => qty,
+    }
+}
+
+/// Compute per-crop harvested mass, revenue, direct COGS, margin, cost/kg, and profit/m².
+pub fn compute_crop_economics(state: &GardenState) -> Vec<CropEconomics> {
+    let mut results = Vec::with_capacity(state.crops.len());
+
+    for crop in &state.crops {
+        let harvested_kg: f64 = state
+            .harvests
+            .iter()
+            .filter(|h| h.crop_id == crop.id)
+            .map(|h| qty_to_kg(h.quantity, h.unit))
+            .sum();
+
+        // Direct income recorded with crop_id
+        let mut revenue: f64 = state
+            .finance
+            .iter()
+            .filter(|f| {
+                f.finance_type == FinanceType::Income
+                    && f.crop_id.as_deref() == Some(crop.id.as_str())
+            })
+            .map(|f| f.amount)
+            .sum();
+
+        // Paid SaleOrder line totals for SKUs linked to this crop
+        for order in &state.sale_orders {
+            if order.payment_status != PaymentStatus::Paid {
+                continue;
+            }
+            for item in &order.items {
+                if let Some(sku) = state.product_skus.iter().find(|s| s.id == item.sku_id)
+                    && sku.crop_id.as_deref() == Some(crop.id.as_str())
+                {
+                    revenue += item.line_total;
+                }
+            }
+        }
+
+        // Direct expenses recorded with crop_id
+        let mut cogs: f64 = state
+            .finance
+            .iter()
+            .filter(|f| {
+                f.finance_type == FinanceType::Expense
+                    && f.crop_id.as_deref() == Some(crop.id.as_str())
+            })
+            .map(|f| f.amount)
+            .sum();
+
+        // Input consumption costs from PlantingActivity and TreatmentRecord on this crop's plantings
+        let crop_planting_ids: std::collections::BTreeSet<&str> = state
+            .plantings
+            .iter()
+            .filter(|p| p.crop_id == crop.id)
+            .map(|p| p.id.as_str())
+            .collect();
+
+        for act in &state.activities {
+            if crop_planting_ids.contains(act.planting_id.as_str())
+                && let (Some(input_id), Some(qty)) = (&act.input_id, act.input_qty)
+                && let Some(inv) = state.inventory.iter().find(|i| &i.id == input_id)
+            {
+                cogs += qty * inv.cost_per_unit;
+            }
+        }
+        for tr in &state.treatments {
+            if let Some(pid) = &tr.planting_id
+                && crop_planting_ids.contains(pid.as_str())
+                && let (Some(input_id), Some(dosage)) = (&tr.input_id, tr.dosage)
+                && let Some(inv) = state.inventory.iter().find(|i| &i.id == input_id)
+            {
+                cogs += dosage * inv.cost_per_unit;
+            }
+        }
+
+        let plot_ids: std::collections::BTreeSet<&str> = state
+            .plantings
+            .iter()
+            .filter(|p| p.crop_id == crop.id)
+            .map(|p| p.plot_id.as_str())
+            .collect();
+        let area_m2: f64 = state
+            .plots
+            .iter()
+            .filter(|p| plot_ids.contains(p.id.as_str()))
+            .map(|p| p.area_unit.to_m2(p.area))
+            .sum();
+
+        let gross_margin = revenue - cogs;
+        let margin_pct = if revenue > 0.0 {
+            (gross_margin / revenue) * 100.0
+        } else {
+            0.0
+        };
+        let cost_per_kg = if harvested_kg > 0.0 {
+            cogs / harvested_kg
+        } else {
+            0.0
+        };
+        let profit_per_m2 = if area_m2 > 0.0 {
+            gross_margin / area_m2
+        } else {
+            0.0
+        };
+
+        results.push(CropEconomics {
+            crop_id: crop.id.clone(),
+            crop_name: crop.name.clone(),
+            harvested_kg,
+            revenue,
+            cogs,
+            gross_margin,
+            margin_pct,
+            cost_per_kg,
+            profit_per_m2,
+        });
+    }
+
+    results
 }
 
 #[cfg(test)]
@@ -1248,6 +1633,7 @@ mod tests {
                 birth_date: None,
                 parent_animal_id: None,
                 status: LivestockStatus::Active,
+                withdrawal_until: None,
                 notes: None,
             }),
         )
@@ -1702,5 +2088,393 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn csa_subscription_and_skip_date_toggle() {
+        let mut state = GardenState::default();
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertCustomer(Customer {
+                id: "cust_csa".into(),
+                name: "Noy Vongsa".into(),
+                customer_type: CustomerType::Csa,
+                phone: None,
+                email: None,
+                address: None,
+                delivery_zone: Some("Sisattanak".into()),
+                price_tier: PriceTier::Retail,
+                payment_terms_days: 0,
+                credit_limit: None,
+                notes: None,
+            }),
+        )
+        .unwrap();
+
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertCsaSubscription(CsaSubscription {
+                id: "csa_1".into(),
+                customer_id: "cust_csa".into(),
+                plan_name: "Weekly Family Box".into(),
+                frequency: CsaFrequency::Weekly,
+                price_per_box: 150_000.0,
+                currency: "LAK".into(),
+                next_delivery_at: "2026-05-01".into(),
+                status: CsaStatus::Active,
+                skip_dates: vec![],
+                notes: None,
+            }),
+        )
+        .unwrap();
+
+        // Add two skip dates out of order -> stored sorted
+        apply_command(
+            &mut state,
+            GardenCommand::ToggleCsaSkipDate {
+                subscription_id: "csa_1".into(),
+                date: "2026-05-15".into(),
+            },
+        )
+        .unwrap();
+        apply_command(
+            &mut state,
+            GardenCommand::ToggleCsaSkipDate {
+                subscription_id: "csa_1".into(),
+                date: "2026-05-08".into(),
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            state.csa_subscriptions[0].skip_dates,
+            vec!["2026-05-08".to_string(), "2026-05-15".to_string()]
+        );
+
+        // Toggle existing date removes it
+        apply_command(
+            &mut state,
+            GardenCommand::ToggleCsaSkipDate {
+                subscription_id: "csa_1".into(),
+                date: "2026-05-08".into(),
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            state.csa_subscriptions[0].skip_dates,
+            vec!["2026-05-15".to_string()]
+        );
+    }
+
+    #[test]
+    fn livestock_withdrawal_blocks_sale_and_feed_deducts_inventory() {
+        let mut state = GardenState::default();
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertLivestock(LivestockProfile {
+                id: "cow_1".into(),
+                name: "Brahman Herd".into(),
+                species: LivestockSpecies::Cow,
+                breed: Some("Brahman".into()),
+                tag_id: Some("BR-01".into()),
+                sex: Some(LivestockSex::Mixed),
+                count: 10,
+                birth_date: None,
+                parent_animal_id: None,
+                status: LivestockStatus::Active,
+                withdrawal_until: None,
+                notes: None,
+            }),
+        )
+        .unwrap();
+
+        // Health treatment with 14-day withdrawal
+        let health_res = apply_command(
+            &mut state,
+            GardenCommand::LogLivestockHealth(LivestockHealthLog {
+                id: "hl_1".into(),
+                animal_id: "cow_1".into(),
+                health_type: HealthType::Treatment,
+                description: "Oxytetracycline injection".into(),
+                severity: Severity::Medium,
+                date: "2026-06-01T08:00:00Z".into(),
+                cost: Some(25.0),
+                vet_name: Some("Dr. Kham".into()),
+                withdrawal_days: Some(14),
+            }),
+        )
+        .unwrap();
+
+        assert_eq!(
+            state.livestock[0].withdrawal_until.as_deref(),
+            Some("2026-06-15T08:00:00Z")
+        );
+        assert!(health_res.warnings.iter().any(|w| matches!(
+            w,
+            DomainWarning::WithdrawalPeriodActive { animal_id, .. } if animal_id == "cow_1"
+        )));
+
+        // Sale during withdrawal period must fail with WithdrawalViolation
+        let err = apply_command(
+            &mut state,
+            GardenCommand::RecordLivestockMovement {
+                movement: LivestockMovement {
+                    id: "mov_blocked".into(),
+                    animal_id: "cow_1".into(),
+                    parent_animal_id: None,
+                    movement_type: LivestockMovementType::Sale,
+                    count: 2,
+                    date: "2026-06-10T10:00:00Z".into(),
+                    reason: None,
+                    counterparty: None,
+                    reference: None,
+                    unit_price: Some(800.0),
+                    total_amount: None,
+                    currency: Some("USD".into()),
+                    finance_id: None,
+                    notes: None,
+                },
+                generate_finance: true,
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            DomainError::WithdrawalViolation { ref animal_id, .. } if animal_id == "cow_1"
+        ));
+        assert_eq!(state.livestock[0].count, 10);
+
+        // Sale AFTER withdrawal_until succeeds
+        apply_command(
+            &mut state,
+            GardenCommand::RecordLivestockMovement {
+                movement: LivestockMovement {
+                    id: "mov_ok".into(),
+                    animal_id: "cow_1".into(),
+                    parent_animal_id: None,
+                    movement_type: LivestockMovementType::Sale,
+                    count: 2,
+                    date: "2026-06-16T10:00:00Z".into(),
+                    reason: None,
+                    counterparty: None,
+                    reference: None,
+                    unit_price: Some(800.0),
+                    total_amount: None,
+                    currency: Some("USD".into()),
+                    finance_id: None,
+                    notes: None,
+                },
+                generate_finance: true,
+            },
+        )
+        .unwrap();
+        assert_eq!(state.livestock[0].count, 8);
+
+        // Feed log atomically deducts inventory
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertInventoryItem(InventoryItem {
+                id: "inv_feed".into(),
+                name: "Cattle Pellets".into(),
+                category: InputCategory::Seed,
+                unit: Unit::Kilogram,
+                stock: 200.0,
+                reorder_level: 50.0,
+                cost_per_unit: 0.6,
+                currency: "USD".into(),
+                notes: None,
+            }),
+        )
+        .unwrap();
+        apply_command(
+            &mut state,
+            GardenCommand::LogLivestockFeed(LivestockFeedLog {
+                id: "feed_1".into(),
+                animal_id: "cow_1".into(),
+                input_id: Some("inv_feed".into()),
+                feed_name: "Cattle Pellets".into(),
+                quantity_kg: 45.0,
+                date: "2026-06-16T12:00:00Z".into(),
+                avg_weight_kg: Some(320.0),
+                cost: Some(27.0),
+                currency: Some("USD".into()),
+                notes: None,
+            }),
+        )
+        .unwrap();
+        assert!((state.inventory[0].stock - 155.0).abs() < 1e-6);
+        assert_eq!(state.livestock_feed.len(), 1);
+    }
+
+    #[test]
+    fn fcr_companion_matrix_and_succession_helpers() {
+        assert!((compute_fcr(36.0, 12.0).unwrap() - 3.0).abs() < 1e-9);
+        assert_eq!(compute_fcr(10.0, 0.0), None);
+        assert_eq!(compute_fcr(-5.0, 2.0), None);
+
+        assert_eq!(
+            check_companion("Solanaceae", "Lamiaceae"),
+            CompanionRelation::Beneficial
+        );
+        assert_eq!(
+            check_companion("lamiaceae", "solanaceae"),
+            CompanionRelation::Beneficial
+        );
+        assert_eq!(
+            check_companion("Fabaceae", "Alliaceae"),
+            CompanionRelation::Antagonistic
+        );
+        assert_eq!(
+            check_companion("UnknownA", "UnknownB"),
+            CompanionRelation::Neutral
+        );
+
+        let rounds = generate_succession_plan("2026-04-01", 14, 3, 45);
+        assert_eq!(rounds.len(), 3);
+        assert_eq!(rounds[0].seed_date, "2026-04-01");
+        assert_eq!(rounds[0].expected_harvest_date, "2026-05-16");
+        assert_eq!(rounds[1].seed_date, "2026-04-15");
+        assert_eq!(rounds[2].seed_date, "2026-04-29");
+    }
+
+    #[test]
+    fn crop_economics_computes_revenue_cogs_margin_and_profit_per_m2() {
+        let mut state = GardenState::default();
+        seed_basic_planting(&mut state);
+
+        // 100 m² plot, 50 kg harvested
+        apply_command(
+            &mut state,
+            GardenCommand::RecordHarvest {
+                harvest: Harvest {
+                    id: "h_ec".into(),
+                    planting_id: "pl_1".into(),
+                    crop_id: "crop_tom".into(),
+                    plot_id: "plot_1".into(),
+                    quantity: 50.0,
+                    unit: Unit::Kilogram,
+                    quality: HarvestQuality::A,
+                    harvested_at: "2026-03-20T08:00:00Z".into(),
+                    notes: None,
+                },
+                close_planting: false,
+                create_lot: false,
+                override_phi_reason: None,
+            },
+        )
+        .unwrap();
+
+        // Direct crop expense ($40) + fertilizer activity ($10 * 2 = $20) -> COGS = $60
+        apply_command(
+            &mut state,
+            GardenCommand::RecordFinance(FinanceRecord {
+                id: "fin_exp_1".into(),
+                finance_type: FinanceType::Expense,
+                category: "seeds".into(),
+                amount: 40.0,
+                currency: "USD".into(),
+                date: "2026-01-01".into(),
+                description: None,
+                plot_id: Some("plot_1".into()),
+                crop_id: Some("crop_tom".into()),
+                planting_id: Some("pl_1".into()),
+                source_type: None,
+                source_id: None,
+            }),
+        )
+        .unwrap();
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertInventoryItem(InventoryItem {
+                id: "inv_fert".into(),
+                name: "NPK".into(),
+                category: InputCategory::Fertilizer,
+                unit: Unit::Kilogram,
+                stock: 10.0,
+                reorder_level: 2.0,
+                cost_per_unit: 10.0,
+                currency: "USD".into(),
+                notes: None,
+            }),
+        )
+        .unwrap();
+        apply_command(
+            &mut state,
+            GardenCommand::LogPlantingActivity(PlantingActivity {
+                id: "act_ec".into(),
+                planting_id: "pl_1".into(),
+                activity_type: ActivityType::Fertilizing,
+                date: "2026-02-01".into(),
+                note: None,
+                input_id: Some("inv_fert".into()),
+                input_qty: Some(2.0),
+                input_unit: Some(Unit::Kilogram),
+            }),
+        )
+        .unwrap();
+
+        // Paid SaleOrder for SKU linked to crop_tom: 50 kg * $4 = $200 revenue
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertProductSku(ProductSku {
+                id: "sku_ec".into(),
+                name: "Roma Tomatoes".into(),
+                crop_id: Some("crop_tom".into()),
+                livestock_product: None,
+                unit: Unit::Kilogram,
+                sell_by_weight: true,
+                retail_price: 4.0,
+                wholesale_price: None,
+                currency: "USD".into(),
+                available_stock: 50.0,
+                linked_lot_ids: vec![],
+                published: true,
+                notes: None,
+            }),
+        )
+        .unwrap();
+        apply_command(
+            &mut state,
+            GardenCommand::CreateSaleOrder {
+                order: SaleOrder {
+                    id: "ord_ec".into(),
+                    order_number: "SO-EC-1".into(),
+                    channel: SalesChannel::Pos,
+                    customer_id: None,
+                    items: vec![SaleOrderItem {
+                        sku_id: "sku_ec".into(),
+                        lot_id: None,
+                        qty: 50.0,
+                        actual_weight: None,
+                        unit_price: 4.0,
+                        line_total: 200.0,
+                    }],
+                    subtotal: 200.0,
+                    discount: 0.0,
+                    tax: 0.0,
+                    total: 200.0,
+                    currency: "USD".into(),
+                    payment_method: PaymentMethod::Cash,
+                    payment_status: PaymentStatus::Paid,
+                    fulfillment_status: FulfillmentStatus::Delivered,
+                    ordered_at: "2026-03-21T10:00:00Z".into(),
+                    delivery_date: None,
+                    finance_id: None,
+                    notes: None,
+                },
+                generate_finance: true,
+            },
+        )
+        .unwrap();
+
+        let econ = compute_crop_economics(&state);
+        assert_eq!(econ.len(), 1);
+        let row = &econ[0];
+        assert!((row.harvested_kg - 50.0).abs() < 1e-6);
+        assert!((row.revenue - 200.0).abs() < 1e-6);
+        assert!((row.cogs - 60.0).abs() < 1e-6);
+        assert!((row.gross_margin - 140.0).abs() < 1e-6);
+        assert!((row.margin_pct - 70.0).abs() < 1e-6);
+        assert!((row.cost_per_kg - 1.2).abs() < 1e-6);
+        assert!((row.profit_per_m2 - 1.4).abs() < 1e-6);
     }
 }

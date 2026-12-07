@@ -3,4 +3,4 @@
 /**
  * Non-fatal operational warnings emitted by domain invariants.
  */
-export type DomainWarning = { "code": "low_inventory_stock", item_id: string, name: string, remaining: number, reorder_level: number, } | { "code": "crop_rotation_risk", plot_id: string, family: string, message: string, } | { "code": "livestock_count_depleted", animal_id: string, name: string, } | { "code": "phi_lock_active", treatment_id: string, plot_id: string, planting_id: string | null, safe_harvest_at: string, safe_reentry_at: string | null, };
+export type DomainWarning = { "code": "low_inventory_stock", item_id: string, name: string, remaining: number, reorder_level: number, } | { "code": "crop_rotation_risk", plot_id: string, family: string, message: string, } | { "code": "livestock_count_depleted", animal_id: string, name: string, } | { "code": "phi_lock_active", treatment_id: string, plot_id: string, planting_id: string | null, safe_harvest_at: string, safe_reentry_at: string | null, } | { "code": "withdrawal_period_active", animal_id: string, name: string, withdrawal_until: string, };

@@ -77,6 +77,18 @@ pub enum GardenCommand {
         generate_finance: bool,
     },
     LogPriceQuote(PriceQuote),
+    // --- Phase 3: CSA Subscriptions & Precision Livestock (PLF) ---
+    UpsertCsaSubscription(CsaSubscription),
+    /// Toggles a vacation skip date on an existing CSA subscription.
+    ToggleCsaSkipDate {
+        subscription_id: Id,
+        date: IsoDate,
+    },
+    /// Logs livestock health treatment; sets `withdrawal_until` when `withdrawal_days > 0`
+    /// and emits `DomainWarning::WithdrawalPeriodActive`.
+    LogLivestockHealth(LivestockHealthLog),
+    /// Logs livestock feed consumption (atomically deducting inventory if `input_id` is set).
+    LogLivestockFeed(LivestockFeedLog),
 }
 
 /// Reference to an entity mutated by a command (drives Nostr outbox publishing).
@@ -118,6 +130,11 @@ pub enum DomainWarning {
         #[serde(skip_serializing_if = "Option::is_none")]
         safe_reentry_at: Option<IsoDate>,
     },
+    WithdrawalPeriodActive {
+        animal_id: Id,
+        name: String,
+        withdrawal_until: IsoDate,
+    },
 }
 
 /// Result returned by executing any `GardenCommand`.
@@ -156,5 +173,11 @@ pub enum DomainError {
         plot_id: Id,
         safe_harvest_at: IsoDate,
         harvested_at: IsoDate,
+    },
+    #[error("Veterinary withdrawal violation for animal {animal_id}: sale at {action_date} precedes withdrawal end {withdrawal_until}")]
+    WithdrawalViolation {
+        animal_id: Id,
+        withdrawal_until: IsoDate,
+        action_date: IsoDate,
     },
 }

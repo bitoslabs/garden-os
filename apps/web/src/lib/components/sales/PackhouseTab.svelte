@@ -4,6 +4,7 @@
 	import Toggle from '$lib/components/ui/Toggle.svelte';
 	import EmptyState from '$lib/components/feedback/EmptyState.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import QrPassportModal from './QrPassportModal.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import {
 		sales,
@@ -188,6 +189,15 @@
 		lotModalOpen = false;
 	}
 
+	// ---- QR Passport Modal ----
+	let passportOpen = $state(false);
+	let passportLot = $state<HarvestLot | null>(null);
+
+	function openPassport(lot: HarvestLot) {
+		passportLot = lot;
+		passportOpen = true;
+	}
+
 	// ---- Pack Harvest Lot Modal ----
 	let packModalOpen = $state(false);
 	let packingLot = $state<HarvestLot | null>(null);
@@ -276,14 +286,23 @@
 								</div>
 							</div>
 
-							<button
-								type="button"
-								disabled={lot.remainingQty <= 0 || !sales.state.productSkus.length}
-								class="btn-ghost flex shrink-0 items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40"
-								onclick={() => openPackLot(lot)}
-							>
-								<Icon name="box" size={13} />Pack
-							</button>
+							<div class="flex shrink-0 items-center gap-1.5">
+								<button
+									type="button"
+									class="btn-ghost flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-semibold"
+									onclick={() => openPassport(lot)}
+								>
+									<Icon name="qr-code" size={13} />QR Passport
+								</button>
+								<button
+									type="button"
+									disabled={lot.remainingQty <= 0 || !sales.state.productSkus.length}
+									class="btn-ghost flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-semibold disabled:opacity-40"
+									onclick={() => openPackLot(lot)}
+								>
+									<Icon name="box" size={13} />Pack
+								</button>
+							</div>
 						</div>
 
 						<!-- Progress bar: Packed + Shrinkage vs Initial -->
@@ -711,3 +730,5 @@
 		</div>
 	{/snippet}
 </Modal>
+
+<QrPassportModal bind:open={passportOpen} lot={passportLot} />

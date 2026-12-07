@@ -393,6 +393,24 @@ pub enum FulfillmentStatus {
     Cancelled,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CsaFrequency {
+    Weekly,
+    Biweekly,
+    Monthly,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CsaStatus {
+    Active,
+    Paused,
+    Cancelled,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -682,6 +700,8 @@ pub struct LivestockProfile {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parent_animal_id: Option<Id>,
     pub status: LivestockStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub withdrawal_until: Option<IsoDate>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
 }
@@ -701,6 +721,29 @@ pub struct LivestockHealthLog {
     pub cost: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vet_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub withdrawal_days: Option<u32>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LivestockFeedLog {
+    pub id: Id,
+    pub animal_id: Id,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_id: Option<Id>,
+    pub feed_name: String,
+    pub quantity_kg: f64,
+    pub date: IsoDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub avg_weight_kg: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cost: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub currency: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -976,6 +1019,26 @@ pub struct PriceQuote {
     pub notes: Option<String>,
 }
 
+// --- Phase 3: CSA Subscriptions ---
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct CsaSubscription {
+    pub id: Id,
+    pub customer_id: Id,
+    pub plan_name: String,
+    pub frequency: CsaFrequency,
+    pub price_per_box: f64,
+    pub currency: String,
+    pub next_delivery_at: IsoDate,
+    pub status: CsaStatus,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skip_dates: Vec<IsoDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
 /// Canonical root state persisted across Web, Desktop, and Mobile.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -1011,6 +1074,8 @@ pub struct GardenState {
     #[serde(default)]
     pub livestock_movements: Vec<LivestockMovement>,
     #[serde(default)]
+    pub livestock_feed: Vec<LivestockFeedLog>,
+    #[serde(default)]
     pub assets: Vec<FarmAsset>,
     #[serde(default)]
     pub maintenance_logs: Vec<MaintenanceLog>,
@@ -1034,6 +1099,8 @@ pub struct GardenState {
     pub sale_orders: Vec<SaleOrder>,
     #[serde(default)]
     pub price_quotes: Vec<PriceQuote>,
+    #[serde(default)]
+    pub csa_subscriptions: Vec<CsaSubscription>,
 }
 
 impl Default for GardenState {
@@ -1066,6 +1133,7 @@ impl Default for GardenState {
             livestock_health: Vec::new(),
             livestock_production: Vec::new(),
             livestock_movements: Vec::new(),
+            livestock_feed: Vec::new(),
             assets: Vec::new(),
             maintenance_logs: Vec::new(),
             activities: Vec::new(),
@@ -1078,6 +1146,7 @@ impl Default for GardenState {
             product_skus: Vec::new(),
             sale_orders: Vec::new(),
             price_quotes: Vec::new(),
+            csa_subscriptions: Vec::new(),
         }
     }
 }

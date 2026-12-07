@@ -2,4 +2,4 @@
 import type { HealthType } from "./HealthType";
 import type { Severity } from "./Severity";
 
-export type LivestockHealthLog = { id: string, animalId: string, type: HealthType, description: string, severity: Severity, date: string, cost: number | null, vetName: string | null, };
+export type LivestockHealthLog = { id: string, animalId: string, type: HealthType, description: string, severity: Severity, date: string, cost: number | null, vetName: string | null, withdrawalDays?: number | null, };

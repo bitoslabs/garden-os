@@ -10,6 +10,7 @@
 	import ConfirmModal from '$lib/components/overlays/ConfirmModal.svelte';
 	import EmptyState from '$lib/components/feedback/EmptyState.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import BedPlannerPanel from '$lib/components/planning/BedPlannerPanel.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
 	import { createListControls } from '$lib/utils/list.svelte';
@@ -24,6 +25,8 @@
 		greenhouse: 'home',
 		container: 'box'
 	};
+
+	let activeSection = $state<'list' | 'planner'>('list');
 
 	const totalArea = $derived(
 		garden.state.plots.reduce((s, p) => s + (p.areaUnit === 'ha' ? p.area * 10000 : p.area), 0)
@@ -152,7 +155,35 @@
 		</GlassCard>
 	</div>
 
-	{#if controls.viewMode === 'grid' || !controls.list.length}
+	<div class="mb-5 flex flex-wrap items-center gap-2">
+		<button
+			type="button"
+			class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition {activeSection ===
+			'list'
+				? 'btn-accent'
+				: 'bg-surface-2 text-muted hover:text-[var(--fg)]'}"
+			onclick={() => (activeSection = 'list')}
+		>
+			<Icon name="list" size={15} />
+			<span>Plot List</span>
+		</button>
+		<button
+			type="button"
+			class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition {activeSection ===
+			'planner'
+				? 'btn-accent'
+				: 'bg-surface-2 text-muted hover:text-[var(--fg)]'}"
+			onclick={() => (activeSection = 'planner')}
+		>
+			<Icon name="grid-2x2" size={15} />
+			<span>2D Bed &amp; Succession Planner</span>
+		</button>
+	</div>
+
+	{#if activeSection === 'planner'}
+		<BedPlannerPanel />
+	{:else}
+		{#if controls.viewMode === 'grid' || !controls.list.length}
 		<ListToolbar
 			bind:search={controls.search}
 			sortKey={controls.sortKey}
@@ -337,6 +368,7 @@
 
 	{#if controls.list.length}
 		<Pagination {controls} />
+	{/if}
 	{/if}
 
 	<Modal bind:open title={editingId ? t('crud.edit') : t('land.add')}>
