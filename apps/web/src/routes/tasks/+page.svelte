@@ -5,6 +5,7 @@
 	import Modal from '$lib/components/overlays/Modal.svelte';
 	import ConfirmModal from '$lib/components/overlays/ConfirmModal.svelte';
 	import EmptyState from '$lib/components/feedback/EmptyState.svelte';
+	import UpcomingTasksSchedule from '$lib/components/tasks/UpcomingTasksSchedule.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
 	import { relTime } from '$lib/utils/format';
@@ -49,6 +50,7 @@
 	}
 
 	let open = $state(false);
+	let viewMode = $state<'schedule' | 'kanban'>('schedule');
 	let editingId = $state<string | null>(null);
 	let form = $state({
 		title: '',
@@ -130,16 +132,47 @@
 		subtitle={t('tasks.subtitle', { n: openCount })}
 	>
 		{#snippet actions()}
-			<button
-				class="btn-accent flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold"
-				onclick={openCreate}
-			>
-				<Icon name="plus" size={12} />{t('tasks.add')}
-			</button>
+			<div class="flex flex-wrap items-center gap-2">
+				<div class="bento-card flex items-center gap-0.5 rounded-full p-1 text-xs">
+					<button
+						type="button"
+						onclick={() => (viewMode = 'schedule')}
+						class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold transition {viewMode ===
+						'schedule'
+							? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+							: 'text-[var(--muted)] hover:text-[var(--fg)]'}"
+					>
+						<Icon name="calendar-days" size={13} />Schedule
+					</button>
+					<button
+						type="button"
+						onclick={() => (viewMode = 'kanban')}
+						class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-semibold transition {viewMode ===
+						'kanban'
+							? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+							: 'text-[var(--muted)] hover:text-[var(--fg)]'}"
+					>
+						<Icon name="kanban" size={13} />Kanban
+					</button>
+				</div>
+				<button
+					class="btn-accent flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold sm:text-sm"
+					onclick={openCreate}
+				>
+					<Icon name="plus" size={13} />{t('tasks.add')}
+				</button>
+			</div>
 		{/snippet}
 	</PageHeader>
 
-	{#if garden.state.tasks.length}
+	{#if garden.state.tasks.length && viewMode === 'schedule'}
+		<UpcomingTasksSchedule
+			tasks={garden.state.tasks}
+			showHeader={false}
+			onSelectTask={openEdit}
+			onAddTask={openCreate}
+		/>
+	{:else if garden.state.tasks.length}
 		<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
 			{#each columns as col (col.key)}
 				<div class="space-y-3">

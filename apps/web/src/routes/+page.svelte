@@ -6,6 +6,7 @@
 	import QuickLogModal from '$lib/components/overlays/QuickLogModal.svelte';
 	import WeatherStrip from '$lib/components/dashboard/WeatherStrip.svelte';
 	import SegmentedCropCard from '$lib/components/dashboard/SegmentedCropCard.svelte';
+	import UpcomingTasksSchedule from '$lib/components/tasks/UpcomingTasksSchedule.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { t, locale } from '$lib/utils/i18n.svelte';
@@ -410,6 +411,16 @@
 			</div>
 		{/if}
 	</section>
+
+	<!-- UPCOMING TASKS WEEKLY SCHEDULE (AgriTech Calendar Strip) -->
+	{#if garden.state.tasks.length > 0 || settings.isFeatureEnabled('tasks')}
+		<UpcomingTasksSchedule tasks={garden.state.tasks} />
+	{/if}
+
+	<!-- UPCOMING TASKS WEEKLY SCHEDULE (shown when tasks exist or tasks module is enabled) -->
+	{#if settings.isFeatureEnabled('tasks') || garden.state.tasks.length > 0}
+		<UpcomingTasksSchedule compact={true} />
+	{/if}
 
 	<!-- BOTTOM BENTO ROW: Season Progress Bar (Left) + Searchable Recent Activities (Right) -->
 	<div class="grid grid-cols-1 gap-4 lg:grid-cols-12">

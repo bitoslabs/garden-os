@@ -118,13 +118,40 @@ html.dark {
 	color-scheme: dark;
 }
 
-/* Display-density settings are applied by the settings store. */
+/* Display-density settings are applied by the settings store (Comfortable vs Compact). */
 html[data-density='compact'] {
-	--content-padding: 0.75rem;
-	--content-padding-sm: 1rem;
-	--content-padding-md: 1.5rem;
-	--sidebar-padding-y: 1rem;
-	--sidebar-padding-x: 0.875rem;
+	--content-padding: 0.65rem;
+	--content-padding-sm: 0.9rem;
+	--content-padding-md: 1.25rem;
+	--sidebar-padding-y: 0.875rem;
+	--sidebar-padding-x: 0.75rem;
+}
+
+html[data-density='compact'] .bento-card,
+html[data-density='compact'] .glass {
+	border-radius: 1.125rem;
+}
+
+html[data-density='compact'] .list-workspace {
+	--list-workspace-inset: 0.9rem;
+	padding-top: 0.85rem;
+}
+
+html[data-density='compact'] .list-workspace thead th {
+	height: 2.2rem;
+}
+
+html[data-density='compact'] .list-workspace tbody tr {
+	height: 3.15rem;
+}
+
+html[data-density='compact'] .list-page-shell {
+	gap: 0.75rem;
+}
+
+html[data-density='compact'] .list-pagination {
+	padding: 0.45rem 0.95rem;
+	border-radius: 1rem;
 }
 
 body {
