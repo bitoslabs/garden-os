@@ -372,32 +372,27 @@ body {
 	background: var(--surface);
 }
 
-/* Full-page table workspace */
+/* Elevated Bento table workspace (aligned flush inside centered page container) */
 .list-workspace {
-	--list-workspace-inset: var(--content-padding);
-	background: transparent !important;
-	border: 0 !important;
-	border-radius: 0 !important;
-	box-shadow: none !important;
+	--list-workspace-inset: 1.25rem;
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 1.5rem;
+	box-shadow: 0 2px 14px rgba(20, 24, 16, 0.04);
+	overflow: hidden;
+	padding-top: 1.25rem;
 }
 
-@media (min-width: 640px) {
-	.list-workspace {
-		--list-workspace-inset: var(--content-padding-sm);
-		margin-inline: calc(-1 * var(--content-padding-sm));
-	}
-}
-
-@media (min-width: 768px) {
-	.list-workspace {
-		--list-workspace-inset: var(--content-padding-md);
-		margin-inline: calc(-1 * var(--content-padding-md));
-	}
+:root.dark .list-workspace {
+	background: var(--surface);
+	box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+	backdrop-filter: blur(var(--glass-blur));
+	-webkit-backdrop-filter: blur(var(--glass-blur));
 }
 
 .list-workspace .list-toolbar-embedded {
 	padding-inline: var(--list-workspace-inset) !important;
-	margin-bottom: 1.25rem;
+	margin-bottom: 1rem;
 }
 
 .list-workspace :is(th, td):first-child {
@@ -409,7 +404,9 @@ body {
 }
 
 .list-workspace thead tr {
-	background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+	background: var(--surface-2);
+	border-top: 1px solid var(--border);
+	border-bottom: 1px solid var(--border);
 }
 
 .list-workspace thead th {
@@ -422,74 +419,35 @@ body {
 }
 
 .list-workspace tbody tr:hover {
-	background: color-mix(in srgb, var(--accent-dim) 35%, transparent);
+	background: color-mix(in srgb, var(--accent-dim) 45%, transparent);
 }
 
 /* --------------------------------------------------------------------------
-   Sticky bottom pagination bar (shared by every list/data-table page)
+   Floating Bento pagination footer (shared by every list/data-table page)
    -------------------------------------------------------------------------- */
 .list-page-shell {
 	display: flex;
-	min-height: calc(100dvh - var(--app-header-height) - var(--content-padding) - var(--content-padding));
 	flex-direction: column;
+	gap: 1.25rem;
 }
 
 .list-pagination {
-	--list-pagination-edge-inset: var(--content-padding);
 	position: sticky;
-	bottom: calc(-1 * var(--list-pagination-edge-inset));
+	bottom: 0.75rem;
 	z-index: 20;
-	/* Bleed to the edges of the content area, mirroring `.list-workspace`. */
-	margin-inline: calc(-1 * var(--content-padding));
-	margin-bottom: calc(-1 * var(--list-pagination-edge-inset));
-	margin-top: auto;
-	background: color-mix(in srgb, var(--bg) 86%, transparent);
-	border-top: 1px solid var(--border);
+	margin-top: 0.5rem;
+	background: color-mix(in srgb, var(--panel) 94%, transparent);
+	border: 1px solid var(--border);
+	border-radius: 1.25rem;
+	box-shadow: 0 6px 24px rgba(20, 24, 16, 0.06);
 	backdrop-filter: blur(var(--glass-blur));
 	-webkit-backdrop-filter: blur(var(--glass-blur));
-	padding-inline: var(--content-padding);
-	padding-block: 0.75rem;
+	padding: 0.75rem 1.25rem;
 }
 
-.list-pagination::after {
-	content: '';
-	position: absolute;
-	right: 0;
-	bottom: calc(-1 * var(--list-pagination-edge-inset) - env(safe-area-inset-bottom));
-	left: 0;
-	height: calc(var(--list-pagination-edge-inset) + env(safe-area-inset-bottom));
-	background: inherit;
-	backdrop-filter: inherit;
-	-webkit-backdrop-filter: inherit;
-	pointer-events: none;
-}
-
-@media (min-width: 640px) {
-	.list-page-shell {
-		min-height: calc(
-			100dvh - var(--app-header-height) - var(--content-padding-sm) - var(--content-padding-sm)
-		);
-	}
-
-	.list-pagination {
-		--list-pagination-edge-inset: var(--content-padding-sm);
-		margin-inline: calc(-1 * var(--content-padding-sm));
-		padding-inline: var(--content-padding-sm);
-	}
-}
-
-@media (min-width: 768px) {
-	.list-page-shell {
-		min-height: calc(
-			100dvh - var(--app-header-height) - var(--content-padding-md) - var(--content-padding-md)
-		);
-	}
-
-	.list-pagination {
-		--list-pagination-edge-inset: var(--content-padding-md);
-		margin-inline: calc(-1 * var(--content-padding-md));
-		padding-inline: var(--content-padding-md);
-	}
+:root.dark .list-pagination {
+	background: color-mix(in srgb, var(--panel) 88%, transparent);
+	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
 .pulse-dot {

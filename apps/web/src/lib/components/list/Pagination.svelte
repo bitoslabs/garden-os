@@ -5,9 +5,7 @@
 	import type { ListControls } from '$lib/utils/list.svelte';
 
 	/**
-	 * Sticky bottom pagination bar shared by every list/data-table page.
-	 * Reads its state directly from a `createListControls()` instance, so all a
-	 * page needs to do is pass the same `controls` object it uses for its table.
+	 * Floating Bento pagination footer shared by every list/data-table page.
 	 */
 	let {
 		controls,
@@ -37,9 +35,9 @@
 </script>
 
 <div class={cn('list-pagination fade-up', className)}>
-	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
 		<!-- rows-per-page + range summary -->
-		<div class="text-muted flex items-center gap-3 text-xs">
+		<div class="text-muted flex flex-wrap items-center gap-3 text-xs">
 			<label class="flex items-center gap-2">
 				<span>{t('listControls.rowsPerPage')}</span>
 				<div class="relative">
@@ -47,7 +45,7 @@
 						value={controls.pageSize}
 						onchange={(e) =>
 							controls.setPageSize(Number((e.currentTarget as HTMLSelectElement).value))}
-						class="input-glass appearance-none rounded-lg py-1.5 pr-7 pl-2.5 text-xs font-medium tabular-nums"
+						class="appearance-none rounded-full border border-[var(--border)] bg-[var(--surface-2)] py-1 pr-7 pl-3 text-xs font-semibold text-[var(--fg)] tabular-nums outline-none transition focus:border-[var(--accent)]"
 						aria-label={t('listControls.rowsPerPage')}
 					>
 						{#each controls.pageSizeOptions as opt (opt)}
@@ -57,11 +55,11 @@
 					<Icon
 						name="chevron-down"
 						size={12}
-						class="text-muted-2 pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2"
+						class="text-muted pointer-events-none absolute top-1/2 right-2 -translate-y-1/2"
 					/>
 				</div>
 			</label>
-			<span class="whitespace-nowrap tabular-nums">
+			<span class="whitespace-nowrap font-medium tabular-nums">
 				{#if controls.total === 0}
 					{t('listControls.showingEmpty')}
 				{:else}
@@ -74,10 +72,11 @@
 			</span>
 		</div>
 
-		<!-- pager -->
-		<div class="flex items-center gap-1">
+		<!-- circular pill pager -->
+		<div class="flex items-center gap-1.5">
 			<button
-				class="btn-ghost flex h-8 w-8 items-center justify-center rounded-lg disabled:pointer-events-none disabled:opacity-40"
+				type="button"
+				class="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--fg)] transition hover:border-[var(--accent)] disabled:pointer-events-none disabled:opacity-40"
 				title={t('listControls.prev')}
 				aria-label={t('listControls.prev')}
 				disabled={controls.page <= 1}
@@ -91,10 +90,11 @@
 					<span class="text-muted-2 px-1 text-xs">…</span>
 				{:else}
 					<button
-						class="flex h-8 min-w-8 items-center justify-center rounded-lg px-2 text-xs font-semibold tabular-nums transition {p ===
+						type="button"
+						class="flex h-8 min-w-8 items-center justify-center rounded-full px-2.5 text-xs font-semibold tabular-nums transition {p ===
 						controls.page
-							? 'bg-accent text-[var(--accent-contrast)]'
-							: 'btn-ghost text-muted hover:text-fg'}"
+							? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm'
+							: 'border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:border-[var(--accent)] hover:text-[var(--fg)]'}"
 						onclick={() => controls.setPage(p)}
 						aria-current={p === controls.page ? 'page' : undefined}
 						aria-label={t('listControls.page', { page: p, total: controls.totalPages })}
@@ -105,7 +105,8 @@
 			{/each}
 
 			<button
-				class="btn-ghost flex h-8 w-8 items-center justify-center rounded-lg disabled:pointer-events-none disabled:opacity-40"
+				type="button"
+				class="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--fg)] transition hover:border-[var(--accent)] disabled:pointer-events-none disabled:opacity-40"
 				title={t('listControls.next')}
 				aria-label={t('listControls.next')}
 				disabled={controls.page >= controls.totalPages}

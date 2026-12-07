@@ -34,27 +34,27 @@
 
 <div
 	class={cn(
-		'fade-up flex flex-wrap items-center gap-2',
+		'fade-up flex flex-wrap items-center gap-2.5',
 		embedded ? 'list-toolbar-embedded' : '',
 		className
 	)}
 	style={delay ? `--motion-delay: ${delay}s` : undefined}
 >
-	<div class="relative min-w-[180px] flex-1">
-		<Icon name="search" size={14} class="text-muted-2 absolute top-1/2 left-3 -translate-y-1/2" />
+	<div class="relative min-w-[200px] flex-1">
+		<Icon name="search" size={14} class="text-muted pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2" />
 		<input
 			bind:value={search}
 			placeholder={searchPlaceholder}
-			class="input-glass w-full rounded-lg py-2 pr-3 pl-9 text-sm"
+			class="w-full rounded-full border border-[var(--border)] bg-[var(--surface-2)] py-2 pr-4 pl-9 text-sm text-[var(--fg)] outline-none transition placeholder:text-[var(--muted-2)] focus:border-[var(--accent)]"
 		/>
 	</div>
-	<div class="ml-auto flex items-center gap-2">
+	<div class="ml-auto flex flex-wrap items-center gap-2">
 		{@render children?.()}
 		{#if sortItems.length > 1}
 			<div class="relative">
 				<select
 					bind:value={sortKey}
-					class="input-glass appearance-none rounded-lg py-2 pr-8 pl-3 text-sm"
+					class="appearance-none rounded-full border border-[var(--border)] bg-[var(--surface-2)] py-2 pr-8 pl-3.5 text-xs font-semibold text-[var(--fg)] outline-none transition focus:border-[var(--accent)]"
 					onchange={(e) => applySort?.((e.currentTarget as HTMLSelectElement).value)}
 				>
 					{#each sortItems as opt (opt.key)}
@@ -64,12 +64,13 @@
 				<Icon
 					name="chevron-down"
 					size={12}
-					class="text-muted-2 pointer-events-none absolute top-1/2 right-2 -translate-y-1/2"
+					class="text-muted pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2"
 				/>
 			</div>
 		{/if}
 		<button
-			class="btn-ghost flex h-9 w-9 items-center justify-center rounded-lg"
+			type="button"
+			class="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--fg)] transition hover:border-[var(--accent)]"
 			title={sortDir === 'asc' ? 'Ascending' : 'Descending'}
 			onclick={() => applySort?.(sortKey)}
 		>
@@ -79,11 +80,14 @@
 			/>
 		</button>
 		{#if setViewMode}
-			<div class="bg-surface border-app flex items-center gap-0.5 rounded-lg border p-0.5">
+			<div class="flex items-center gap-0.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] p-0.5">
 				<button
+					type="button"
 					class={cn(
-						'flex h-8 w-8 items-center justify-center rounded-md transition',
-						viewMode === 'grid' ? 'bg-surface-2 text-fg' : 'text-muted'
+						'flex h-8 w-8 items-center justify-center rounded-full transition',
+						viewMode === 'grid'
+							? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+							: 'text-[var(--muted)] hover:text-[var(--fg)]'
 					)}
 					title="Grid view"
 					onclick={() => setViewMode('grid')}
@@ -91,9 +95,12 @@
 					<Icon name="layout-grid" size={14} />
 				</button>
 				<button
+					type="button"
 					class={cn(
-						'flex h-8 w-8 items-center justify-center rounded-md transition',
-						viewMode === 'table' ? 'bg-surface-2 text-fg' : 'text-muted'
+						'flex h-8 w-8 items-center justify-center rounded-full transition',
+						viewMode === 'table'
+							? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+							: 'text-[var(--muted)] hover:text-[var(--fg)]'
 					)}
 					title="Table view"
 					onclick={() => setViewMode('table')}

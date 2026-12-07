@@ -533,19 +533,21 @@
 									{/if}
 								</td>
 								<td class="px-5 py-4 text-right whitespace-nowrap">
-									{#if p.stage !== 'harvested'}
+									<div class="inline-flex items-center justify-end gap-1.5">
+										{#if p.stage !== 'harvested'}
+											<button
+												class="btn-accent inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold"
+												onclick={() => openActivity(p)}
+												><Icon name="plus" size={10} />{t('plantings.logActivity')}</button
+											>
+										{/if}
 										<button
-											class="btn-accent mr-1 inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-[11px] font-semibold"
-											onclick={() => openActivity(p)}
-											><Icon name="plus" size={10} />{t('plantings.logActivity')}</button
+											class="text-muted hover:bg-surface-2 hover:text-accent inline-flex h-8 w-8 items-center justify-center rounded-full transition"
+											title={t('plantings.viewDetails')}
+											onclick={() => openDetail(p)}><Icon name="eye" size={14} /></button
 										>
-									{/if}
-									<button
-										class="text-muted-2 hover:bg-surface hover:text-accent inline-flex h-8 w-8 items-center justify-center rounded-lg transition"
-										title={t('plantings.viewDetails')}
-										onclick={() => openDetail(p)}><Icon name="eye" size={14} /></button
-									>
-									<RowActions actions={rowActions(p)} />
+										<RowActions actions={rowActions(p)} />
+									</div>
 								</td>
 							</tr>
 						{/each}
