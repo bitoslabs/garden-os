@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fade, scale } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
 	import Icon from '$lib/components/Icon.svelte';
 
 	let {
@@ -29,11 +31,13 @@
 {#if open}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div
-		class="overlay-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
+		class="overlay-backdrop fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4"
+		transition:fade={{ duration: 180 }}
 		onclick={close}
 	>
 		<div
-			class="overlay-panel fade-up motion-fast w-full {maxWidth} overflow-hidden rounded-2xl"
+			class="overlay-panel w-full {maxWidth} overflow-hidden rounded-t-3xl sm:rounded-3xl"
+			transition:scale={{ start: 0.96, duration: 200, easing: cubicOut }}
 			role="dialog"
 			aria-modal="true"
 			aria-label={title}
@@ -43,14 +47,15 @@
 			<div class="border-app flex items-center justify-between border-b px-6 py-4">
 				<h2 class="display-font text-lg font-bold">{title}</h2>
 				<button
-					class="btn-ghost flex h-8 w-8 items-center justify-center rounded-lg"
+					type="button"
+					class="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] transition hover:border-[var(--accent)] hover:text-[var(--fg)]"
 					aria-label="Close"
 					onclick={close}
 				>
 					<Icon name="x" size={14} />
 				</button>
 			</div>
-			<div class="max-h-[70vh] overflow-y-auto px-6 py-5">
+			<div class="max-h-[75vh] overflow-y-auto px-6 py-5 sm:max-h-[70vh]">
 				{@render children?.()}
 			</div>
 			{#if footer}

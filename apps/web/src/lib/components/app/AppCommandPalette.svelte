@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { fade, scale } from 'svelte/transition';
+	import { cubicOut } from 'svelte/easing';
 	import { goto } from '$app/navigation';
 	import Icon from '$lib/components/Icon.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
@@ -74,10 +76,12 @@
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div
 		class="overlay-backdrop fixed inset-0 z-50 flex items-start justify-center p-4 pt-[10vh]"
+		transition:fade={{ duration: 160 }}
 		onclick={() => (ui.cmdkOpen = false)}
 	>
 		<div
-			class="overlay-panel fade-up motion-fast w-full max-w-2xl overflow-hidden rounded-2xl"
+			class="overlay-panel w-full max-w-2xl overflow-hidden rounded-3xl"
+			transition:scale={{ start: 0.96, duration: 180, easing: cubicOut }}
 			role="dialog"
 			aria-modal="true"
 			aria-label="Command palette"
