@@ -382,6 +382,7 @@ version = "0.1.0"
 dependencies = [
  "garden-contract",
  "serde",
+ "serde_json",
  "ts-rs",
 ]
 

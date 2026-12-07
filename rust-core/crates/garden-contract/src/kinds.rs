@@ -24,11 +24,13 @@ pub mod garden_kinds {
     pub const IRRIGATION_LOG: u16 = 32021;
     pub const WEATHER_SNAPSHOT: u16 = 32022;
     pub const SENSOR_READING: u16 = 32023;
+    pub const SOIL_TEST: u16 = 32024;
 
     // --- Harvest & Yield (32030–32039) ---
     pub const HARVEST_RECORD: u16 = 32030;
     pub const YIELD_REPORT: u16 = 32031;
     pub const TREE_HARVEST: u16 = 32032;
+    pub const HARVEST_LOT: u16 = 32033;
 
     // --- Inventory & Inputs (32040–32049) ---
     pub const INPUT_INVENTORY: u16 = 32040;
@@ -58,6 +60,7 @@ pub mod garden_kinds {
     pub const MARKET_LISTING: u16 = 32080;
     pub const MARKET_ORDER: u16 = 32081;
     pub const PRICE_QUOTE: u16 = 32082;
+    pub const CUSTOMER: u16 = 32083;
 
     // --- Financial & Compliance (32090–32097) ---
     pub const EXPENSE_RECORD: u16 = 32090;
@@ -90,9 +93,11 @@ pub enum GardenKind {
     IrrigationLog,
     WeatherSnapshot,
     SensorReading,
+    SoilTest,
     HarvestRecord,
     YieldReport,
     TreeHarvest,
+    HarvestLot,
     InputInventory,
     InputApplication,
     ToolEquipment,
@@ -112,6 +117,7 @@ pub enum GardenKind {
     MarketListing,
     MarketOrder,
     PriceQuote,
+    Customer,
     ExpenseRecord,
     IncomeRecord,
     SeasonReport,
@@ -139,9 +145,11 @@ impl GardenKind {
             Self::IrrigationLog => IRRIGATION_LOG,
             Self::WeatherSnapshot => WEATHER_SNAPSHOT,
             Self::SensorReading => SENSOR_READING,
+            Self::SoilTest => SOIL_TEST,
             Self::HarvestRecord => HARVEST_RECORD,
             Self::YieldReport => YIELD_REPORT,
             Self::TreeHarvest => TREE_HARVEST,
+            Self::HarvestLot => HARVEST_LOT,
             Self::InputInventory => INPUT_INVENTORY,
             Self::InputApplication => INPUT_APPLICATION,
             Self::ToolEquipment => TOOL_EQUIPMENT,
@@ -161,6 +169,7 @@ impl GardenKind {
             Self::MarketListing => MARKET_LISTING,
             Self::MarketOrder => MARKET_ORDER,
             Self::PriceQuote => PRICE_QUOTE,
+            Self::Customer => CUSTOMER,
             Self::ExpenseRecord => EXPENSE_RECORD,
             Self::IncomeRecord => INCOME_RECORD,
             Self::SeasonReport => SEASON_REPORT,
@@ -188,9 +197,11 @@ impl GardenKind {
             IRRIGATION_LOG => Some(Self::IrrigationLog),
             WEATHER_SNAPSHOT => Some(Self::WeatherSnapshot),
             SENSOR_READING => Some(Self::SensorReading),
+            SOIL_TEST => Some(Self::SoilTest),
             HARVEST_RECORD => Some(Self::HarvestRecord),
             YIELD_REPORT => Some(Self::YieldReport),
             TREE_HARVEST => Some(Self::TreeHarvest),
+            HARVEST_LOT => Some(Self::HarvestLot),
             INPUT_INVENTORY => Some(Self::InputInventory),
             INPUT_APPLICATION => Some(Self::InputApplication),
             TOOL_EQUIPMENT => Some(Self::ToolEquipment),
@@ -210,6 +221,7 @@ impl GardenKind {
             MARKET_LISTING => Some(Self::MarketListing),
             MARKET_ORDER => Some(Self::MarketOrder),
             PRICE_QUOTE => Some(Self::PriceQuote),
+            CUSTOMER => Some(Self::Customer),
             EXPENSE_RECORD => Some(Self::ExpenseRecord),
             INCOME_RECORD => Some(Self::IncomeRecord),
             SEASON_REPORT => Some(Self::SeasonReport),

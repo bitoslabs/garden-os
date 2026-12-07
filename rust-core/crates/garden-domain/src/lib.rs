@@ -24,6 +24,126 @@ fn upsert_by_id<T>(list: &mut Vec<T>, item: T, get_id: impl Fn(&T) -> &str) {
     }
 }
 
+/// Howard Hinnant's civil-to-days algorithm (days since 1970-01-01).
+fn days_from_civil(year: i64, month: u32, day: u32) -> i64 {
+    let y = if month <= 2 { year - 1 } else { year };
+    let era = if y >= 0 { y } else { y - 399 } / 400;
+    let yoe = (y - era * 400) as u64;
+    let m = month as u64;
+    let d = day as u64;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + (doe as i64) - 719_468
+}
+
+/// Howard Hinnant's days-to-civil algorithm.
+fn civil_from_days(z: i64) -> (i64, u32, u32) {
+    let z = z + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + if m <= 2 { 1 } else { 0 };
+    (year, m as u32, d as u32)
+}
+
+fn parse_iso_to_unix_secs(iso: &str) -> Option<i64> {
+    let bytes = iso.as_bytes();
+    if bytes.len() < 10 || bytes[4] != b'-' || bytes[7] != b'-' {
+        return None;
+    }
+    let year: i64 = iso.get(0..4)?.parse().ok()?;
+    let month: u32 = iso.get(5..7)?.parse().ok()?;
+    let day: u32 = iso.get(8..10)?.parse().ok()?;
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
+    let days = days_from_civil(year, month, day);
+    let mut hour: i64 = 0;
+    let mut min: i64 = 0;
+    let mut sec: i64 = 0;
+    let mut offset_secs: i64 = 0;
+
+    if bytes.len() >= 19 && (bytes[10] == b'T' || bytes[10] == b' ') {
+        hour = iso.get(11..13)?.parse().ok()?;
+        min = iso.get(14..16)?.parse().ok()?;
+        sec = iso.get(17..19)?.parse().ok()?;
+        if !(0..24).contains(&hour) || !(0..60).contains(&min) || !(0..60).contains(&sec) {
+            return None;
+        }
+        let rest = &iso[19..];
+        let tz = rest.trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
+        if tz.len() >= 6 && (tz.starts_with('+') || tz.starts_with('-')) {
+            let sign: i64 = if tz.starts_with('-') { -1 } else { 1 };
+            let tz_h: i64 = tz.get(1..3)?.parse().ok()?;
+            let tz_m: i64 = tz.get(4..6)?.parse().ok()?;
+            offset_secs = sign * (tz_h * 3600 + tz_m * 60);
+        }
+    }
+
+    Some(days * 86_400 + hour * 3600 + min * 60 + sec - offset_secs)
+}
+
+fn unix_secs_to_iso(secs: i64) -> String {
+    let days = secs.div_euclid(86_400);
+    let rem = secs.rem_euclid(86_400);
+    let (y, m, d) = civil_from_days(days);
+    let h = rem / 3600;
+    let min = (rem % 3600) / 60;
+    let s = rem % 60;
+    format!("{y:04}-{m:02}-{d:02}T{h:02}:{min:02}:{s:02}Z")
+}
+
+fn add_days_iso(iso: &str, days: u32) -> Option<String> {
+    let base = parse_iso_to_unix_secs(iso)?;
+    Some(unix_secs_to_iso(base + i64::from(days) * 86_400))
+}
+
+fn add_hours_iso(iso: &str, hours: u32) -> Option<String> {
+    let base = parse_iso_to_unix_secs(iso)?;
+    Some(unix_secs_to_iso(base + i64::from(hours) * 3_600))
+}
+
+fn is_iso_before(a: &str, b: &str) -> bool {
+    match (parse_iso_to_unix_secs(a), parse_iso_to_unix_secs(b)) {
+        (Some(ta), Some(tb)) => ta < tb,
+        _ => a < b,
+    }
+}
+
+fn mint_lot_code(harvest: &Harvest, seq: usize) -> String {
+    let date_part: String = harvest
+        .harvested_at
+        .chars()
+        .take(10)
+        .filter(|c| c.is_ascii_digit())
+        .collect();
+    let date_tag = if date_part.len() == 8 {
+        date_part
+    } else {
+        "00000000".to_string()
+    };
+    let plot_tag: String = harvest
+        .plot_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(4)
+        .collect::<String>()
+        .to_uppercase();
+    let crop_tag: String = harvest
+        .crop_id
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(4)
+        .collect::<String>()
+        .to_uppercase();
+    format!("LOT-{date_tag}-{plot_tag}-{crop_tag}-{seq:02}")
+}
+
 /// Execute a `GardenCommand` against `GardenState`, enforcing all cross-module invariants.
 pub fn apply_command(
     state: &mut GardenState,
@@ -213,22 +333,87 @@ pub fn apply_command(
         GardenCommand::RecordHarvest {
             harvest,
             close_planting,
+            create_lot,
+            override_phi_reason,
         } => {
             if harvest.quantity <= 0.0 {
                 return Err(DomainError::Validation {
                     message: "Harvest quantity must be positive".into(),
                 });
             }
-            let planting = state
-                .plantings
-                .iter_mut()
-                .find(|p| p.id == harvest.planting_id)
-                .ok_or_else(|| DomainError::NotFound {
+            if !state.plantings.iter().any(|p| p.id == harvest.planting_id) {
+                return Err(DomainError::NotFound {
                     entity: "Planting".into(),
                     id: harvest.planting_id.clone(),
-                })?;
+                });
+            }
 
-            if close_planting {
+            // PHI safety check against active treatments for this planting or plot.
+            let mut active_phi_violation: Option<(Id, Id, IsoDate, Option<IsoDate>)> = None;
+            for treatment in &state.treatments {
+                let applies = match &treatment.planting_id {
+                    Some(pid) => pid == &harvest.planting_id,
+                    None => treatment.plot_id == harvest.plot_id,
+                };
+                if !applies {
+                    continue;
+                }
+                // Only treatments applied at or before the harvest date can lock it.
+                if is_iso_before(&harvest.harvested_at, &treatment.applied_at) {
+                    continue;
+                }
+                let safe_at = treatment.safe_harvest_at.clone().or_else(|| {
+                    if treatment.phi_days > 0 {
+                        add_days_iso(&treatment.applied_at, treatment.phi_days)
+                    } else {
+                        None
+                    }
+                });
+                if let Some(safe_harvest_at) = safe_at
+                    && is_iso_before(&harvest.harvested_at, &safe_harvest_at)
+                {
+                    active_phi_violation = Some((
+                        treatment.id.clone(),
+                        treatment.plot_id.clone(),
+                        safe_harvest_at,
+                        treatment.safe_reentry_at.clone(),
+                    ));
+                    break;
+                }
+            }
+
+            let mut phi_overridden = false;
+            if let Some((treatment_id, plot_id, safe_harvest_at, safe_reentry_at)) =
+                active_phi_violation
+            {
+                let valid_override = override_phi_reason
+                    .as_deref()
+                    .map(|r| !r.trim().is_empty())
+                    .unwrap_or(false);
+                if !valid_override {
+                    return Err(DomainError::PhiViolation {
+                        treatment_id,
+                        plot_id,
+                        safe_harvest_at,
+                        harvested_at: harvest.harvested_at.clone(),
+                    });
+                }
+                phi_overridden = true;
+                warnings.push(DomainWarning::PhiLockActive {
+                    treatment_id,
+                    plot_id,
+                    planting_id: Some(harvest.planting_id.clone()),
+                    safe_harvest_at,
+                    safe_reentry_at,
+                });
+            }
+
+            if close_planting
+                && let Some(planting) = state
+                    .plantings
+                    .iter_mut()
+                    .find(|p| p.id == harvest.planting_id)
+            {
                 planting.stage = GrowthStage::Harvested;
                 planting.progress = 100;
                 if planting
@@ -243,6 +428,34 @@ pub fn apply_command(
                     });
                 }
                 affected.push(entity_ref(GardenKind::PlantingRecord, &planting.id));
+            }
+
+            if create_lot {
+                let lot_id = format!("lot_{}", harvest.id);
+                let lot_code = mint_lot_code(&harvest, state.harvest_lots.len() + 1);
+                let lot = HarvestLot {
+                    id: lot_id.clone(),
+                    lot_code,
+                    harvest_id: harvest.id.clone(),
+                    crop_id: harvest.crop_id.clone(),
+                    plot_id: harvest.plot_id.clone(),
+                    initial_qty: harvest.quantity,
+                    remaining_qty: harvest.quantity,
+                    packed_qty: 0.0,
+                    shrinkage_qty: 0.0,
+                    unit: harvest.unit,
+                    quality: harvest.quality,
+                    harvested_at: harvest.harvested_at.clone(),
+                    expires_at: None,
+                    phi_verified: !phi_overridden,
+                    storage_location: None,
+                    notes: override_phi_reason
+                        .as_deref()
+                        .filter(|r| !r.trim().is_empty())
+                        .map(|r| format!("PHI override: {r}")),
+                };
+                affected.push(entity_ref(GardenKind::HarvestLot, &lot_id));
+                upsert_by_id(&mut state.harvest_lots, lot, |l| &l.id);
             }
 
             affected.push(entity_ref(GardenKind::HarvestRecord, &harvest.id));
@@ -464,6 +677,370 @@ pub fn apply_command(
 
             affected.push(entity_ref(GardenKind::LivestockMovement, &movement.id));
             upsert_by_id(&mut state.livestock_movements, movement, |m| &m.id);
+        }
+
+        // --- Phase 1: Agronomy, PHI/REI Safety, Irrigation, Soil & Packhouse ---
+        GardenCommand::LogPestSighting(sighting) => {
+            if sighting.pest_name.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "Pest name cannot be empty".into(),
+                });
+            }
+            if !state.plots.iter().any(|p| p.id == sighting.plot_id) {
+                return Err(DomainError::NotFound {
+                    entity: "Plot".into(),
+                    id: sighting.plot_id.clone(),
+                });
+            }
+            if let Some(pid) = &sighting.planting_id
+                && !state.plantings.iter().any(|p| &p.id == pid)
+            {
+                return Err(DomainError::NotFound {
+                    entity: "Planting".into(),
+                    id: pid.clone(),
+                });
+            }
+            if let Some(pct) = sighting.affected_pct
+                && !(0.0..=100.0).contains(&pct)
+            {
+                return Err(DomainError::Validation {
+                    message: "affectedPct must be between 0 and 100".into(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::PestSighting, &sighting.id));
+            upsert_by_id(&mut state.pest_sightings, sighting, |s| &s.id);
+        }
+
+        GardenCommand::LogTreatment(mut treatment) => {
+            if !state.plots.iter().any(|p| p.id == treatment.plot_id) {
+                return Err(DomainError::NotFound {
+                    entity: "Plot".into(),
+                    id: treatment.plot_id.clone(),
+                });
+            }
+            if let Some(pid) = &treatment.planting_id
+                && !state.plantings.iter().any(|p| &p.id == pid)
+            {
+                return Err(DomainError::NotFound {
+                    entity: "Planting".into(),
+                    id: pid.clone(),
+                });
+            }
+
+            // Atomic inventory deduction when input_id + dosage are provided.
+            if let (Some(input_id), Some(dosage)) = (&treatment.input_id, treatment.dosage) {
+                if dosage < 0.0 {
+                    return Err(DomainError::Validation {
+                        message: "Treatment dosage cannot be negative".into(),
+                    });
+                }
+                let item = state
+                    .inventory
+                    .iter_mut()
+                    .find(|i| &i.id == input_id)
+                    .ok_or_else(|| DomainError::NotFound {
+                        entity: "InventoryItem".into(),
+                        id: input_id.clone(),
+                    })?;
+                if item.stock < dosage {
+                    return Err(DomainError::InsufficientStock {
+                        item_id: item.id.clone(),
+                        requested: dosage,
+                        available: item.stock,
+                    });
+                }
+                item.stock -= dosage;
+                affected.push(entity_ref(GardenKind::InputInventory, &item.id));
+                if item.stock <= item.reorder_level {
+                    warnings.push(DomainWarning::LowInventoryStock {
+                        item_id: item.id.clone(),
+                        name: item.name.clone(),
+                        remaining: item.stock,
+                        reorder_level: item.reorder_level,
+                    });
+                }
+            }
+
+            // Compute safe harvest (PHI) & safe worker re-entry (REI) timestamps if not supplied.
+            if treatment.safe_harvest_at.is_none() && treatment.phi_days > 0 {
+                treatment.safe_harvest_at = add_days_iso(&treatment.applied_at, treatment.phi_days);
+            }
+            if treatment.safe_reentry_at.is_none() && treatment.rei_hours > 0 {
+                treatment.safe_reentry_at =
+                    add_hours_iso(&treatment.applied_at, treatment.rei_hours);
+            }
+
+            if treatment.phi_days > 0
+                || treatment.rei_hours > 0
+                || treatment.safe_harvest_at.is_some()
+            {
+                let safe_harvest_at = treatment
+                    .safe_harvest_at
+                    .clone()
+                    .unwrap_or_else(|| treatment.applied_at.clone());
+                warnings.push(DomainWarning::PhiLockActive {
+                    treatment_id: treatment.id.clone(),
+                    plot_id: treatment.plot_id.clone(),
+                    planting_id: treatment.planting_id.clone(),
+                    safe_harvest_at,
+                    safe_reentry_at: treatment.safe_reentry_at.clone(),
+                });
+            }
+
+            affected.push(entity_ref(GardenKind::TreatmentRecord, &treatment.id));
+            upsert_by_id(&mut state.treatments, treatment, |t| &t.id);
+        }
+
+        GardenCommand::UpsertIrrigationSchedule(schedule) => {
+            if !state.plots.iter().any(|p| p.id == schedule.plot_id) {
+                return Err(DomainError::NotFound {
+                    entity: "Plot".into(),
+                    id: schedule.plot_id.clone(),
+                });
+            }
+            if schedule.frequency_days == 0 {
+                return Err(DomainError::Validation {
+                    message: "Irrigation frequencyDays must be at least 1".into(),
+                });
+            }
+            if schedule.volume_liters < 0.0 {
+                return Err(DomainError::Validation {
+                    message: "Irrigation volumeLiters cannot be negative".into(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::IrrigationSchedule, &schedule.id));
+            upsert_by_id(&mut state.irrigation_schedules, schedule, |s| &s.id);
+        }
+
+        GardenCommand::LogSoilTest(test) => {
+            if !state.plots.iter().any(|p| p.id == test.plot_id) {
+                return Err(DomainError::NotFound {
+                    entity: "Plot".into(),
+                    id: test.plot_id.clone(),
+                });
+            }
+            if !(0.0..=14.0).contains(&test.ph) {
+                return Err(DomainError::Validation {
+                    message: "Soil pH must be between 0 and 14".into(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::SoilTest, &test.id));
+            upsert_by_id(&mut state.soil_tests, test, |s| &s.id);
+        }
+
+        GardenCommand::PackHarvestLot {
+            lot_id,
+            sku_id,
+            packed_qty,
+            shrinkage_qty,
+        } => {
+            if packed_qty < 0.0 || shrinkage_qty < 0.0 || (packed_qty + shrinkage_qty) <= 0.0 {
+                return Err(DomainError::Validation {
+                    message: "packedQty and shrinkageQty must be non-negative and sum to > 0"
+                        .into(),
+                });
+            }
+            let total_deducted = packed_qty + shrinkage_qty;
+
+            let lot_idx = state
+                .harvest_lots
+                .iter()
+                .position(|l| l.id == lot_id)
+                .ok_or_else(|| DomainError::NotFound {
+                    entity: "HarvestLot".into(),
+                    id: lot_id.clone(),
+                })?;
+            let sku_idx = state
+                .product_skus
+                .iter()
+                .position(|s| s.id == sku_id)
+                .ok_or_else(|| DomainError::NotFound {
+                    entity: "ProductSku".into(),
+                    id: sku_id.clone(),
+                })?;
+
+            if state.harvest_lots[lot_idx].remaining_qty < total_deducted {
+                return Err(DomainError::InsufficientStock {
+                    item_id: lot_id,
+                    requested: total_deducted,
+                    available: state.harvest_lots[lot_idx].remaining_qty,
+                });
+            }
+
+            let lot = &mut state.harvest_lots[lot_idx];
+            lot.remaining_qty -= total_deducted;
+            lot.packed_qty += packed_qty;
+            lot.shrinkage_qty += shrinkage_qty;
+
+            let sku = &mut state.product_skus[sku_idx];
+            sku.available_stock += packed_qty;
+            if !sku.linked_lot_ids.contains(&lot_id) {
+                sku.linked_lot_ids.push(lot_id.clone());
+            }
+
+            affected.push(entity_ref(GardenKind::HarvestLot, lot_id));
+            affected.push(entity_ref(GardenKind::MarketListing, sku_id));
+        }
+
+        // --- Phase 2: Farmer Sales, POS, Packhouse SKUs, CRM & Market Quotes ---
+        GardenCommand::UpsertCustomer(customer) => {
+            if customer.name.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "Customer name cannot be empty".into(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::Customer, &customer.id));
+            upsert_by_id(&mut state.customers, customer, |c| &c.id);
+        }
+
+        GardenCommand::UpsertProductSku(sku) => {
+            if sku.name.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "ProductSku name cannot be empty".into(),
+                });
+            }
+            if sku.retail_price < 0.0 || sku.available_stock < 0.0 {
+                return Err(DomainError::Validation {
+                    message: "ProductSku price and stock must be non-negative".into(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::MarketListing, &sku.id));
+            upsert_by_id(&mut state.product_skus, sku, |s| &s.id);
+        }
+
+        GardenCommand::CreateSaleOrder {
+            mut order,
+            generate_finance,
+        } => {
+            if order.items.is_empty() {
+                return Err(DomainError::Validation {
+                    message: "SaleOrder must contain at least one item".into(),
+                });
+            }
+            if let Some(cid) = &order.customer_id
+                && !state.customers.iter().any(|c| &c.id == cid)
+            {
+                return Err(DomainError::NotFound {
+                    entity: "Customer".into(),
+                    id: cid.clone(),
+                });
+            }
+
+            // Pass 1: Validate all SKUs and optional linked HarvestLots before mutating state.
+            let mut sku_deductions: std::collections::BTreeMap<Id, f64> =
+                std::collections::BTreeMap::new();
+            let mut lot_deductions: std::collections::BTreeMap<Id, f64> =
+                std::collections::BTreeMap::new();
+
+            for item in &order.items {
+                let effective_qty = item.actual_weight.unwrap_or(item.qty);
+                if effective_qty <= 0.0 {
+                    return Err(DomainError::Validation {
+                        message: "SaleOrder item quantity/weight must be positive".into(),
+                    });
+                }
+                *sku_deductions.entry(item.sku_id.clone()).or_insert(0.0) += effective_qty;
+                if let Some(lot_id) = &item.lot_id {
+                    *lot_deductions.entry(lot_id.clone()).or_insert(0.0) += effective_qty;
+                }
+            }
+
+            for (sku_id, req_qty) in &sku_deductions {
+                let sku = state
+                    .product_skus
+                    .iter()
+                    .find(|s| &s.id == sku_id)
+                    .ok_or_else(|| DomainError::NotFound {
+                        entity: "ProductSku".into(),
+                        id: sku_id.clone(),
+                    })?;
+                if sku.available_stock < *req_qty {
+                    return Err(DomainError::InsufficientStock {
+                        item_id: sku.id.clone(),
+                        requested: *req_qty,
+                        available: sku.available_stock,
+                    });
+                }
+            }
+
+            for (lot_id, req_qty) in &lot_deductions {
+                let lot = state
+                    .harvest_lots
+                    .iter()
+                    .find(|l| &l.id == lot_id)
+                    .ok_or_else(|| DomainError::NotFound {
+                        entity: "HarvestLot".into(),
+                        id: lot_id.clone(),
+                    })?;
+                if lot.remaining_qty < *req_qty {
+                    return Err(DomainError::InsufficientStock {
+                        item_id: lot.id.clone(),
+                        requested: *req_qty,
+                        available: lot.remaining_qty,
+                    });
+                }
+            }
+
+            // Pass 2: Atomically deduct SKU stock and linked HarvestLot stock.
+            for (sku_id, req_qty) in &sku_deductions {
+                if let Some(sku) = state.product_skus.iter_mut().find(|s| &s.id == sku_id) {
+                    sku.available_stock -= *req_qty;
+                    affected.push(entity_ref(GardenKind::MarketListing, &sku.id));
+                }
+            }
+            for (lot_id, req_qty) in &lot_deductions {
+                if let Some(lot) = state.harvest_lots.iter_mut().find(|l| &l.id == lot_id) {
+                    lot.remaining_qty -= *req_qty;
+                    affected.push(entity_ref(GardenKind::HarvestLot, &lot.id));
+                }
+            }
+
+            // Generate linked Income FinanceRecord when requested and paid.
+            if generate_finance && order.payment_status == PaymentStatus::Paid && order.total > 0.0
+            {
+                let fin_id = order
+                    .finance_id
+                    .clone()
+                    .unwrap_or_else(|| format!("fin_{}", order.id));
+                order.finance_id = Some(fin_id.clone());
+                let record = FinanceRecord {
+                    id: fin_id.clone(),
+                    finance_type: FinanceType::Income,
+                    category: "sales".into(),
+                    amount: order.total,
+                    currency: order.currency.clone(),
+                    date: order.ordered_at.clone(),
+                    description: Some(format!(
+                        "Sale Order {} ({:?})",
+                        order.order_number, order.channel
+                    )),
+                    plot_id: None,
+                    crop_id: None,
+                    planting_id: None,
+                    source_type: Some("sale_order".into()),
+                    source_id: Some(order.id.clone()),
+                };
+                affected.push(entity_ref(GardenKind::IncomeRecord, &fin_id));
+                upsert_by_id(&mut state.finance, record, |f| &f.id);
+            }
+
+            affected.push(entity_ref(GardenKind::MarketOrder, &order.id));
+            upsert_by_id(&mut state.sale_orders, order, |o| &o.id);
+        }
+
+        GardenCommand::LogPriceQuote(quote) => {
+            if quote.market_name.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "PriceQuote marketName cannot be empty".into(),
+                });
+            }
+            if quote.price_per_unit < 0.0 {
+                return Err(DomainError::Validation {
+                    message: "PriceQuote pricePerUnit must be non-negative".into(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::PriceQuote, &quote.id));
+            upsert_by_id(&mut state.price_quotes, quote, |q| &q.id);
         }
     }
 
@@ -705,5 +1282,425 @@ mod tests {
         assert_eq!(state.finance[0].amount, 120.0);
         assert_eq!(state.finance[0].finance_type, FinanceType::Income);
         assert_eq!(res.affected.len(), 3);
+    }
+
+    fn seed_basic_planting(state: &mut GardenState) {
+        apply_command(
+            state,
+            GardenCommand::UpsertPlot(Plot {
+                id: "plot_1".into(),
+                name: "North Field".into(),
+                space_type: SpaceType::Plot,
+                area: 100.0,
+                area_unit: AreaUnit::SquareMeter,
+                soil_type: Some("loam".into()),
+                sun_exposure: Some(SunExposure::Full),
+                zone: None,
+                active_crop_id: None,
+                notes: None,
+            }),
+        )
+        .unwrap();
+        apply_command(
+            state,
+            GardenCommand::UpsertCrop(CropVariety {
+                id: "crop_tom".into(),
+                name: "Roma Tomato".into(),
+                species: "Solanum lycopersicum".into(),
+                family: "Solanaceae".into(),
+                days_to_maturity: 75,
+                spacing_cm: 45.0,
+                season: vec![Season::Dry],
+                notes: None,
+            }),
+        )
+        .unwrap();
+        apply_command(
+            state,
+            GardenCommand::CreatePlanting(Planting {
+                id: "pl_1".into(),
+                plot_id: "plot_1".into(),
+                crop_id: "crop_tom".into(),
+                method: PlantingMethod::Seedling,
+                stage: GrowthStage::Fruiting,
+                quantity: 50.0,
+                unit: Unit::Piece,
+                planted_at: "2026-01-01T00:00:00Z".into(),
+                expected_harvest: None,
+                progress: 85,
+                stage_history: vec![],
+                notes: None,
+            }),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn treatment_phi_blocks_harvest_until_safe_or_overridden() {
+        let mut state = GardenState::default();
+        seed_basic_planting(&mut state);
+
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertInventoryItem(InventoryItem {
+                id: "inv_spray".into(),
+                name: "Copper Fungicide".into(),
+                category: InputCategory::Pesticide,
+                unit: Unit::Milliliter,
+                stock: 500.0,
+                reorder_level: 100.0,
+                cost_per_unit: 0.05,
+                currency: "USD".into(),
+                notes: None,
+            }),
+        )
+        .unwrap();
+
+        let treat_res = apply_command(
+            &mut state,
+            GardenCommand::LogTreatment(TreatmentRecord {
+                id: "tr_1".into(),
+                plot_id: "plot_1".into(),
+                planting_id: Some("pl_1".into()),
+                sighting_id: None,
+                input_id: Some("inv_spray".into()),
+                product_name: Some("Copper Fungicide".into()),
+                dosage: Some(250.0),
+                unit: Some(Unit::Milliliter),
+                applied_at: "2026-03-01T08:00:00Z".into(),
+                phi_days: 7,
+                rei_hours: 24,
+                safe_harvest_at: None,
+                safe_reentry_at: None,
+                applicator: Some("Somchai".into()),
+                notes: None,
+            }),
+        )
+        .unwrap();
+
+        // Inventory deducted atomically & timestamps computed.
+        assert_eq!(state.inventory[0].stock, 250.0);
+        assert_eq!(
+            state.treatments[0].safe_harvest_at.as_deref(),
+            Some("2026-03-08T08:00:00Z")
+        );
+        assert_eq!(
+            state.treatments[0].safe_reentry_at.as_deref(),
+            Some("2026-03-02T08:00:00Z")
+        );
+        assert!(treat_res.warnings.iter().any(|w| matches!(
+            w,
+            DomainWarning::PhiLockActive { treatment_id, .. } if treatment_id == "tr_1"
+        )));
+
+        // Harvest on day 3 (2026-03-04) without override must fail with PhiViolation.
+        let err = apply_command(
+            &mut state,
+            GardenCommand::RecordHarvest {
+                harvest: Harvest {
+                    id: "harv_early".into(),
+                    planting_id: "pl_1".into(),
+                    crop_id: "crop_tom".into(),
+                    plot_id: "plot_1".into(),
+                    quantity: 20.0,
+                    unit: Unit::Kilogram,
+                    quality: HarvestQuality::A,
+                    harvested_at: "2026-03-04T09:00:00Z".into(),
+                    notes: None,
+                },
+                close_planting: false,
+                create_lot: true,
+                override_phi_reason: None,
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(
+            err,
+            DomainError::PhiViolation { ref treatment_id, .. } if treatment_id == "tr_1"
+        ));
+        assert!(state.harvests.is_empty());
+        assert!(state.harvest_lots.is_empty());
+
+        // Same early harvest WITH explicit override succeeds, emits warning, and marks phi_verified = false.
+        let override_res = apply_command(
+            &mut state,
+            GardenCommand::RecordHarvest {
+                harvest: Harvest {
+                    id: "harv_override".into(),
+                    planting_id: "pl_1".into(),
+                    crop_id: "crop_tom".into(),
+                    plot_id: "plot_1".into(),
+                    quantity: 10.0,
+                    unit: Unit::Kilogram,
+                    quality: HarvestQuality::B,
+                    harvested_at: "2026-03-04T09:00:00Z".into(),
+                    notes: None,
+                },
+                close_planting: false,
+                create_lot: true,
+                override_phi_reason: Some("Lab residue test cleared".into()),
+            },
+        )
+        .unwrap();
+        assert!(override_res.warnings.iter().any(|w| matches!(
+            w,
+            DomainWarning::PhiLockActive { treatment_id, .. } if treatment_id == "tr_1"
+        )));
+        assert_eq!(state.harvest_lots.len(), 1);
+        assert!(!state.harvest_lots[0].phi_verified);
+
+        // Harvest AFTER safe_harvest_at (2026-03-09) succeeds cleanly with phi_verified = true.
+        let clean_res = apply_command(
+            &mut state,
+            GardenCommand::RecordHarvest {
+                harvest: Harvest {
+                    id: "harv_clean".into(),
+                    planting_id: "pl_1".into(),
+                    crop_id: "crop_tom".into(),
+                    plot_id: "plot_1".into(),
+                    quantity: 40.0,
+                    unit: Unit::Kilogram,
+                    quality: HarvestQuality::A,
+                    harvested_at: "2026-03-09T09:00:00Z".into(),
+                    notes: None,
+                },
+                close_planting: true,
+                create_lot: true,
+                override_phi_reason: None,
+            },
+        )
+        .unwrap();
+        assert!(clean_res.warnings.is_empty());
+        assert_eq!(state.harvest_lots.len(), 2);
+        assert!(state.harvest_lots[1].phi_verified);
+        assert_eq!(state.plantings[0].stage, GrowthStage::Harvested);
+    }
+
+    #[test]
+    fn harvest_lot_packing_shrinkage_and_atomic_sale_order() {
+        let mut state = GardenState::default();
+        seed_basic_planting(&mut state);
+
+        // Mint a 100 kg HarvestLot
+        apply_command(
+            &mut state,
+            GardenCommand::RecordHarvest {
+                harvest: Harvest {
+                    id: "h_100".into(),
+                    planting_id: "pl_1".into(),
+                    crop_id: "crop_tom".into(),
+                    plot_id: "plot_1".into(),
+                    quantity: 100.0,
+                    unit: Unit::Kilogram,
+                    quality: HarvestQuality::A,
+                    harvested_at: "2026-04-01T07:00:00Z".into(),
+                    notes: None,
+                },
+                close_planting: false,
+                create_lot: true,
+                override_phi_reason: None,
+            },
+        )
+        .unwrap();
+        let lot_id = state.harvest_lots[0].id.clone();
+
+        // Create Customer & ProductSku
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertCustomer(Customer {
+                id: "cust_1".into(),
+                name: "Vientiane Organic Market".into(),
+                customer_type: CustomerType::Wholesale,
+                phone: Some("+8562012345678".into()),
+                email: None,
+                address: Some("Vientiane".into()),
+                delivery_zone: Some("Central".into()),
+                price_tier: PriceTier::Wholesale,
+                payment_terms_days: 0,
+                credit_limit: None,
+                notes: None,
+            }),
+        )
+        .unwrap();
+
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertProductSku(ProductSku {
+                id: "sku_tom".into(),
+                name: "Organic Roma Tomatoes (Bulk)".into(),
+                crop_id: Some("crop_tom".into()),
+                livestock_product: None,
+                unit: Unit::Kilogram,
+                sell_by_weight: true,
+                retail_price: 25_000.0,
+                wholesale_price: Some(20_000.0),
+                currency: "LAK".into(),
+                available_stock: 0.0,
+                linked_lot_ids: vec![],
+                published: true,
+                notes: None,
+            }),
+        )
+        .unwrap();
+
+        // Pack 80 kg + 5 kg shrinkage -> 15 kg remaining in lot, 80 kg available in SKU
+        apply_command(
+            &mut state,
+            GardenCommand::PackHarvestLot {
+                lot_id: lot_id.clone(),
+                sku_id: "sku_tom".into(),
+                packed_qty: 80.0,
+                shrinkage_qty: 5.0,
+            },
+        )
+        .unwrap();
+
+        assert!((state.harvest_lots[0].remaining_qty - 15.0).abs() < 1e-6);
+        assert!((state.harvest_lots[0].packed_qty - 80.0).abs() < 1e-6);
+        assert!((state.harvest_lots[0].shrinkage_qty - 5.0).abs() < 1e-6);
+        assert!((state.product_skus[0].available_stock - 80.0).abs() < 1e-6);
+        assert_eq!(state.product_skus[0].linked_lot_ids, vec![lot_id.clone()]);
+
+        // Over-packing fails atomically
+        let over_err = apply_command(
+            &mut state,
+            GardenCommand::PackHarvestLot {
+                lot_id: lot_id.clone(),
+                sku_id: "sku_tom".into(),
+                packed_qty: 20.0,
+                shrinkage_qty: 0.0,
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(over_err, DomainError::InsufficientStock { .. }));
+
+        // Sale order exceeding SKU stock fails atomically without mutating stock or finance
+        let sale_err = apply_command(
+            &mut state,
+            GardenCommand::CreateSaleOrder {
+                order: SaleOrder {
+                    id: "ord_fail".into(),
+                    order_number: "SO-0001".into(),
+                    channel: SalesChannel::Pos,
+                    customer_id: Some("cust_1".into()),
+                    items: vec![SaleOrderItem {
+                        sku_id: "sku_tom".into(),
+                        lot_id: None,
+                        qty: 90.0,
+                        actual_weight: None,
+                        unit_price: 20_000.0,
+                        line_total: 1_800_000.0,
+                    }],
+                    subtotal: 1_800_000.0,
+                    discount: 0.0,
+                    tax: 0.0,
+                    total: 1_800_000.0,
+                    currency: "LAK".into(),
+                    payment_method: PaymentMethod::LaoQr,
+                    payment_status: PaymentStatus::Paid,
+                    fulfillment_status: FulfillmentStatus::Delivered,
+                    ordered_at: "2026-04-02T10:00:00Z".into(),
+                    delivery_date: None,
+                    finance_id: None,
+                    notes: None,
+                },
+                generate_finance: true,
+            },
+        )
+        .unwrap_err();
+        assert!(matches!(sale_err, DomainError::InsufficientStock { .. }));
+        assert!((state.product_skus[0].available_stock - 80.0).abs() < 1e-6);
+        assert!(state.finance.is_empty());
+
+        // Valid catch-weight SaleOrder (actual_weight = 10.5 kg) deducts SKU + linked lot + creates Income FinanceRecord
+        let sale_res = apply_command(
+            &mut state,
+            GardenCommand::CreateSaleOrder {
+                order: SaleOrder {
+                    id: "ord_1".into(),
+                    order_number: "SO-0002".into(),
+                    channel: SalesChannel::Pos,
+                    customer_id: Some("cust_1".into()),
+                    items: vec![SaleOrderItem {
+                        sku_id: "sku_tom".into(),
+                        lot_id: Some(lot_id.clone()),
+                        qty: 10.0,
+                        actual_weight: Some(10.5),
+                        unit_price: 20_000.0,
+                        line_total: 210_000.0,
+                    }],
+                    subtotal: 210_000.0,
+                    discount: 0.0,
+                    tax: 0.0,
+                    total: 210_000.0,
+                    currency: "LAK".into(),
+                    payment_method: PaymentMethod::LaoQr,
+                    payment_status: PaymentStatus::Paid,
+                    fulfillment_status: FulfillmentStatus::Delivered,
+                    ordered_at: "2026-04-02T11:00:00Z".into(),
+                    delivery_date: None,
+                    finance_id: None,
+                    notes: None,
+                },
+                generate_finance: true,
+            },
+        )
+        .unwrap();
+
+        assert!((state.product_skus[0].available_stock - 69.5).abs() < 1e-6);
+        assert!((state.harvest_lots[0].remaining_qty - 4.5).abs() < 1e-6);
+        assert_eq!(state.sale_orders.len(), 1);
+        assert_eq!(state.sale_orders[0].finance_id.as_deref(), Some("fin_ord_1"));
+        assert_eq!(state.finance.len(), 1);
+        assert_eq!(state.finance[0].finance_type, FinanceType::Income);
+        assert!((state.finance[0].amount - 210_000.0).abs() < 1e-6);
+        assert_eq!(state.finance[0].source_type.as_deref(), Some("sale_order"));
+        assert!(sale_res.affected.len() >= 4);
+    }
+
+    #[test]
+    fn legacy_state_and_record_harvest_deserialize_cleanly() {
+        let legacy_state_json = r#"{
+            "farm": {
+                "id": "f1",
+                "name": "Legacy Farm",
+                "location": "Vientiane",
+                "totalArea": 100.0,
+                "areaUnit": "m²",
+                "owner": "Alice",
+                "mode": "garden"
+            }
+        }"#;
+        let state: GardenState = serde_json::from_str(legacy_state_json).unwrap();
+        assert!(state.pest_sightings.is_empty());
+        assert!(state.treatments.is_empty());
+        assert!(state.harvest_lots.is_empty());
+        assert!(state.sale_orders.is_empty());
+
+        let legacy_cmd_json = r#"{
+            "type": "record_harvest",
+            "payload": {
+                "harvest": {
+                    "id": "h1",
+                    "plantingId": "p1",
+                    "cropId": "c1",
+                    "plotId": "pl1",
+                    "quantity": 5.0,
+                    "unit": "kg",
+                    "quality": "A",
+                    "harvestedAt": "2026-01-01T00:00:00Z"
+                },
+                "close_planting": true
+            }
+        }"#;
+        let cmd: GardenCommand = serde_json::from_str(legacy_cmd_json).unwrap();
+        assert!(matches!(
+            cmd,
+            GardenCommand::RecordHarvest {
+                create_lot: false,
+                override_phi_reason: None,
+                ..
+            }
+        ));
     }
 }

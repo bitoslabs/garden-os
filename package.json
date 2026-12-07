@@ -2,6 +2,7 @@
   "name": "garden-os-monorepo",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
   "scripts": {
     "dev:web": "pnpm --dir apps/web dev",
     "build:web": "pnpm --dir apps/web build",

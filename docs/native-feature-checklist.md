@@ -1,6 +1,7 @@
 # GardenOS — Multi-Platform Feature & Implementation Checklist
 
 > **Single Source of Truth:** Every feature below is backed by `rust-core/` (`garden_invoke` C-ABI / JSON RPC) and shared assets in `shared-resources/` (`design-tokens.json`, `fonts/chanthavong.ttf`, `i18n/{en,lo}.json`).
+> See [system-feature-roadmap-spec.md](./system-feature-roadmap-spec.md) for the full 10-pillar architecture, Rust contract spec, and Phase 1–4 roadmap.
 > Use this checklist to track 100% parity as each native app is built.
 
 Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
@@ -14,7 +15,7 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 | Domain entities & Nostr NIP-33 kinds (`32000–32099`) | `garden-contract` | ✅ |
 | Regional area units (`m²`, `ha`, `rai`, `acre`) | `garden-contract::AreaUnit` | ✅ |
 | Progressive Scale Tiers (`Personal → Enterprise`) | `garden-ffi` → `scale_capabilities` | ✅ |
-| Feature Module On/Off Flags (Garden ON, Commercial OFF) | `garden-ffi` → `feature_preset` | ✅ |
+| Feature Module On/Off Flags (Garden ON, Commercial/Sales opt-in) | `garden-ffi` → `feature_preset` | ✅ |
 | Atomic domain reducer (inventory deduct, livestock→finance, rotation warn) | `garden-ffi` → `dispatch` | ✅ |
 | Farm-wide derived KPIs (`FarmMetrics`) | `garden-ffi` → `compute_metrics` | ✅ |
 | 7-Archetype Plant Detector (EN / LO / TH: `ຜັກກາດ`, `ຖົວ`, `ໝາກແຕງ`, etc.) | `garden-ffi` → `detect_archetype` | ✅ |
@@ -24,6 +25,15 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 | Offline SQLite WAL storage + Coalescing Outbox | `garden-storage` (`garden_core_open`) | ✅ |
 | BIP-340 Schnorr Signing + NIP-44 v2 Self-Encryption | `garden-nostr` (`generate_identity`, `load_secret_key`) | ✅ |
 | Live WebSocket Nostr Relay Pool (`publish` / `pull` / `EOSE`) | `garden-nostr` + `garden-sync` + `garden-ffi` (`sync_push`, `sync_pull`) | ✅ |
+| Pest Scouting & PHI/REI Safety Guard (`32070–32071`, `PhiViolation` / `PhiLockActive`) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
+| Harvest Lots & Packhouse Shrinkage / QR Traceability (`32033`, `PackHarvestLot`) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
+| Irrigation Schedules & Soil Lab Tests (`32020`, `32024`) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
+| Farmer Sales, POS, Buyer CRM, Orders & Price Quotes (`32080–32083`, stock→finance) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
+| CSA Subscriptions & Recurring Box Plans (`32084`, Phase 3) | `garden-contract` + `garden-domain` | ⬜ |
+| Livestock Drug Withdrawal Guard & Feed/FCR Calculator (Phase 3) | `garden-contract` + `garden-domain` | ⬜ |
+| Crew Directory, Time-Clock & Multi-Worker RBAC (`32052–32053`, Phase 4) | `garden-contract` + `garden-domain` | ⬜ |
+| IoT & CEA Telemetry (`32023`, `32034`, MQTT/LoRaWAN gateway, Phase 4) | `garden-contract` + `garden-cli` | ⬜ |
+| GAP / Organic / FSMA 204 Compliance & 24h Traceability Exports (`32095–32096`, Phase 4) | `garden-contract` + `garden-domain` | ⬜ |
 
 ---
 
@@ -42,6 +52,11 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 | **Tasks Weekly Schedule + Kanban Toggle** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Land, Crops, Plantings, Harvest, Irrigation, Pests** | ✅ | 🚧 (Plots) | ⬜ | ⬜ | ⬜ |
 | **Orchards (QR Trees), Inventory, Livestock, Assets, Finance** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
+| **PHI/REI Pest Scouting & Live Weather/Irrigation** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
+| **Harvest Lots & QR Traceability** | ✅ (Lots & Packhouse SKUs) | ⬜ | ⬜ | ⬜ | ⬜ |
+| **Farmer Sales & Offline POS (Cash/LaoQR/PromptPay/Lightning)** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
+| **CSA & Wholesale Orders** | 🚧 (Wholesale Pick-and-Pack) | ⬜ | ⬜ | ⬜ | ⬜ |
+| **Crew RBAC & Compliance** | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | **OS Keychain / Keystore + Biometrics (`nsec`)** | N/A (NIP-07/Encrypted) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **QR / NFC Field Scanner (Trees, Plots, Animals)** | ⬜ | ⬜ | N/A | ⬜ | ⬜ |
 

@@ -3,4 +3,4 @@
 /**
  * Individual sidebar/app feature module toggle flags (Garden core ON by default; Commercial OFF).
  */
-export type FeatureFlags = { simulator: boolean, land: boolean, crops: boolean, plantings: boolean, harvest: boolean, irrigation: boolean, pests: boolean, knowledge: boolean, orchards: boolean, tasks: boolean, inventory: boolean, livestock: boolean, assets: boolean, finance: boolean, reports: boolean, marketplace: boolean, };
+export type FeatureFlags = { simulator: boolean, land: boolean, crops: boolean, plantings: boolean, harvest: boolean, irrigation: boolean, pests: boolean, knowledge: boolean, orchards: boolean, tasks: boolean, inventory: boolean, livestock: boolean, assets: boolean, finance: boolean, reports: boolean, marketplace: boolean, salesPos: boolean, packhouseTraceability: boolean, complianceGap: boolean, };

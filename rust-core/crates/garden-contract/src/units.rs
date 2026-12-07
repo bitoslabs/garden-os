@@ -183,6 +183,13 @@ pub struct FeatureFlags {
     pub finance: bool,
     pub reports: bool,
     pub marketplace: bool,
+    // Phase 1 & Phase 2 opt-in modules
+    #[serde(default)]
+    pub sales_pos: bool,
+    #[serde(default)]
+    pub packhouse_traceability: bool,
+    #[serde(default)]
+    pub compliance_gap: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -220,6 +227,9 @@ impl FeatureFlags {
                 finance: false,
                 reports: false,
                 marketplace: false,
+                sales_pos: false,
+                packhouse_traceability: false,
+                compliance_gap: false,
             },
             FeaturePreset::Smallholder => Self {
                 simulator: true,
@@ -238,6 +248,9 @@ impl FeatureFlags {
                 finance: true,
                 reports: false,
                 marketplace: true,
+                sales_pos: true,
+                packhouse_traceability: true,
+                compliance_gap: false,
             },
             FeaturePreset::Commercial => Self {
                 simulator: true,
@@ -256,6 +269,9 @@ impl FeatureFlags {
                 finance: true,
                 reports: true,
                 marketplace: true,
+                sales_pos: true,
+                packhouse_traceability: true,
+                compliance_gap: true,
             },
         }
     }

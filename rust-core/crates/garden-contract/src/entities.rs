@@ -304,6 +304,95 @@ pub enum LivestockMovementType {
     Adjustment,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PestCategory {
+    Insect,
+    Fungal,
+    Bacterial,
+    Viral,
+    Weed,
+    Other,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum IrrigationMethod {
+    Drip,
+    Sprinkler,
+    Flood,
+    Manual,
+    Hydroponic,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CustomerType {
+    Retail,
+    Restaurant,
+    Wholesale,
+    Csa,
+    Exporter,
+    Cooperative,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PriceTier {
+    Farmgate,
+    Retail,
+    Wholesale,
+    Export,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SalesChannel {
+    Pos,
+    D2c,
+    Csa,
+    Wholesale,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PaymentMethod {
+    Cash,
+    LaoQr,
+    Promptpay,
+    BankTransfer,
+    Lightning,
+    Card,
+    Credit,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PaymentStatus {
+    Pending,
+    Partial,
+    Paid,
+    Refunded,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum FulfillmentStatus {
+    Pending,
+    Packed,
+    Dispatched,
+    Delivered,
+    Cancelled,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -658,6 +747,235 @@ pub struct LivestockMovement {
     pub notes: Option<String>,
 }
 
+// --- Phase 1: Agronomy, PHI/REI Safety, Irrigation, Soil & Post-Harvest Lots ---
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PestSighting {
+    pub id: Id,
+    pub plot_id: Id,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub planting_id: Option<Id>,
+    pub pest_name: String,
+    pub category: PestCategory,
+    pub severity: Severity,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub affected_pct: Option<f64>,
+    pub observed_at: IsoDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub photo_ref: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TreatmentRecord {
+    pub id: Id,
+    pub plot_id: Id,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub planting_id: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sighting_id: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_id: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub product_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dosage: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unit: Option<Unit>,
+    pub applied_at: IsoDate,
+    pub phi_days: u32,
+    pub rei_hours: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub safe_harvest_at: Option<IsoDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub safe_reentry_at: Option<IsoDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub applicator: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct IrrigationSchedule {
+    pub id: Id,
+    pub plot_id: Id,
+    pub method: IrrigationMethod,
+    pub frequency_days: u32,
+    pub volume_liters: f64,
+    pub active: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_run_at: Option<IsoDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SoilTest {
+    pub id: Id,
+    pub plot_id: Id,
+    pub tested_at: IsoDate,
+    pub ph: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ec_ms: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub n_ppm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub p_ppm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub k_ppm: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub organic_matter_pct: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lab_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct HarvestLot {
+    pub id: Id,
+    pub lot_code: String,
+    pub harvest_id: Id,
+    pub crop_id: Id,
+    pub plot_id: Id,
+    pub initial_qty: f64,
+    pub remaining_qty: f64,
+    pub packed_qty: f64,
+    pub shrinkage_qty: f64,
+    pub unit: Unit,
+    pub quality: HarvestQuality,
+    pub harvested_at: IsoDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<IsoDate>,
+    pub phi_verified: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub storage_location: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+// --- Phase 2: Farmer Sales, POS, Packhouse SKUs, CRM & Market Quotes ---
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Customer {
+    pub id: Id,
+    pub name: String,
+    pub customer_type: CustomerType,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub address: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delivery_zone: Option<String>,
+    pub price_tier: PriceTier,
+    pub payment_terms_days: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub credit_limit: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ProductSku {
+    pub id: Id,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crop_id: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub livestock_product: Option<ProductType>,
+    pub unit: Unit,
+    pub sell_by_weight: bool,
+    pub retail_price: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wholesale_price: Option<f64>,
+    pub currency: String,
+    pub available_stock: f64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub linked_lot_ids: Vec<Id>,
+    pub published: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SaleOrderItem {
+    pub sku_id: Id,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lot_id: Option<Id>,
+    pub qty: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub actual_weight: Option<f64>,
+    pub unit_price: f64,
+    pub line_total: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SaleOrder {
+    pub id: Id,
+    pub order_number: String,
+    pub channel: SalesChannel,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub customer_id: Option<Id>,
+    pub items: Vec<SaleOrderItem>,
+    pub subtotal: f64,
+    #[serde(default)]
+    pub discount: f64,
+    #[serde(default)]
+    pub tax: f64,
+    pub total: f64,
+    pub currency: String,
+    pub payment_method: PaymentMethod,
+    pub payment_status: PaymentStatus,
+    pub fulfillment_status: FulfillmentStatus,
+    pub ordered_at: IsoDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub delivery_date: Option<IsoDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finance_id: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct PriceQuote {
+    pub id: Id,
+    pub crop_id: Id,
+    pub market_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub grade: Option<HarvestQuality>,
+    pub price_per_unit: f64,
+    pub unit: Unit,
+    pub currency: String,
+    pub observed_at: IsoDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
 /// Canonical root state persisted across Web, Desktop, and Mobile.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -698,6 +1016,24 @@ pub struct GardenState {
     pub maintenance_logs: Vec<MaintenanceLog>,
     #[serde(default)]
     pub activities: Vec<PlantingActivity>,
+    #[serde(default)]
+    pub pest_sightings: Vec<PestSighting>,
+    #[serde(default)]
+    pub treatments: Vec<TreatmentRecord>,
+    #[serde(default)]
+    pub irrigation_schedules: Vec<IrrigationSchedule>,
+    #[serde(default)]
+    pub soil_tests: Vec<SoilTest>,
+    #[serde(default)]
+    pub harvest_lots: Vec<HarvestLot>,
+    #[serde(default)]
+    pub customers: Vec<Customer>,
+    #[serde(default)]
+    pub product_skus: Vec<ProductSku>,
+    #[serde(default)]
+    pub sale_orders: Vec<SaleOrder>,
+    #[serde(default)]
+    pub price_quotes: Vec<PriceQuote>,
 }
 
 impl Default for GardenState {
@@ -733,6 +1069,15 @@ impl Default for GardenState {
             assets: Vec::new(),
             maintenance_logs: Vec::new(),
             activities: Vec::new(),
+            pest_sightings: Vec::new(),
+            treatments: Vec::new(),
+            irrigation_schedules: Vec::new(),
+            soil_tests: Vec::new(),
+            harvest_lots: Vec::new(),
+            customers: Vec::new(),
+            product_skus: Vec::new(),
+            sale_orders: Vec::new(),
+            price_quotes: Vec::new(),
         }
     }
 }

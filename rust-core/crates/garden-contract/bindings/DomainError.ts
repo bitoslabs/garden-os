@@ -3,4 +3,4 @@
 /**
  * Validation or invariant errors returned when a command is rejected.
  */
-export type DomainError = { "code": "not_found", "detail": { entity: string, id: string, } } | { "code": "validation", "detail": { message: string, } } | { "code": "insufficient_stock", "detail": { item_id: string, requested: number, available: number, } } | { "code": "insufficient_head_count", "detail": { animal_id: string, requested: number, available: number, } };
+export type DomainError = { "code": "not_found", "detail": { entity: string, id: string, } } | { "code": "validation", "detail": { message: string, } } | { "code": "insufficient_stock", "detail": { item_id: string, requested: number, available: number, } } | { "code": "insufficient_head_count", "detail": { animal_id: string, requested: number, available: number, } } | { "code": "phi_violation", "detail": { treatment_id: string, plot_id: string, safe_harvest_at: string, harvested_at: string, } };
