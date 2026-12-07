@@ -6,6 +6,7 @@
 	import Toggle from '$lib/components/ui/Toggle.svelte';
 	import Modal from '$lib/components/overlays/Modal.svelte';
 	import EmptyState from '$lib/components/feedback/EmptyState.svelte';
+	import IotCeaPanel from '$lib/components/enterprise/IotCeaPanel.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
@@ -787,6 +788,9 @@
 			</EmptyState>
 		{/if}
 	</GlassCard>
+
+	<!-- IoT & CEA Greenhouse / Hydroponics Telemetry -->
+	<IotCeaPanel />
 
 	<!-- Modal: Add / Edit Irrigation Schedule -->
 	<Modal

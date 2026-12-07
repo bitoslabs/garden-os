@@ -32,9 +32,9 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 | CSA Subscriptions & Recurring Box Plans (`32084`, `UpsertCsaSubscription`, `ToggleCsaSkipDate`) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
 | Livestock Drug Withdrawal Guard & Feed/FCR Calculator (`32064`, `WithdrawalViolation`, `compute_fcr`) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
 | Succession Planting, Companion Matrix & Crop Unit Economics (`crop_economics`) | `garden-domain` + `garden-ffi` → `crop_economics` | ✅ |
-| Crew Directory, Time-Clock & Multi-Worker RBAC (`32052–32053`, Phase 4) | `garden-contract` + `garden-domain` | ⬜ |
-| IoT & CEA Telemetry (`32023`, `32034`, MQTT/LoRaWAN gateway, Phase 4) | `garden-contract` + `garden-cli` | ⬜ |
-| GAP / Organic / FSMA 204 Compliance & 24h Traceability Exports (`32095–32096`, Phase 4) | `garden-contract` + `garden-domain` | ⬜ |
+| Crew Directory, Time-Clock & Multi-Worker RBAC (`32052–32053`, `LogLabor`→finance) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
+| IoT & CEA Telemetry (`32023`, `SensorReading`) & Cold Chain (`32034`, `ColdChainBreak`) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
+| GAP / Organic / FSMA 204 Compliance (`32095–32096`) & 24h Traceability (`trace_harvest_lot`) | `garden-contract` + `garden-domain` + `garden-ffi` (`trace_harvest_lot`) | ✅ |
 
 ---
 
@@ -56,10 +56,11 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 | **Orchards (QR Trees), Inventory, Livestock, Assets, Finance** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Crop Unit Economics & Profitability Reports** | ✅ (`/reports` + CSV) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **PHI/REI Pest Scouting & Live Weather/Irrigation** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
-| **Harvest Lots & QR Farm-to-Fork Passport** | ✅ (Lots, Packhouse, Offline SVG QR) | ⬜ | ⬜ | ⬜ | ⬜ |
+| **IoT / CEA Sensor Telemetry & Cold Chain Monitor** | ✅ (`/irrigation` & `/marketplace`) | ⬜ | ⬜ | ⬜ | ⬜ |
+| **Harvest Lots, QR Passport & 24h FSMA 204/GAP Trace Export** | ✅ (Offline SVG QR, CSV/JSON) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Farmer Sales & Offline POS (Cash/LaoQR/PromptPay/Lightning)** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
 | **CSA & Wholesale Orders** | ✅ (CSA Boxes + Wholesale Pick-and-Pack) | ⬜ | ⬜ | ⬜ | ⬜ |
-| **Crew RBAC & Compliance** | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| **Crew RBAC, Labor Logs & GAP/Organic Compliance Vault** | ✅ (`/tasks` & `/reports` + Audit CSV) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **OS Keychain / Keystore + Biometrics (`nsec`)** | N/A (NIP-07/Encrypted) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **QR / NFC Field Scanner (Trees, Plots, Animals)** | ⬜ | ⬜ | N/A | ⬜ | ⬜ |
 

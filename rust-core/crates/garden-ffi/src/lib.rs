@@ -12,7 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use garden_contract::*;
 use garden_domain::{
-    apply_command, compute_crop_economics, group_tasks_by_day, FarmMetrics,
+    apply_command, compute_crop_economics, group_tasks_by_day, trace_harvest_lot, FarmMetrics,
 };
 use garden_nostr::{build_d_tag, IdentityInfo, NostrSigner, RelayConfig, RelayPool};
 use garden_sim::{run_monte_carlo, simulate_crop};
@@ -82,6 +82,10 @@ pub enum CoreRequest {
     },
     CropEconomics {
         owner: String,
+    },
+    TraceHarvestLot {
+        owner: String,
+        lot_id: Id,
     },
     SimulateCrop(SimulationRequest),
     RunMonteCarlo {
@@ -206,6 +210,10 @@ impl GardenCore {
             },
             CoreRequest::CropEconomics { owner } => match self.store.load_state(&owner) {
                 Ok(state) => serialize_ok(compute_crop_economics(&state)),
+                Err(e) => serialize_err(e.to_string()),
+            },
+            CoreRequest::TraceHarvestLot { owner, lot_id } => match self.store.load_state(&owner) {
+                Ok(state) => serialize_ok(trace_harvest_lot(&state, &lot_id)),
                 Err(e) => serialize_err(e.to_string()),
             },
             CoreRequest::SimulateCrop(sim_req) => serialize_ok(simulate_crop(&sim_req)),

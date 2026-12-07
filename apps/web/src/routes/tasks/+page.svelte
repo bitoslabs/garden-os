@@ -6,6 +6,7 @@
 	import ConfirmModal from '$lib/components/overlays/ConfirmModal.svelte';
 	import EmptyState from '$lib/components/feedback/EmptyState.svelte';
 	import UpcomingTasksSchedule from '$lib/components/tasks/UpcomingTasksSchedule.svelte';
+	import CrewLaborPanel from '$lib/components/enterprise/CrewLaborPanel.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
 	import { relTime } from '$lib/utils/format';
@@ -50,6 +51,7 @@
 	}
 
 	let open = $state(false);
+	let activeSection = $state<'tasks' | 'crew'>('tasks');
 	let viewMode = $state<'schedule' | 'kanban'>('schedule');
 	let editingId = $state<string | null>(null);
 	let form = $state({
@@ -203,7 +205,34 @@
 		{/snippet}
 	</PageHeader>
 
-	{#if (garden.state.tasks.length || garden.state.activities.length) && viewMode === 'schedule'}
+	<div class="mb-5 flex flex-wrap items-center gap-2">
+		<button
+			type="button"
+			class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition {activeSection ===
+			'tasks'
+				? 'btn-accent'
+				: 'bg-surface-2 text-muted hover:text-[var(--fg)]'}"
+			onclick={() => (activeSection = 'tasks')}
+		>
+			<Icon name="list-checks" size={15} />
+			<span>Tasks</span>
+		</button>
+		<button
+			type="button"
+			class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition {activeSection ===
+			'crew'
+				? 'btn-accent'
+				: 'bg-surface-2 text-muted hover:text-[var(--fg)]'}"
+			onclick={() => (activeSection = 'crew')}
+		>
+			<Icon name="users" size={15} />
+			<span>Crew &amp; Labor</span>
+		</button>
+	</div>
+
+	{#if activeSection === 'crew'}
+		<CrewLaborPanel />
+	{:else if (garden.state.tasks.length || garden.state.activities.length) && viewMode === 'schedule'}
 		<UpcomingTasksSchedule
 			tasks={garden.state.tasks}
 			showHeader={false}

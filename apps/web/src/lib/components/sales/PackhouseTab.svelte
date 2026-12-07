@@ -5,6 +5,7 @@
 	import EmptyState from '$lib/components/feedback/EmptyState.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import QrPassportModal from './QrPassportModal.svelte';
+	import TraceReportModal from './TraceReportModal.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import {
 		sales,
@@ -189,13 +190,54 @@
 		lotModalOpen = false;
 	}
 
-	// ---- QR Passport Modal ----
+	// ---- QR Passport & 24h Trace Modals ----
 	let passportOpen = $state(false);
 	let passportLot = $state<HarvestLot | null>(null);
+	let traceOpen = $state(false);
+	let traceLotId = $state<string | null>(null);
 
 	function openPassport(lot: HarvestLot) {
 		passportLot = lot;
 		passportOpen = true;
+	}
+
+	function openTrace(lotId: string) {
+		traceLotId = lotId;
+		traceOpen = true;
+	}
+
+	// ---- Cold Chain Quick-Log Form ----
+	let ccForm = $state({
+		storageLocation: 'Cold Room A · Rack 2',
+		lotId: '',
+		tempC: 4.5,
+		maxTempC: 8.0,
+		humidityPct: 88,
+		notes: ''
+	});
+
+	function submitColdChain() {
+		if (!ccForm.storageLocation.trim()) {
+			ui.warn('Storage location is required');
+			return;
+		}
+		const log = sales.logColdChain({
+			storageLocation: ccForm.storageLocation.trim(),
+			lotId: ccForm.lotId || null,
+			tempC: Number(ccForm.tempC),
+			maxTempC: Number(ccForm.maxTempC),
+			humidityPct: Number.isFinite(Number(ccForm.humidityPct)) ? Number(ccForm.humidityPct) : null,
+			notes: ccForm.notes.trim() || null
+		});
+		if (log.alertTriggered) {
+			ui.warn(
+				'Cold-Chain Break Alert',
+				`${log.storageLocation} recorded ${log.tempC}°C (max safe ${log.maxTempC}°C)`
+			);
+		} else {
+			ui.success(`Cold-chain check logged (${log.tempC}°C)`);
+		}
+		ccForm.notes = '';
 	}
 
 	// ---- Pack Harvest Lot Modal ----
@@ -286,7 +328,14 @@
 								</div>
 							</div>
 
-							<div class="flex shrink-0 items-center gap-1.5">
+							<div class="flex shrink-0 flex-wrap items-center gap-1.5">
+								<button
+									type="button"
+									class="btn-ghost flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-semibold"
+									onclick={() => openTrace(lot.id)}
+								>
+									<Icon name="shield-alert" size={13} />24h Trace
+								</button>
 								<button
 									type="button"
 									class="btn-ghost flex items-center gap-1 rounded-lg border border-[var(--border)] px-2.5 py-1.5 text-xs font-semibold"
@@ -338,7 +387,169 @@
 		{/if}
 	</GlassCard>
 
-	<!-- Section 2: Product SKUs & Marketplace Visibility -->
+	<!-- Section 2: Cold Chain Monitor -->
+	<GlassCard class="p-5">
+		<div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+			<div>
+				<div class="flex items-center gap-2">
+					<Icon name="thermometer" size={18} class="text-accent" />
+					<h2 class="display-font text-lg font-bold">Cold Chain & Storage Monitor</h2>
+				</div>
+				<p class="text-muted mt-0.5 text-xs">
+					Log cold-room temperatures & humidity against safe thresholds; temperature breaks auto-flag FSMA 204 lot traceability reports.
+				</p>
+			</div>
+			{#if sales.coldChainBreakLogs.length}
+				<span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--negative)]/15 px-3 py-1 text-xs font-bold text-negative">
+					<Icon name="alert-triangle" size={13} />
+					{sales.coldChainBreakLogs.length} Cold-Chain Break{sales.coldChainBreakLogs.length === 1 ? '' : 's'}
+				</span>
+			{:else}
+				<span class="inline-flex items-center gap-1.5 rounded-full bg-[var(--positive)]/15 px-3 py-1 text-xs font-semibold text-positive">
+					<Icon name="check-circle-2" size={13} />All Cold Rooms Safe
+				</span>
+			{/if}
+		</div>
+
+		{#if sales.coldChainBreakLogs.length}
+			<div class="mb-4 rounded-2xl border border-[var(--negative)]/40 bg-[var(--negative)]/10 p-3.5 text-xs">
+				<div class="font-bold text-negative flex items-center gap-1.5">
+					<Icon name="alert-octagon" size={15} />
+					Active Cold-Chain Temperature Break Alert
+				</div>
+				<div class="mt-1 space-y-1">
+					{#each sales.coldChainBreakLogs.slice(0, 3) as brk (brk.id)}
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<span>
+								<strong>{brk.storageLocation}</strong>
+								{#if brk.lotId && sales.lotById[brk.lotId]}
+									· <span class="font-mono">{sales.lotById[brk.lotId].lotCode}</span>
+								{/if}
+							</span>
+							<span class="font-bold tabular-nums text-negative">
+								{brk.tempC}°C exceeded max {brk.maxTempC}°C ({date(brk.recordedAt, lang)})
+							</span>
+						</div>
+					{/each}
+				</div>
+			</div>
+		{/if}
+
+		<!-- Quick-Log Cold Chain Form -->
+		<div class="border-app mb-4 grid grid-cols-1 gap-3 rounded-2xl border bg-[var(--surface-2)]/50 p-4 sm:grid-cols-2 lg:grid-cols-6">
+			<label class="block lg:col-span-2">
+				<span class="text-muted text-[10px] font-semibold uppercase tracking-wider">Storage / Cold Room</span>
+				<input
+					type="text"
+					bind:value={ccForm.storageLocation}
+					placeholder="Cold Room A"
+					class="input-glass mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs"
+				/>
+			</label>
+			<label class="block">
+				<span class="text-muted text-[10px] font-semibold uppercase tracking-wider">Harvest Lot (Opt)</span>
+				<select bind:value={ccForm.lotId} class="input-glass mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs">
+					<option value="">Room-wide</option>
+					{#each sales.state.harvestLots as l (l.id)}
+						<option value={l.id}>{l.lotCode}</option>
+					{/each}
+				</select>
+			</label>
+			<label class="block">
+				<span class="text-muted text-[10px] font-semibold uppercase tracking-wider">Temp (°C)</span>
+				<input
+					type="number"
+					step="0.1"
+					bind:value={ccForm.tempC}
+					class="input-glass mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs tabular-nums"
+				/>
+			</label>
+			<label class="block">
+				<span class="text-muted text-[10px] font-semibold uppercase tracking-wider">Max Safe (°C)</span>
+				<input
+					type="number"
+					step="0.1"
+					bind:value={ccForm.maxTempC}
+					class="input-glass mt-1 w-full rounded-lg px-2.5 py-1.5 text-xs tabular-nums"
+				/>
+			</label>
+			<div class="flex items-end gap-2">
+				<label class="block w-20">
+					<span class="text-muted text-[10px] font-semibold uppercase tracking-wider">RH %</span>
+					<input
+						type="number"
+						min="0"
+						max="100"
+						bind:value={ccForm.humidityPct}
+						class="input-glass mt-1 w-full rounded-lg px-2 py-1.5 text-xs tabular-nums"
+					/>
+				</label>
+				<button
+					type="button"
+					class="btn-accent flex-1 rounded-lg px-3 py-1.5 text-xs font-semibold"
+					onclick={submitColdChain}
+				>
+					Log
+				</button>
+			</div>
+		</div>
+
+		{#if sales.state.coldChainLogs.length}
+			<div class="overflow-x-auto">
+				<table class="w-full text-left text-xs">
+					<thead>
+						<tr class="border-app text-muted border-b text-[10px] uppercase tracking-wider">
+							<th class="pb-2 pr-3">Storage Location</th>
+							<th class="pb-2 pr-3">Linked Lot</th>
+							<th class="pb-2 pr-3">Temp / Max</th>
+							<th class="pb-2 pr-3">Humidity</th>
+							<th class="pb-2 pr-3">Status</th>
+							<th class="pb-2 pr-3">Recorded</th>
+							<th class="pb-2 text-right"></th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-[var(--border)]">
+						{#each sales.state.coldChainLogs.slice(0, 8) as cc (cc.id)}
+							<tr class="hover:bg-[var(--surface-2)]/40">
+								<td class="py-2 pr-3 font-semibold">{cc.storageLocation}</td>
+								<td class="py-2 pr-3 font-mono text-[11px] text-muted">
+									{cc.lotId ? (sales.lotById[cc.lotId]?.lotCode ?? cc.lotId) : 'Room-wide'}
+								</td>
+								<td class="py-2 pr-3 font-bold tabular-nums {cc.alertTriggered ? 'text-negative' : ''}">
+									{cc.tempC}°C / {cc.maxTempC}°C
+								</td>
+								<td class="text-muted py-2 pr-3 tabular-nums">
+									{cc.humidityPct !== null ? `${cc.humidityPct}%` : '—'}
+								</td>
+								<td class="py-2 pr-3">
+									<span
+										class="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase {cc.alertTriggered
+											? 'bg-[var(--negative)]/15 text-negative'
+											: 'bg-[var(--positive)]/15 text-positive'}"
+									>
+										{cc.alertTriggered ? 'Break Alert' : 'Optimal'}
+									</span>
+								</td>
+								<td class="text-muted py-2 pr-3">{date(cc.recordedAt, lang)}</td>
+								<td class="py-2 text-right">
+									<button
+										type="button"
+										class="btn-ghost hover:text-negative rounded p-1"
+										aria-label="Delete cold chain log"
+										onclick={() => sales.deleteColdChainLog(cc.id)}
+									>
+										<Icon name="trash-2" size={12} />
+									</button>
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{/if}
+	</GlassCard>
+
+	<!-- Section 3: Product SKUs & Marketplace Visibility -->
 	<GlassCard class="p-5">
 		<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 			<div>
@@ -732,3 +943,4 @@
 </Modal>
 
 <QrPassportModal bind:open={passportOpen} lot={passportLot} />
+<TraceReportModal bind:open={traceOpen} lotId={traceLotId} />

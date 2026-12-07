@@ -4,6 +4,7 @@
 	import AnimatedMetric from '$lib/components/ui/AnimatedMetric.svelte';
 	import AreaChart from '$lib/components/charts/AreaChart.svelte';
 	import EmptyState from '$lib/components/feedback/EmptyState.svelte';
+	import CompliancePanel from '$lib/components/enterprise/CompliancePanel.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import { sales } from '$lib/stores/sales.svelte';
@@ -14,6 +15,7 @@
 	import type { CropEconomics } from '$lib/core/generated/CropEconomics';
 
 	type ProfitAreaUnit = 'm²' | 'rai' | 'ha';
+	let activeReportTab = $state<'economics' | 'compliance'>('economics');
 	let areaUnit = $state<ProfitAreaUnit>('m²');
 
 	const lang = $derived(locale());
@@ -312,6 +314,35 @@
 		{/snippet}
 	</PageHeader>
 
+	<!-- Report Mode Switcher -->
+	<div class="flex flex-wrap items-center gap-2">
+		<button
+			type="button"
+			class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition {activeReportTab ===
+			'economics'
+				? 'btn-accent'
+				: 'bg-surface-2 text-muted hover:text-[var(--fg)]'}"
+			onclick={() => (activeReportTab = 'economics')}
+		>
+			<Icon name="bar-chart-3" size={15} />
+			<span>Unit Economics</span>
+		</button>
+		<button
+			type="button"
+			class="flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition {activeReportTab ===
+			'compliance'
+				? 'btn-accent'
+				: 'bg-surface-2 text-muted hover:text-[var(--fg)]'}"
+			onclick={() => (activeReportTab = 'compliance')}
+		>
+			<Icon name="shield-check" size={15} />
+			<span>GAP &amp; Certifications</span>
+		</button>
+	</div>
+
+	{#if activeReportTab === 'compliance'}
+		<CompliancePanel />
+	{:else}
 	<!-- 5-Card Unit Economics KPI Strip -->
 	<div class="grid grid-cols-2 gap-4 md:grid-cols-5">
 		<GlassCard class="p-4" delay={0.05}>
@@ -514,4 +545,5 @@
 			<p class="text-muted-2 py-16 text-center text-sm">{t('common.noData')}</p>
 		{/if}
 	</GlassCard>
+	{/if}
 </div>

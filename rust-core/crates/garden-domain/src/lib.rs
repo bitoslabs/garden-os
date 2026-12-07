@@ -1178,6 +1178,147 @@ pub fn apply_command(
             affected.push(entity_ref(GardenKind::LivestockFeedLog, &log.id));
             upsert_by_id(&mut state.livestock_feed, log, |f| &f.id);
         }
+
+        // --- Phase 4: Crew/RBAC, IoT/CEA Telemetry, Cold Chain & Compliance ---
+        GardenCommand::UpsertWorker(worker) => {
+            if worker.name.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "Worker name cannot be empty".into(),
+                });
+            }
+            if let Some(rate) = worker.hourly_rate
+                && rate < 0.0
+            {
+                return Err(DomainError::Validation {
+                    message: "Worker hourlyRate cannot be negative".into(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::WorkerProfile, &worker.id));
+            upsert_by_id(&mut state.workers, worker, |w| &w.id);
+        }
+
+        GardenCommand::LogLabor {
+            mut log,
+            generate_finance,
+        } => {
+            if log.hours < 0.0 || log.total_cost < 0.0 {
+                return Err(DomainError::Validation {
+                    message: "Labor hours and totalCost must be non-negative".into(),
+                });
+            }
+            let worker_name = state
+                .workers
+                .iter()
+                .find(|w| w.id == log.worker_id)
+                .map(|w| w.name.clone())
+                .ok_or_else(|| DomainError::NotFound {
+                    entity: "WorkerProfile".into(),
+                    id: log.worker_id.clone(),
+                })?;
+
+            if generate_finance && log.total_cost > 0.0 {
+                let fin_id = log
+                    .finance_id
+                    .clone()
+                    .unwrap_or_else(|| format!("fin_{}", log.id));
+                log.finance_id = Some(fin_id.clone());
+                let record = FinanceRecord {
+                    id: fin_id.clone(),
+                    finance_type: FinanceType::Expense,
+                    category: "labor".into(),
+                    amount: log.total_cost,
+                    currency: log.currency.clone(),
+                    date: log.date.clone(),
+                    description: Some(format!("Labor: {} ({:.1}h)", worker_name, log.hours)),
+                    plot_id: log.plot_id.clone(),
+                    crop_id: log.crop_id.clone(),
+                    planting_id: None,
+                    source_type: Some("labor_log".into()),
+                    source_id: Some(log.id.clone()),
+                };
+                affected.push(entity_ref(GardenKind::ExpenseRecord, &fin_id));
+                upsert_by_id(&mut state.finance, record, |f| &f.id);
+            }
+
+            affected.push(entity_ref(GardenKind::LaborLog, &log.id));
+            upsert_by_id(&mut state.labor_logs, log, |l| &l.id);
+        }
+
+        GardenCommand::LogSensorReading(reading) => {
+            if reading.device_id.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "SensorReading deviceId cannot be empty".into(),
+                });
+            }
+            if let Some(pid) = &reading.plot_id
+                && !state.plots.iter().any(|p| &p.id == pid)
+            {
+                return Err(DomainError::NotFound {
+                    entity: "Plot".into(),
+                    id: pid.clone(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::SensorReading, &reading.id));
+            upsert_by_id(&mut state.sensor_readings, reading, |r| &r.id);
+        }
+
+        GardenCommand::LogColdChain(mut log) => {
+            if log.storage_location.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "ColdChainLog storageLocation cannot be empty".into(),
+                });
+            }
+            if let Some(lid) = &log.lot_id
+                && !state.harvest_lots.iter().any(|l| &l.id == lid)
+            {
+                return Err(DomainError::NotFound {
+                    entity: "HarvestLot".into(),
+                    id: lid.clone(),
+                });
+            }
+            log.alert_triggered = log.temp_c > log.max_temp_c;
+            if log.alert_triggered {
+                warnings.push(DomainWarning::ColdChainBreak {
+                    log_id: log.id.clone(),
+                    storage_location: log.storage_location.clone(),
+                    lot_id: log.lot_id.clone(),
+                    temp_c: log.temp_c,
+                    max_temp_c: log.max_temp_c,
+                });
+            }
+            affected.push(entity_ref(GardenKind::ColdChainLog, &log.id));
+            upsert_by_id(&mut state.cold_chain_logs, log, |c| &c.id);
+        }
+
+        GardenCommand::UpsertCertification(cert) => {
+            if cert.certificate_no.trim().is_empty() || cert.issuer.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "Certification certificateNo and issuer cannot be empty".into(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::Certification, &cert.id));
+            upsert_by_id(&mut state.certifications, cert, |c| &c.id);
+        }
+
+        GardenCommand::LogCompliance(log) => {
+            if log.clause.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "ComplianceLog clause cannot be empty".into(),
+                });
+            }
+            if !state
+                .certifications
+                .iter()
+                .any(|c| c.id == log.certification_id)
+            {
+                return Err(DomainError::NotFound {
+                    entity: "Certification".into(),
+                    id: log.certification_id.clone(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::ComplianceLog, &log.id));
+            upsert_by_id(&mut state.compliance_logs, log, |c| &c.id);
+        }
     }
 
     Ok(CommandResult { affected, warnings })
@@ -1522,6 +1663,117 @@ pub fn compute_crop_economics(state: &GardenState) -> Vec<CropEconomics> {
     }
 
     results
+}
+
+/// Full 24-hour FSMA 204 / GLOBALG.A.P. / ASEAN GAP backward + forward traceability report for a `HarvestLot`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LotTraceReport {
+    pub lot: HarvestLot,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plot_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crop_name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub harvest: Option<Harvest>,
+    pub treatments: Vec<TreatmentRecord>,
+    pub phi_verified: bool,
+    pub cold_chain_logs: Vec<ColdChainLog>,
+    pub cold_chain_breaks: usize,
+    pub linked_sku_ids: Vec<Id>,
+    pub sale_order_ids: Vec<Id>,
+    pub customer_names: Vec<String>,
+    pub total_sold_qty: f64,
+}
+
+/// Build a deterministic backward + forward trace report for `lot_id` from `GardenState`.
+pub fn trace_harvest_lot(state: &GardenState, lot_id: &str) -> Option<LotTraceReport> {
+    let lot = state.harvest_lots.iter().find(|l| l.id == lot_id)?.clone();
+
+    let plot_name = state
+        .plots
+        .iter()
+        .find(|p| p.id == lot.plot_id)
+        .map(|p| p.name.clone());
+    let crop_name = state
+        .crops
+        .iter()
+        .find(|c| c.id == lot.crop_id)
+        .map(|c| c.name.clone());
+    let harvest = state
+        .harvests
+        .iter()
+        .find(|h| h.id == lot.harvest_id)
+        .cloned();
+
+    let planting_id = harvest.as_ref().map(|h| h.planting_id.as_str());
+    let treatments: Vec<TreatmentRecord> = state
+        .treatments
+        .iter()
+        .filter(|t| {
+            t.plot_id == lot.plot_id
+                && (t.planting_id.is_none()
+                    || planting_id.is_some_and(|pid| t.planting_id.as_deref() == Some(pid)))
+        })
+        .cloned()
+        .collect();
+
+    let cold_chain_logs: Vec<ColdChainLog> = state
+        .cold_chain_logs
+        .iter()
+        .filter(|c| c.lot_id.as_deref() == Some(lot.id.as_str()))
+        .cloned()
+        .collect();
+    let cold_chain_breaks = cold_chain_logs.iter().filter(|c| c.alert_triggered).count();
+
+    let linked_sku_ids: Vec<Id> = state
+        .product_skus
+        .iter()
+        .filter(|s| s.linked_lot_ids.iter().any(|id| id == &lot.id))
+        .map(|s| s.id.clone())
+        .collect();
+
+    let mut sale_order_ids: Vec<Id> = Vec::new();
+    let mut customer_name_set: std::collections::BTreeSet<String> =
+        std::collections::BTreeSet::new();
+    let mut total_sold_qty = 0.0;
+
+    for order in &state.sale_orders {
+        let mut matched_order = false;
+        for item in &order.items {
+            let direct_lot = item.lot_id.as_deref() == Some(lot.id.as_str());
+            let via_linked_sku =
+                item.lot_id.is_none() && linked_sku_ids.iter().any(|sid| sid == &item.sku_id);
+            if direct_lot || via_linked_sku {
+                matched_order = true;
+                total_sold_qty += item.actual_weight.unwrap_or(item.qty);
+            }
+        }
+        if matched_order {
+            sale_order_ids.push(order.id.clone());
+            if let Some(cid) = &order.customer_id
+                && let Some(cust) = state.customers.iter().find(|c| &c.id == cid)
+            {
+                customer_name_set.insert(cust.name.clone());
+            }
+        }
+    }
+
+    Some(LotTraceReport {
+        phi_verified: lot.phi_verified,
+        lot,
+        plot_name,
+        crop_name,
+        harvest,
+        treatments,
+        cold_chain_logs,
+        cold_chain_breaks,
+        linked_sku_ids,
+        sale_order_ids,
+        customer_names: customer_name_set.into_iter().collect(),
+        total_sold_qty,
+    })
 }
 
 #[cfg(test)]
@@ -2476,5 +2728,309 @@ mod tests {
         assert!((row.margin_pct - 70.0).abs() < 1e-6);
         assert!((row.cost_per_kg - 1.2).abs() < 1e-6);
         assert!((row.profit_per_m2 - 1.4).abs() < 1e-6);
+    }
+
+    #[test]
+    fn labor_log_creates_linked_expense_finance_record() {
+        let mut state = GardenState::default();
+        seed_basic_planting(&mut state);
+
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertWorker(WorkerProfile {
+                id: "wrk_1".into(),
+                name: "Khamla".into(),
+                pubkey: None,
+                role: WorkerRole::FieldCrew,
+                hourly_rate: Some(15.0),
+                currency: "USD".into(),
+                active: true,
+                phone: None,
+                notes: None,
+            }),
+        )
+        .unwrap();
+
+        let res = apply_command(
+            &mut state,
+            GardenCommand::LogLabor {
+                log: LaborLog {
+                    id: "lab_1".into(),
+                    worker_id: "wrk_1".into(),
+                    task_id: None,
+                    plot_id: Some("plot_1".into()),
+                    crop_id: Some("crop_tom".into()),
+                    date: "2026-07-01T16:00:00Z".into(),
+                    hours: 6.0,
+                    piece_qty: Some(45.0),
+                    total_cost: 90.0,
+                    currency: "USD".into(),
+                    finance_id: None,
+                    notes: Some("Morning harvest".into()),
+                },
+                generate_finance: true,
+            },
+        )
+        .unwrap();
+
+        assert_eq!(state.labor_logs.len(), 1);
+        assert_eq!(state.labor_logs[0].finance_id.as_deref(), Some("fin_lab_1"));
+        assert_eq!(state.finance.len(), 1);
+        assert_eq!(state.finance[0].finance_type, FinanceType::Expense);
+        assert_eq!(state.finance[0].category, "labor");
+        assert!((state.finance[0].amount - 90.0).abs() < 1e-6);
+        assert_eq!(state.finance[0].source_type.as_deref(), Some("labor_log"));
+        assert_eq!(res.affected.len(), 2);
+    }
+
+    #[test]
+    fn cold_chain_break_compliance_and_lot_trace_report() {
+        let mut state = GardenState::default();
+        seed_basic_planting(&mut state);
+
+        // Log a safe treatment (PHI 3 days -> safe 2026-03-04)
+        apply_command(
+            &mut state,
+            GardenCommand::LogTreatment(TreatmentRecord {
+                id: "tr_trace".into(),
+                plot_id: "plot_1".into(),
+                planting_id: Some("pl_1".into()),
+                sighting_id: None,
+                input_id: None,
+                product_name: Some("Neem Oil".into()),
+                dosage: None,
+                unit: None,
+                applied_at: "2026-03-01T08:00:00Z".into(),
+                phi_days: 3,
+                rei_hours: 4,
+                safe_harvest_at: None,
+                safe_reentry_at: None,
+                applicator: None,
+                notes: None,
+            }),
+        )
+        .unwrap();
+
+        // Harvest after PHI clears and mint lot
+        apply_command(
+            &mut state,
+            GardenCommand::RecordHarvest {
+                harvest: Harvest {
+                    id: "h_trace".into(),
+                    planting_id: "pl_1".into(),
+                    crop_id: "crop_tom".into(),
+                    plot_id: "plot_1".into(),
+                    quantity: 50.0,
+                    unit: Unit::Kilogram,
+                    quality: HarvestQuality::A,
+                    harvested_at: "2026-03-06T07:00:00Z".into(),
+                    notes: None,
+                },
+                close_planting: false,
+                create_lot: true,
+                override_phi_reason: None,
+            },
+        )
+        .unwrap();
+        let lot_id = state.harvest_lots[0].id.clone();
+
+        // Normal cold chain log (3.5°C <= 4.0°C) -> no alert
+        let ok_cc = apply_command(
+            &mut state,
+            GardenCommand::LogColdChain(ColdChainLog {
+                id: "cc_1".into(),
+                storage_location: "Cooler A".into(),
+                lot_id: Some(lot_id.clone()),
+                temp_c: 3.5,
+                humidity_pct: Some(88.0),
+                max_temp_c: 4.0,
+                recorded_at: "2026-03-06T09:00:00Z".into(),
+                alert_triggered: false,
+                notes: None,
+            }),
+        )
+        .unwrap();
+        assert!(ok_cc.warnings.is_empty());
+        assert!(!state.cold_chain_logs[0].alert_triggered);
+
+        // Cold chain break (7.2°C > 4.0°C) -> sets alert_triggered + emits ColdChainBreak
+        let break_cc = apply_command(
+            &mut state,
+            GardenCommand::LogColdChain(ColdChainLog {
+                id: "cc_2".into(),
+                storage_location: "Cooler A".into(),
+                lot_id: Some(lot_id.clone()),
+                temp_c: 7.2,
+                humidity_pct: Some(85.0),
+                max_temp_c: 4.0,
+                recorded_at: "2026-03-06T14:00:00Z".into(),
+                alert_triggered: false,
+                notes: Some("Door left ajar".into()),
+            }),
+        )
+        .unwrap();
+        assert!(state.cold_chain_logs[1].alert_triggered);
+        assert!(break_cc.warnings.iter().any(|w| matches!(
+            w,
+            DomainWarning::ColdChainBreak { log_id, .. } if log_id == "cc_2"
+        )));
+
+        // Sensor reading + Certification + Compliance log
+        apply_command(
+            &mut state,
+            GardenCommand::LogSensorReading(SensorReading {
+                id: "sen_1".into(),
+                device_id: "gh-node-01".into(),
+                plot_id: Some("plot_1".into()),
+                metric: SensorMetric::VpdKpa,
+                value: 1.1,
+                recorded_at: "2026-03-06T12:00:00Z".into(),
+                notes: None,
+            }),
+        )
+        .unwrap();
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertCertification(Certification {
+                id: "cert_1".into(),
+                standard: CertificationStandard::AseanGap,
+                certificate_no: "LA-GAP-2026-009".into(),
+                issuer: "MAF Laos".into(),
+                valid_from: "2026-01-01".into(),
+                valid_until: "2027-01-01".into(),
+                plot_ids: vec!["plot_1".into()],
+                status: CertificationStatus::Active,
+                notes: None,
+            }),
+        )
+        .unwrap();
+        apply_command(
+            &mut state,
+            GardenCommand::LogCompliance(ComplianceLog {
+                id: "comp_1".into(),
+                certification_id: "cert_1".into(),
+                clause: "PHI-01 Pre-Harvest Interval Verification".into(),
+                status: ComplianceStatus::Pass,
+                checked_at: "2026-03-06T15:00:00Z".into(),
+                notes: None,
+                evidence_ref: None,
+            }),
+        )
+        .unwrap();
+        assert_eq!(state.sensor_readings.len(), 1);
+        assert_eq!(state.certifications.len(), 1);
+        assert_eq!(state.compliance_logs.len(), 1);
+
+        // Pack into SKU and sell to customer
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertCustomer(Customer {
+                id: "cust_trace".into(),
+                name: "Mekong Fresh Bistro".into(),
+                customer_type: CustomerType::Restaurant,
+                phone: None,
+                email: None,
+                address: None,
+                delivery_zone: None,
+                price_tier: PriceTier::Wholesale,
+                payment_terms_days: 7,
+                credit_limit: None,
+                notes: None,
+            }),
+        )
+        .unwrap();
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertProductSku(ProductSku {
+                id: "sku_trace".into(),
+                name: "Roma Tomatoes 5kg Crate".into(),
+                crop_id: Some("crop_tom".into()),
+                livestock_product: None,
+                unit: Unit::Kilogram,
+                sell_by_weight: false,
+                retail_price: 5.0,
+                wholesale_price: Some(4.0),
+                currency: "USD".into(),
+                available_stock: 0.0,
+                linked_lot_ids: vec![],
+                published: true,
+                notes: None,
+            }),
+        )
+        .unwrap();
+        apply_command(
+            &mut state,
+            GardenCommand::PackHarvestLot {
+                lot_id: lot_id.clone(),
+                sku_id: "sku_trace".into(),
+                packed_qty: 30.0,
+                shrinkage_qty: 2.0,
+            },
+        )
+        .unwrap();
+        apply_command(
+            &mut state,
+            GardenCommand::CreateSaleOrder {
+                order: SaleOrder {
+                    id: "ord_trace".into(),
+                    order_number: "SO-TR-01".into(),
+                    channel: SalesChannel::Wholesale,
+                    customer_id: Some("cust_trace".into()),
+                    items: vec![SaleOrderItem {
+                        sku_id: "sku_trace".into(),
+                        lot_id: Some(lot_id.clone()),
+                        qty: 15.0,
+                        actual_weight: None,
+                        unit_price: 4.0,
+                        line_total: 60.0,
+                    }],
+                    subtotal: 60.0,
+                    discount: 0.0,
+                    tax: 0.0,
+                    total: 60.0,
+                    currency: "USD".into(),
+                    payment_method: PaymentMethod::BankTransfer,
+                    payment_status: PaymentStatus::Paid,
+                    fulfillment_status: FulfillmentStatus::Delivered,
+                    ordered_at: "2026-03-07T08:00:00Z".into(),
+                    delivery_date: None,
+                    finance_id: None,
+                    notes: None,
+                },
+                generate_finance: true,
+            },
+        )
+        .unwrap();
+
+        // Run 24-hour trace report
+        let report = trace_harvest_lot(&state, &lot_id).expect("trace report should exist");
+        assert_eq!(report.plot_name.as_deref(), Some("North Field"));
+        assert_eq!(report.crop_name.as_deref(), Some("Roma Tomato"));
+        assert!(report.phi_verified);
+        assert_eq!(report.treatments.len(), 1);
+        assert_eq!(report.cold_chain_logs.len(), 2);
+        assert_eq!(report.cold_chain_breaks, 1);
+        assert_eq!(report.linked_sku_ids, vec!["sku_trace".to_string()]);
+        assert_eq!(report.sale_order_ids, vec!["ord_trace".to_string()]);
+        assert_eq!(
+            report.customer_names,
+            vec!["Mekong Fresh Bistro".to_string()]
+        );
+        assert!((report.total_sold_qty - 15.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn phase4_legacy_state_and_feature_flags_deserialize_cleanly() {
+        let legacy_flags_json = r#"{
+            "simulator": true, "land": true, "crops": true, "plantings": true,
+            "harvest": true, "irrigation": true, "pests": true, "knowledge": true,
+            "orchards": false, "tasks": false, "inventory": false, "livestock": false,
+            "assets": false, "finance": false, "reports": false, "marketplace": false
+        }"#;
+        let flags: FeatureFlags = serde_json::from_str(legacy_flags_json).unwrap();
+        assert!(!flags.crew_labor);
+        assert!(!flags.iot_cea);
+        assert!(!flags.coop_outgrower);
+        assert!(!flags.csa_subscriptions);
     }
 }

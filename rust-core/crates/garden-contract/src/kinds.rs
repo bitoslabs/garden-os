@@ -31,6 +31,7 @@ pub mod garden_kinds {
     pub const YIELD_REPORT: u16 = 32031;
     pub const TREE_HARVEST: u16 = 32032;
     pub const HARVEST_LOT: u16 = 32033;
+    pub const COLD_CHAIN_LOG: u16 = 32034;
 
     // --- Inventory & Inputs (32040–32049) ---
     pub const INPUT_INVENTORY: u16 = 32040;
@@ -100,6 +101,7 @@ pub enum GardenKind {
     YieldReport,
     TreeHarvest,
     HarvestLot,
+    ColdChainLog,
     InputInventory,
     InputApplication,
     ToolEquipment,
@@ -154,6 +156,7 @@ impl GardenKind {
             Self::YieldReport => YIELD_REPORT,
             Self::TreeHarvest => TREE_HARVEST,
             Self::HarvestLot => HARVEST_LOT,
+            Self::ColdChainLog => COLD_CHAIN_LOG,
             Self::InputInventory => INPUT_INVENTORY,
             Self::InputApplication => INPUT_APPLICATION,
             Self::ToolEquipment => TOOL_EQUIPMENT,
@@ -208,6 +211,7 @@ impl GardenKind {
             YIELD_REPORT => Some(Self::YieldReport),
             TREE_HARVEST => Some(Self::TreeHarvest),
             HARVEST_LOT => Some(Self::HarvestLot),
+            COLD_CHAIN_LOG => Some(Self::ColdChainLog),
             INPUT_INVENTORY => Some(Self::InputInventory),
             INPUT_APPLICATION => Some(Self::InputApplication),
             TOOL_EQUIPMENT => Some(Self::ToolEquipment),

@@ -192,6 +192,13 @@ pub struct FeatureFlags {
     pub packhouse_traceability: bool,
     #[serde(default)]
     pub compliance_gap: bool,
+    // Phase 4 enterprise & precision modules
+    #[serde(default)]
+    pub crew_labor: bool,
+    #[serde(default)]
+    pub iot_cea: bool,
+    #[serde(default)]
+    pub coop_outgrower: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
@@ -233,6 +240,9 @@ impl FeatureFlags {
                 csa_subscriptions: false,
                 packhouse_traceability: false,
                 compliance_gap: false,
+                crew_labor: false,
+                iot_cea: false,
+                coop_outgrower: false,
             },
             FeaturePreset::Smallholder => Self {
                 simulator: true,
@@ -255,6 +265,9 @@ impl FeatureFlags {
                 csa_subscriptions: true,
                 packhouse_traceability: true,
                 compliance_gap: false,
+                crew_labor: false,
+                iot_cea: false,
+                coop_outgrower: false,
             },
             FeaturePreset::Commercial => Self {
                 simulator: true,
@@ -277,6 +290,9 @@ impl FeatureFlags {
                 csa_subscriptions: true,
                 packhouse_traceability: true,
                 compliance_gap: true,
+                crew_labor: true,
+                iot_cea: true,
+                coop_outgrower: false,
             },
         }
     }

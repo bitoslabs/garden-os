@@ -1,12 +1,15 @@
 import { browser } from '$app/environment';
+import type { ColdChainLog } from '$lib/core/generated/ColdChainLog';
 import type { CsaFrequency } from '$lib/core/generated/CsaFrequency';
 import type { CsaStatus } from '$lib/core/generated/CsaStatus';
 import type { CsaSubscription } from '$lib/core/generated/CsaSubscription';
 import type { Customer } from '$lib/core/generated/Customer';
 import type { CustomerType } from '$lib/core/generated/CustomerType';
 import type { FulfillmentStatus } from '$lib/core/generated/FulfillmentStatus';
+import type { Harvest } from '$lib/core/generated/Harvest';
 import type { HarvestLot } from '$lib/core/generated/HarvestLot';
 import type { HarvestQuality } from '$lib/core/generated/HarvestQuality';
+import type { LotTraceReport } from '$lib/core/generated/LotTraceReport';
 import type { PaymentMethod } from '$lib/core/generated/PaymentMethod';
 import type { PaymentStatus } from '$lib/core/generated/PaymentStatus';
 import type { PriceQuote } from '$lib/core/generated/PriceQuote';
@@ -17,10 +20,12 @@ import type { SaleOrder } from '$lib/core/generated/SaleOrder';
 import type { SaleOrderItem } from '$lib/core/generated/SaleOrderItem';
 import type { SalesChannel } from '$lib/core/generated/SalesChannel';
 import type { Unit } from '$lib/core/generated/Unit';
+import { agronomy } from './agronomy.svelte';
 import { garden } from './garden.svelte';
 import { settings } from './settings.svelte';
 
 export type {
+	ColdChainLog,
 	CsaFrequency,
 	CsaStatus,
 	CsaSubscription,
@@ -29,6 +34,7 @@ export type {
 	FulfillmentStatus,
 	HarvestLot,
 	HarvestQuality,
+	LotTraceReport,
 	PaymentMethod,
 	PaymentStatus,
 	PriceQuote,
@@ -48,6 +54,7 @@ export interface SalesState {
 	customers: Customer[];
 	priceQuotes: PriceQuote[];
 	csaSubscriptions: CsaSubscription[];
+	coldChainLogs: ColdChainLog[];
 }
 
 export interface PickAndPackRow {
@@ -405,13 +412,39 @@ function defaultSeed(currencyCode: string): SalesState {
 		}
 	];
 
+	const coldChainLogs: ColdChainLog[] = [
+		{
+			id: 'cc_seed_1',
+			storageLocation: 'Cold Room A · Rack 2',
+			lotId: 'lot_seed_1',
+			tempC: 4.2,
+			humidityPct: 88,
+			maxTempC: 8.0,
+			recordedAt: isoToday,
+			alertTriggered: false,
+			notes: 'Morning packhouse check — optimal'
+		},
+		{
+			id: 'cc_seed_2',
+			storageLocation: 'Wash Station · Cooler 1',
+			lotId: 'lot_seed_2',
+			tempC: 3.1,
+			humidityPct: 92,
+			maxTempC: 5.0,
+			recordedAt: isoYesterday,
+			alertTriggered: false,
+			notes: 'Hydro-cooler steady'
+		}
+	];
+
 	return {
 		harvestLots: lots,
 		productSkus: skus,
 		saleOrders: orders,
 		customers,
 		priceQuotes,
-		csaSubscriptions
+		csaSubscriptions,
+		coldChainLogs
 	};
 }
 
@@ -431,7 +464,10 @@ function loadInitialState(): SalesState {
 				priceQuotes: Array.isArray(parsed.priceQuotes) ? parsed.priceQuotes : [],
 				csaSubscriptions: Array.isArray(parsed.csaSubscriptions)
 					? parsed.csaSubscriptions
-					: seed.csaSubscriptions
+					: seed.csaSubscriptions,
+				coldChainLogs: Array.isArray(parsed.coldChainLogs)
+					? parsed.coldChainLogs
+					: seed.coldChainLogs
 			};
 		}
 	} catch {
@@ -991,6 +1027,105 @@ class SalesStore {
 	deleteCsaSubscription(id: string) {
 		this.state.csaSubscriptions = this.state.csaSubscriptions.filter((s) => s.id !== id);
 		this.persist();
+	}
+
+	// ---- Cold Chain Monitoring ----
+	get coldChainBreakLogs(): ColdChainLog[] {
+		return this.state.coldChainLogs.filter((l) => l.alertTriggered);
+	}
+
+	logColdChain(
+		input: Omit<ColdChainLog, 'id' | 'alertTriggered' | 'recordedAt'> & { recordedAt?: string }
+	): ColdChainLog {
+		const alertTriggered = input.tempC > input.maxTempC;
+		const log: ColdChainLog = {
+			...input,
+			id: newId('cc'),
+			recordedAt: input.recordedAt ?? new Date().toISOString(),
+			alertTriggered
+		};
+		this.state.coldChainLogs = [log, ...this.state.coldChainLogs];
+		this.persist();
+		return log;
+	}
+
+	deleteColdChainLog(id: string) {
+		this.state.coldChainLogs = this.state.coldChainLogs.filter((l) => l.id !== id);
+		this.persist();
+	}
+
+	// ---- 24-Hour FSMA 204 / GLOBALG.A.P. / ASEAN GAP Traceability ----
+	buildLotTraceReport(lotId: string): LotTraceReport | null {
+		const lot = this.lotById[lotId];
+		if (!lot) return null;
+
+		const rawHarvest = garden.state.harvests.find((h) => h.id === lot.harvestId);
+		const harvest: Harvest | null = rawHarvest
+			? {
+					id: rawHarvest.id,
+					plantingId: rawHarvest.plantingId,
+					cropId: rawHarvest.cropId,
+					plotId: rawHarvest.plotId,
+					quantity: rawHarvest.quantity,
+					unit: rawHarvest.unit as Unit,
+					quality: rawHarvest.quality as HarvestQuality,
+					harvestedAt: rawHarvest.harvestedAt,
+					notes: rawHarvest.notes ?? null
+				}
+			: null;
+
+		const treatments = agronomy.state.treatments.filter(
+			(tr) => tr.plotId === lot.plotId || (harvest && tr.plantingId === harvest.plantingId)
+		);
+
+		const coldChainLogs = this.state.coldChainLogs.filter(
+			(cc) =>
+				cc.lotId === lot.id ||
+				(lot.storageLocation &&
+					cc.storageLocation.toLowerCase() === lot.storageLocation.toLowerCase())
+		);
+		const coldChainBreaks = coldChainLogs.filter((cc) => cc.alertTriggered).length;
+
+		const linkedSkuIds = this.state.productSkus
+			.filter((sku) => (sku.linkedLotIds ?? []).includes(lot.id))
+			.map((sku) => sku.id);
+
+		const saleOrderIds: string[] = [];
+		const customerNames: string[] = [];
+		let totalSoldQty = 0;
+
+		for (const order of this.state.saleOrders) {
+			if (order.fulfillmentStatus === 'cancelled') continue;
+			let matched = false;
+			for (const item of order.items) {
+				if (item.lotId === lot.id || linkedSkuIds.includes(item.skuId)) {
+					matched = true;
+					totalSoldQty += item.actualWeight ?? item.qty;
+				}
+			}
+			if (matched) {
+				saleOrderIds.push(order.id);
+				const buyer = order.customerId
+					? (this.customerById[order.customerId]?.name ?? 'Customer')
+					: 'Walk-in Customer';
+				if (!customerNames.includes(buyer)) customerNames.push(buyer);
+			}
+		}
+
+		return {
+			lot,
+			plotName: this.plotName(lot.plotId),
+			cropName: this.cropName(lot.cropId),
+			harvest,
+			treatments,
+			phiVerified: lot.phiVerified,
+			coldChainLogs,
+			coldChainBreaks,
+			linkedSkuIds,
+			saleOrderIds,
+			customerNames,
+			totalSoldQty: Math.round(totalSoldQty * 1000) / 1000
+		};
 	}
 }
 

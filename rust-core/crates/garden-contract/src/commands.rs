@@ -89,6 +89,19 @@ pub enum GardenCommand {
     LogLivestockHealth(LivestockHealthLog),
     /// Logs livestock feed consumption (atomically deducting inventory if `input_id` is set).
     LogLivestockFeed(LivestockFeedLog),
+    // --- Phase 4: Crew/RBAC, IoT/CEA Telemetry, Cold Chain & Compliance ---
+    UpsertWorker(WorkerProfile),
+    /// Logs crew labor (hours / piece-rate) and optionally creates a linked Expense `FinanceRecord`.
+    LogLabor {
+        log: LaborLog,
+        generate_finance: bool,
+    },
+    LogSensorReading(SensorReading),
+    /// Logs cold-room / cold-chain temperature; auto-flags `alert_triggered` and emits
+    /// `DomainWarning::ColdChainBreak` when `temp_c > max_temp_c`.
+    LogColdChain(ColdChainLog),
+    UpsertCertification(Certification),
+    LogCompliance(ComplianceLog),
 }
 
 /// Reference to an entity mutated by a command (drives Nostr outbox publishing).
@@ -134,6 +147,14 @@ pub enum DomainWarning {
         animal_id: Id,
         name: String,
         withdrawal_until: IsoDate,
+    },
+    ColdChainBreak {
+        log_id: Id,
+        storage_location: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        lot_id: Option<Id>,
+        temp_c: f64,
+        max_temp_c: f64,
     },
 }
 

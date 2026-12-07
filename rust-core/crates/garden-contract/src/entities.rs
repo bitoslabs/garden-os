@@ -411,6 +411,62 @@ pub enum CsaStatus {
     Cancelled,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum WorkerRole {
+    Owner,
+    Agronomist,
+    FieldCrew,
+    Packhouse,
+    Sales,
+    Auditor,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum SensorMetric {
+    TempC,
+    RhPct,
+    SoilMoisture,
+    EcMs,
+    Ph,
+    DoMgL,
+    VpdKpa,
+    Co2Ppm,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CertificationStandard {
+    AseanGap,
+    Globalgap,
+    Organic,
+    Pgs,
+    Fairtrade,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum CertificationStatus {
+    Active,
+    ExpiringSoon,
+    Expired,
+    Pending,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ComplianceStatus {
+    Pass,
+    Fail,
+    ActionRequired,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -1039,6 +1095,117 @@ pub struct CsaSubscription {
     pub notes: Option<String>,
 }
 
+// --- Phase 4: Crew/RBAC, IoT/CEA Telemetry, Cold Chain & Compliance ---
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct WorkerProfile {
+    pub id: Id,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pubkey: Option<String>,
+    pub role: WorkerRole,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hourly_rate: Option<f64>,
+    pub currency: String,
+    pub active: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct LaborLog {
+    pub id: Id,
+    pub worker_id: Id,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task_id: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plot_id: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crop_id: Option<Id>,
+    pub date: IsoDate,
+    pub hours: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub piece_qty: Option<f64>,
+    pub total_cost: f64,
+    pub currency: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finance_id: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct SensorReading {
+    pub id: Id,
+    pub device_id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plot_id: Option<Id>,
+    pub metric: SensorMetric,
+    pub value: f64,
+    pub recorded_at: IsoDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ColdChainLog {
+    pub id: Id,
+    pub storage_location: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lot_id: Option<Id>,
+    pub temp_c: f64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub humidity_pct: Option<f64>,
+    pub max_temp_c: f64,
+    pub recorded_at: IsoDate,
+    #[serde(default)]
+    pub alert_triggered: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct Certification {
+    pub id: Id,
+    pub standard: CertificationStandard,
+    pub certificate_no: String,
+    pub issuer: String,
+    pub valid_from: IsoDate,
+    pub valid_until: IsoDate,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plot_ids: Vec<Id>,
+    pub status: CertificationStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct ComplianceLog {
+    pub id: Id,
+    pub certification_id: Id,
+    pub clause: String,
+    pub status: ComplianceStatus,
+    pub checked_at: IsoDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub evidence_ref: Option<String>,
+}
+
 /// Canonical root state persisted across Web, Desktop, and Mobile.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -1101,6 +1268,18 @@ pub struct GardenState {
     pub price_quotes: Vec<PriceQuote>,
     #[serde(default)]
     pub csa_subscriptions: Vec<CsaSubscription>,
+    #[serde(default)]
+    pub workers: Vec<WorkerProfile>,
+    #[serde(default)]
+    pub labor_logs: Vec<LaborLog>,
+    #[serde(default)]
+    pub sensor_readings: Vec<SensorReading>,
+    #[serde(default)]
+    pub cold_chain_logs: Vec<ColdChainLog>,
+    #[serde(default)]
+    pub certifications: Vec<Certification>,
+    #[serde(default)]
+    pub compliance_logs: Vec<ComplianceLog>,
 }
 
 impl Default for GardenState {
@@ -1147,6 +1326,12 @@ impl Default for GardenState {
             sale_orders: Vec::new(),
             price_quotes: Vec::new(),
             csa_subscriptions: Vec::new(),
+            workers: Vec::new(),
+            labor_logs: Vec::new(),
+            sensor_readings: Vec::new(),
+            cold_chain_logs: Vec::new(),
+            certifications: Vec::new(),
+            compliance_logs: Vec::new(),
         }
     }
 }
