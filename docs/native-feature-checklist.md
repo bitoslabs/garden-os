@@ -23,7 +23,7 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 | Weekly / Daily Task Schedule Grouping | `garden-ffi` → `task_schedule` | ✅ |
 | Offline SQLite WAL storage + Coalescing Outbox | `garden-storage` (`garden_core_open`) | ✅ |
 | BIP-340 Schnorr Signing + NIP-44 v2 Self-Encryption | `garden-nostr` (`generate_identity`, `load_secret_key`) | ✅ |
-| Live WebSocket Nostr Relay Pool (`publish` / `pull` / `EOSE`) | `garden-nostr` + `garden-sync` | ⬜ |
+| Live WebSocket Nostr Relay Pool (`publish` / `pull` / `EOSE`) | `garden-nostr` + `garden-sync` + `garden-ffi` (`sync_push`, `sync_pull`) | ✅ |
 
 ---
 
@@ -49,7 +49,7 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 
 ## 3. Recommended Build Order for Native Apps
 
-1. **Next — `rust-core` Relay Pool (`garden-nostr` + `garden-sync`)**: Add live `tungstenite` WebSocket `publish` + `pull` so every native app syncs offline-first to Nostr relays out of the box.
-2. **Apple `GardenKit` (`apps/macos` + `apps/ios`)**: Build shared SwiftUI views (`DashboardView`, `SimulatorView`, `TasksScheduleView`, `ModulesSettingsView`) powered by `GardenCoreClient` + Apple Keychain.
+1. **Done — `rust-core` Relay Pool (`garden-nostr` + `garden-sync` + `garden-ffi`)**: Live `tungstenite` WebSocket `publish` + `pull` + `EOSE` with NIP-44 encryption & outbox flushing.
+2. **Next — Apple `GardenKit` (`apps/macos` + `apps/ios`)**: Build shared SwiftUI views (`DashboardView`, `SimulatorView`, `TasksScheduleView`, `ModulesSettingsView`) powered by `GardenCoreClient` + Apple Keychain.
 3. **Android (`apps/android`)**: Add `:core:ffi` JNI bridge (`libgarden_ffi.so`) + Jetpack Compose screens matching the Bento tokens and `Chanthavong` font.
 4. **Windows & Linux (`apps/desktop-ui`)**: Expand `egui` app with Feature Module toggles, Weekly Task Schedule, and Light/Dark theme switch.

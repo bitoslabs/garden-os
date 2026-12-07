@@ -1,4 +1,12 @@
-//! GardenOS Nostr NIP-33 (`32000–32099`) event codec, BIP-340 signing, and NIP-44 v2 encryption.
+//! GardenOS Nostr NIP-33 (`32000–32099`) event codec, BIP-340 signing, NIP-44 v2 encryption,
+//! and live WebSocket relay pool (`publish` / `pull` / `EOSE`).
+
+pub mod relay;
+
+pub use relay::{
+    extract_d_tag, is_nip44_encrypted, PublishResult, PullFilter, PullResult, RelayConfig,
+    RelayFailure, RelayPool, DEFAULT_RELAY_TIMEOUT_MS,
+};
 
 use garden_contract::{EntityRef, GardenKind};
 use nostr::event::{Event, EventBuilder, FinalizeEvent, Kind, Tag};

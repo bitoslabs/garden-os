@@ -7,8 +7,14 @@ license.workspace = true
 [dependencies]
 garden-contract.workspace = true
 garden-nostr.workspace = true
+garden-storage.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+nostr.workspace = true
+tungstenite.workspace = true
 
 [lints]
 workspace = true

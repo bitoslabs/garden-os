@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import ProgressRing from '$lib/components/ui/ProgressRing.svelte';
 	import AreaChart from '$lib/components/charts/AreaChart.svelte';
 	import EmptyState from '$lib/components/feedback/EmptyState.svelte';
@@ -13,6 +14,11 @@
 	import { currency, compactCurrency, number, todayLabel } from '$lib/utils/format';
 
 	let quickLogOpen = $state(false);
+	let quickLogDueDate = $state('');
+	function openQuickLog(dueDate?: string) {
+		quickLogDueDate = typeof dueDate === 'string' ? dueDate : '';
+		quickLogOpen = true;
+	}
 	let period = $state<'week' | 'month' | 'year'>('month');
 	let activitySearch = $state('');
 	let activityFilter = $state<'all' | 'positive' | 'expense'>('all');
@@ -147,7 +153,7 @@
 			<button
 				type="button"
 				class="btn-ghost flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-semibold sm:text-sm"
-				onclick={() => (quickLogOpen = true)}
+				onclick={() => openQuickLog()}
 			>
 				<Icon name="zap" size={14} />
 				<span class="truncate">{t('dashboard.quickLog')}</span>
@@ -199,7 +205,7 @@
 					<button
 						type="button"
 						class="btn-ghost flex items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-semibold"
-						onclick={() => (quickLogOpen = true)}
+						onclick={() => openQuickLog()}
 					>
 						<Icon name="zap" size={14} />
 						<span>{t('dashboard.quickLog')}</span>
@@ -412,14 +418,14 @@
 		{/if}
 	</section>
 
-	<!-- UPCOMING TASKS WEEKLY SCHEDULE (AgriTech Calendar Strip) -->
-	{#if garden.state.tasks.length > 0 || settings.isFeatureEnabled('tasks')}
-		<UpcomingTasksSchedule tasks={garden.state.tasks} />
-	{/if}
-
 	<!-- UPCOMING TASKS WEEKLY SCHEDULE (shown when tasks exist or tasks module is enabled) -->
 	{#if settings.isFeatureEnabled('tasks') || garden.state.tasks.length > 0}
-		<UpcomingTasksSchedule compact={true} />
+		<UpcomingTasksSchedule
+			tasks={garden.state.tasks}
+			compact={true}
+			onAddTask={(dueDate) => openQuickLog(dueDate)}
+			onSelectTask={() => goto('/tasks')}
+		/>
 	{/if}
 
 	<!-- BOTTOM BENTO ROW: Season Progress Bar (Left) + Searchable Recent Activities (Right) -->
@@ -547,4 +553,4 @@
 	</div>
 </div>
 
-<QuickLogModal bind:open={quickLogOpen} />
+<QuickLogModal bind:open={quickLogOpen} initialDueDate={quickLogDueDate} />

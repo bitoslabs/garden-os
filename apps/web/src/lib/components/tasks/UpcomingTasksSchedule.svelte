@@ -1,8 +1,9 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
+	import { ui } from '$lib/stores/ui.svelte';
 	import { locale, t } from '$lib/utils/i18n.svelte';
-	import type { Task } from '$lib/types/garden';
+	import type { ActivityType, Planting, PlantingActivity, Task } from '$lib/types/garden';
 
 	let {
 		tasks,
@@ -17,16 +18,17 @@
 		showHeader?: boolean;
 		compact?: boolean;
 		onSelectTask?: (task: Task) => void;
-		onAddTask?: () => void;
+		onAddTask?: (dueDate?: string) => void;
 		onEdit?: (task: Task) => void;
-		onCreate?: () => void;
+		onCreate?: (dueDate?: string) => void;
 	} = $props();
 
 	const taskList = $derived(tasks ?? garden.state.tasks);
 	const handleEdit = (tk: Task) => (onSelectTask ?? onEdit)?.(tk);
-	const handleCreate = () => (onAddTask ?? onCreate)?.();
+	const handleCreate = (dueDate?: string) => (onAddTask ?? onCreate)?.(dueDate);
 
 	let range = $state<'today' | 'week' | 'month'>('week');
+	let showCareLogs = $state(true);
 	const lang = $derived(locale());
 
 	function isoDay(d: Date): string {
@@ -89,6 +91,16 @@
 		}
 	};
 
+	const activityIcon: Record<ActivityType, string> = {
+		watering: 'droplets',
+		fertilizing: 'flask-conical',
+		pest_treatment: 'spray-can',
+		weeding: 'shovel',
+		pruning: 'scissors',
+		observation: 'eye',
+		other: 'circle-dot'
+	};
+
 	function tasksForDay(dayKey: string): Task[] {
 		return taskList.filter((tk) => {
 			const due = tk.dueAt ? tk.dueAt.slice(0, 10) : todayIso;
@@ -96,9 +108,67 @@
 		});
 	}
 
+	function activitiesForDay(dayKey: string): PlantingActivity[] {
+		if (!showCareLogs) return [];
+		return garden.state.activities.filter((a) => a.date.slice(0, 10) === dayKey);
+	}
+
+	function activityTitle(a: PlantingActivity): string {
+		const planting = garden.state.plantings.find((p) => p.id === a.plantingId);
+		const crop = planting ? garden.cropById[planting.cropId] : undefined;
+		const typeLabel = t('enums.activityType.' + a.type);
+		return crop ? `${crop.name} · ${typeLabel}` : typeLabel;
+	}
+
+	function activityPlotName(a: PlantingActivity): string | undefined {
+		const planting = garden.state.plantings.find((p) => p.id === a.plantingId);
+		return planting ? garden.plotById[planting.plotId]?.name : undefined;
+	}
+
+	const hasAnyActivities = $derived(garden.state.activities.length > 0);
+	const visibleItemsCount = $derived(
+		days.reduce((sum, d) => sum + tasksForDay(d.key).length + activitiesForDay(d.key).length, 0)
+	);
+
+	let pendingCareLog = $state<{
+		task: Task;
+		planting: Planting;
+		cropName: string;
+		activityType: ActivityType;
+	} | null>(null);
+
+	function taskCategoryToActivityType(cat: Task['category']): ActivityType | null {
+		if (cat === 'irrigation') return 'watering';
+		if (cat === 'pest') return 'pest_treatment';
+		if (cat === 'planting') return 'weeding';
+		return null;
+	}
+
 	function toggleDone(tk: Task, e: MouseEvent) {
 		e.stopPropagation();
-		garden.updateTask(tk.id, { status: tk.status === 'done' ? 'todo' : 'done' });
+		const nextStatus = tk.status === 'done' ? 'todo' : 'done';
+		garden.updateTask(tk.id, { status: nextStatus });
+
+		if (nextStatus === 'done' && tk.plotId) {
+			const activityType = taskCategoryToActivityType(tk.category);
+			const planting = garden.activePlantings.find((p) => p.plotId === tk.plotId);
+			if (activityType && planting) {
+				const cropName = garden.cropById[planting.cropId]?.name ?? 'Planting';
+				pendingCareLog = { task: tk, planting, cropName, activityType };
+			}
+		}
+	}
+
+	function confirmCareLog() {
+		if (!pendingCareLog) return;
+		garden.addActivity({
+			plantingId: pendingCareLog.planting.id,
+			type: pendingCareLog.activityType,
+			date: new Date().toISOString(),
+			note: pendingCareLog.task.title
+		});
+		ui.success(t('tasks.careLoggedToast'));
+		pendingCareLog = null;
 	}
 
 	const nowLabel = $derived(
@@ -129,7 +199,19 @@
 			<div></div>
 		{/if}
 
-		<div class="flex items-center gap-2">
+		<div class="flex flex-wrap items-center gap-2">
+			{#if hasAnyActivities}
+				<button
+					type="button"
+					onclick={() => (showCareLogs = !showCareLogs)}
+					class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold transition {showCareLogs
+						? 'border-[var(--accent)]/40 bg-[var(--accent-dim)] text-[var(--accent)]'
+						: 'border-[var(--border)] bg-[var(--surface-2)] text-[var(--muted)] hover:text-[var(--fg)]'}"
+				>
+					<Icon name="droplets" size={12} />
+					<span>{t('tasks.careLogs')}</span>
+				</button>
+			{/if}
 			<div class="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] p-1">
 				{#each (['today', 'week', 'month'] as const) as r (r)}
 					<button
@@ -147,7 +229,7 @@
 				<button
 					type="button"
 					class="btn-accent flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold"
-					onclick={handleCreate}
+					onclick={() => handleCreate()}
 				>
 					<Icon name="plus" size={12} />{t('tasks.add')}
 				</button>
@@ -155,10 +237,69 @@
 		</div>
 	</div>
 
+	{#if pendingCareLog}
+		<div
+			class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-dim)] px-4 py-2.5 text-xs"
+		>
+			<div class="flex items-center gap-2 text-[var(--fg)]">
+				<Icon name="droplets" size={14} class="shrink-0 text-[var(--accent)]" />
+				<span>
+					{t('tasks.logCarePrompt', {
+						crop: pendingCareLog.cropName,
+						type: t('enums.activityType.' + pendingCareLog.activityType)
+					})}
+				</span>
+			</div>
+			<div class="flex items-center gap-1.5">
+				<button
+					type="button"
+					onclick={confirmCareLog}
+					class="btn-accent rounded-full px-3 py-1 text-xs font-semibold"
+				>
+					{t('plantings.logActivity')}
+				</button>
+				<button
+					type="button"
+					onclick={() => (pendingCareLog = null)}
+					aria-label={t('common.close')}
+					class="flex h-6 w-6 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
+				>
+					<Icon name="x" size={12} />
+				</button>
+			</div>
+		</div>
+	{/if}
+
+	{#if compact && visibleItemsCount === 0}
+		<div
+			class="flex flex-col items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)]/50 px-5 py-6 text-center sm:flex-row sm:text-left"
+		>
+			<div class="flex items-center gap-3">
+				<span
+					class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-dim)] text-[var(--accent)]"
+				>
+					<Icon name="calendar-check" size={18} />
+				</span>
+				<div>
+					<div class="text-sm font-semibold text-[var(--fg)]">{t('tasks.emptyRangeTitle')}</div>
+					<p class="mt-0.5 text-xs text-[var(--muted)]">{t('tasks.emptyRangeDesc')}</p>
+				</div>
+			</div>
+			{#if onAddTask || onCreate}
+				<button
+					type="button"
+					class="btn-accent inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+					onclick={() => handleCreate(todayIso)}
+				>
+					<Icon name="plus" size={13} />{t('tasks.add')}
+				</button>
+			{/if}
+		</div>
+	{:else}
 	<!-- Mobile day selector strip (< md) -->
 	<div class="no-scrollbar mb-3 flex gap-1.5 overflow-x-auto pb-1 md:hidden">
 		{#each days as d (d.key)}
-			{@const count = tasksForDay(d.key).length}
+			{@const count = tasksForDay(d.key).length + activitiesForDay(d.key).length}
 			<button
 				type="button"
 				onclick={() => (selectedMobileDay = d.key)}
@@ -223,12 +364,39 @@
 					</span>
 				</div>
 			</div>
-		{:else}
-			<p class="py-6 text-center text-xs text-[var(--muted)]">{t('common.noData')}</p>
 		{/each}
+		{#each activitiesForDay(selectedMobileDay) as act (act.id)}
+			{@const plotName = activityPlotName(act)}
+			<div
+				class="flex items-start gap-2.5 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface-2)]/70 p-3"
+			>
+				<span
+					class="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-dim)] text-[var(--accent)]"
+				>
+					<Icon name={activityIcon[act.type] ?? 'circle-dot'} size={13} />
+				</span>
+				<div class="min-w-0 flex-1">
+					<div class="flex items-center gap-1.5">
+						<span class="truncate text-xs font-semibold text-[var(--fg)]">{activityTitle(act)}</span>
+						<span class="shrink-0 rounded-full bg-[var(--accent-dim)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent)]">
+							{t('tasks.loggedBadge')}
+						</span>
+					</div>
+					{#if act.note}
+						<p class="mt-0.5 line-clamp-2 text-[11px] text-[var(--muted)]">{act.note}</p>
+					{/if}
+					{#if plotName}
+						<div class="mt-1 text-[10px] text-[var(--muted)]">🌱 {plotName}</div>
+					{/if}
+				</div>
+			</div>
+		{/each}
+		{#if tasksForDay(selectedMobileDay).length === 0 && activitiesForDay(selectedMobileDay).length === 0}
+			<p class="py-6 text-center text-xs text-[var(--muted)]">{t('common.noData')}</p>
+		{/if}
 	</div>
 
-	<!-- Desktop Weekly Schedule Grid (md+) -->
+	<!-- Desktop Weekly / Bi-weekly Schedule Grid (md+) -->
 	<div class="relative hidden overflow-x-auto md:block">
 		<!-- Subtle live current-time hairline -->
 		<div class="mb-2 flex items-center gap-2 text-[11px] font-semibold text-[var(--accent)]">
@@ -241,18 +409,31 @@
 			class="grid gap-2.5"
 			style="grid-template-columns: repeat({Math.min(days.length, 7)}, minmax(150px, 1fr));"
 		>
-			{#each days.slice(0, 7) as d (d.key)}
+			{#each days as d (d.key)}
 				{@const dayTasks = tasksForDay(d.key)}
-				<div class="flex min-h-[210px] flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)]/50 p-2.5">
+				{@const dayActivities = activitiesForDay(d.key)}
+				<div class="group/day flex min-h-[190px] flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)]/50 p-2.5">
 					<div
-						class="mb-2.5 flex items-center justify-center gap-1.5 rounded-full py-1 text-xs font-semibold {d.isToday
+						class="mb-2.5 flex items-center justify-between gap-1 rounded-full px-2 py-1 text-xs font-semibold {d.isToday
 							? 'bg-[var(--accent-dim)] text-[var(--accent)]'
 							: 'text-[var(--muted)]'}"
 					>
-						{#if d.isToday}
-							<span class="h-1.5 w-1.5 rounded-full bg-[var(--accent)]"></span>
+						<div class="flex items-center gap-1.5">
+							{#if d.isToday}
+								<span class="h-1.5 w-1.5 rounded-full bg-[var(--accent)]"></span>
+							{/if}
+							<span>{d.label}</span>
+						</div>
+						{#if onAddTask || onCreate}
+							<button
+								type="button"
+								onclick={() => handleCreate(d.key)}
+								aria-label={t('tasks.add')}
+								class="flex h-5 w-5 items-center justify-center rounded-full opacity-0 transition group-hover/day:opacity-100 hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)]"
+							>
+								<Icon name="plus" size={11} />
+							</button>
 						{/if}
-						<span>{d.label}</span>
 					</div>
 
 					<div class="flex-1 space-y-2">
@@ -305,14 +486,44 @@
 									</div>
 								{/if}
 							</div>
-						{:else}
+						{/each}
+						{#each dayActivities as act (act.id)}
+							{@const plotName = activityPlotName(act)}
+							<div
+								class="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface-2)]/70 p-2.5"
+							>
+								<div class="flex items-center justify-between gap-1">
+									<span
+										class="flex h-5 w-5 items-center justify-center rounded-lg bg-[var(--accent-dim)] text-[var(--accent)]"
+									>
+										<Icon name={activityIcon[act.type] ?? 'circle-dot'} size={11} />
+									</span>
+									<span
+										class="rounded-full bg-[var(--accent-dim)] px-1.5 py-0.5 text-[9px] font-semibold text-[var(--accent)]"
+									>
+										{t('tasks.loggedBadge')}
+									</span>
+								</div>
+								<div class="mt-1.5 text-[11px] leading-snug font-semibold text-[var(--fg)]">
+									{activityTitle(act)}
+								</div>
+								{#if act.note}
+									<p class="mt-0.5 line-clamp-2 text-[10px] text-[var(--muted)]">{act.note}</p>
+								{/if}
+								{#if plotName}
+									<div class="mt-1 text-[10px] text-[var(--muted)]">🌱 {plotName}</div>
+								{/if}
+							</div>
+						{/each}
+						{#if dayTasks.length === 0 && dayActivities.length === 0}
 							<div class="flex h-24 items-center justify-center text-[11px] text-[var(--muted-2)]">
 								—
 							</div>
-						{/each}
+						{/if}
 					</div>
 				</div>
 			{/each}
 		</div>
 	</div>
+	{/if}
 </div>

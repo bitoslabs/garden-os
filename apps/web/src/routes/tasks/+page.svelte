@@ -10,7 +10,7 @@
 	import { ui } from '$lib/stores/ui.svelte';
 	import { relTime } from '$lib/utils/format';
 	import { t } from '$lib/utils/i18n.svelte';
-	import type { Task, TaskStatus, TaskPriority } from '$lib/types/garden';
+	import type { ActivityType, Planting, Task, TaskStatus, TaskPriority } from '$lib/types/garden';
 
 	const columns = [
 		{ key: 'todo', label: t('tasks.todo'), status: 'todo' as TaskStatus },
@@ -59,10 +59,11 @@
 		priority: 'medium' as TaskPriority,
 		category: 'maintenance' as Task['category'],
 		dueAt: '',
-		assignee: ''
+		assignee: '',
+		plotId: ''
 	});
 
-	function openCreate() {
+	function openCreate(dueDate?: string) {
 		editingId = null;
 		form = {
 			title: '',
@@ -70,8 +71,9 @@
 			status: 'todo',
 			priority: 'medium',
 			category: 'maintenance',
-			dueAt: '',
-			assignee: ''
+			dueAt: typeof dueDate === 'string' ? dueDate : '',
+			assignee: '',
+			plotId: ''
 		};
 		open = true;
 	}
@@ -84,7 +86,8 @@
 			priority: tk.priority,
 			category: tk.category,
 			dueAt: tk.dueAt ? tk.dueAt.slice(0, 10) : '',
-			assignee: tk.assignee ?? ''
+			assignee: tk.assignee ?? '',
+			plotId: tk.plotId ?? ''
 		};
 		open = true;
 	}
@@ -97,6 +100,7 @@
 			priority: form.priority,
 			category: form.category,
 			assignee: form.assignee || undefined,
+			plotId: form.plotId || undefined,
 			dueAt: form.dueAt ? new Date(form.dueAt).toISOString() : undefined
 		};
 		if (editingId) {
@@ -109,8 +113,42 @@
 		open = false;
 	}
 
+	let pendingCareLog = $state<{
+		task: Task;
+		planting: Planting;
+		cropName: string;
+		activityType: ActivityType;
+	} | null>(null);
+
+	function taskCategoryToActivityType(cat: Task['category']): ActivityType | null {
+		if (cat === 'irrigation') return 'watering';
+		if (cat === 'pest') return 'pest_treatment';
+		if (cat === 'planting') return 'weeding';
+		return null;
+	}
+
 	function move(tk: Task, status: TaskStatus) {
 		garden.updateTask(tk.id, { status });
+		if (status === 'done' && tk.plotId) {
+			const activityType = taskCategoryToActivityType(tk.category);
+			const planting = garden.activePlantings.find((p) => p.plotId === tk.plotId);
+			if (activityType && planting) {
+				const cropName = garden.cropById[planting.cropId]?.name ?? 'Planting';
+				pendingCareLog = { task: tk, planting, cropName, activityType };
+			}
+		}
+	}
+
+	function confirmCareLog() {
+		if (!pendingCareLog) return;
+		garden.addActivity({
+			plantingId: pendingCareLog.planting.id,
+			type: pendingCareLog.activityType,
+			date: new Date().toISOString(),
+			note: pendingCareLog.task.title
+		});
+		ui.success(t('tasks.careLoggedToast'));
+		pendingCareLog = null;
 	}
 
 	let delOpen = $state(false);
@@ -157,7 +195,7 @@
 				</div>
 				<button
 					class="btn-accent flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold sm:text-sm"
-					onclick={openCreate}
+					onclick={() => openCreate()}
 				>
 					<Icon name="plus" size={13} />{t('tasks.add')}
 				</button>
@@ -165,7 +203,7 @@
 		{/snippet}
 	</PageHeader>
 
-	{#if garden.state.tasks.length && viewMode === 'schedule'}
+	{#if (garden.state.tasks.length || garden.state.activities.length) && viewMode === 'schedule'}
 		<UpcomingTasksSchedule
 			tasks={garden.state.tasks}
 			showHeader={false}
@@ -173,6 +211,38 @@
 			onAddTask={openCreate}
 		/>
 	{:else if garden.state.tasks.length}
+		{#if pendingCareLog}
+			<div
+				class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent-dim)] px-4 py-2.5 text-xs"
+			>
+				<div class="flex items-center gap-2 text-[var(--fg)]">
+					<Icon name="droplets" size={14} class="shrink-0 text-[var(--accent)]" />
+					<span>
+						{t('tasks.logCarePrompt', {
+							crop: pendingCareLog.cropName,
+							type: t('enums.activityType.' + pendingCareLog.activityType)
+						})}
+					</span>
+				</div>
+				<div class="flex items-center gap-1.5">
+					<button
+						type="button"
+						onclick={confirmCareLog}
+						class="btn-accent rounded-full px-3 py-1 text-xs font-semibold"
+					>
+						{t('plantings.logActivity')}
+					</button>
+					<button
+						type="button"
+						onclick={() => (pendingCareLog = null)}
+						aria-label={t('common.close')}
+						class="flex h-6 w-6 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
+					>
+						<Icon name="x" size={12} />
+					</button>
+				</div>
+			</div>
+		{/if}
 		<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
 			{#each columns as col (col.key)}
 				<div class="space-y-3">
@@ -208,6 +278,11 @@
 								<span class="bg-surface-2 text-muted rounded-md px-1.5 py-0.5"
 									>{t('enums.taskCat.' + tk.category)}</span
 								>
+								{#if tk.plotId && garden.plotById[tk.plotId]}
+									<span class="bg-surface-2 text-fg rounded-md px-1.5 py-0.5"
+										>🌱 {garden.plotById[tk.plotId].name}</span
+									>
+								{/if}
 								{#if tk.assignee}<span class="text-muted">@{tk.assignee}</span>{/if}
 							</div>
 							<div class="border-app flex items-center justify-between border-t pt-3">
@@ -251,7 +326,7 @@
 				title={t('tasks.emptyTitle')}
 				description={t('tasks.emptyDesc')}
 			>
-				<button class="btn-accent rounded-lg px-4 py-2 text-sm font-semibold" onclick={openCreate}
+				<button class="btn-accent rounded-lg px-4 py-2 text-sm font-semibold" onclick={() => openCreate()}
 					>{t('tasks.add')}</button
 				>
 			</EmptyState></GlassCard
@@ -274,15 +349,28 @@
 					rows="2"
 					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"></textarea></label
 			>
-			<label class="block"
-				><span class="text-muted text-xs tracking-wider uppercase">{t('common.type')}</span><select
-					bind:value={form.category}
-					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
-					>{#each ['planting', 'irrigation', 'harvest', 'pest', 'maintenance', 'other'] as c (c)}<option
-							value={c}>{t('enums.taskCat.' + c)}</option
-						>{/each}</select
-				></label
-			>
+			<div class="grid grid-cols-2 gap-4">
+				<label class="block"
+					><span class="text-muted text-xs tracking-wider uppercase">{t('common.type')}</span><select
+						bind:value={form.category}
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+						>{#each ['planting', 'irrigation', 'harvest', 'pest', 'maintenance', 'other'] as c (c)}<option
+								value={c}>{t('enums.taskCat.' + c)}</option
+							>{/each}</select
+					></label
+				>
+				<label class="block"
+					><span class="text-muted text-xs tracking-wider uppercase">{t('plantings.plot')}</span><select
+						bind:value={form.plotId}
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+					>
+						<option value="">—</option>
+						{#each garden.state.plots as pl (pl.id)}
+							<option value={pl.id}>{pl.name}</option>
+						{/each}
+					</select></label
+				>
+			</div>
 			<div>
 				<span class="text-muted text-xs tracking-wider uppercase">{t('tasks.priority')}</span>
 				<div class="mt-1.5 flex gap-2" role="radiogroup" aria-label={t('tasks.priority')}>

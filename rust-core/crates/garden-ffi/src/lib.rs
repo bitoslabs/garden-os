@@ -12,11 +12,12 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use garden_contract::*;
 use garden_domain::{apply_command, group_tasks_by_day, FarmMetrics};
-use garden_nostr::{build_d_tag, IdentityInfo, NostrSigner};
+use garden_nostr::{build_d_tag, IdentityInfo, NostrSigner, RelayConfig, RelayPool};
 use garden_sim::{run_monte_carlo, simulate_crop};
 use garden_storage::{
     InMemoryStoreRepository, SqliteStoreRepository, StorageError, StoreRepository, StoredOutboxItem,
 };
+use garden_sync::SyncEngine;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -106,6 +107,21 @@ pub enum CoreRequest {
         secret: String,
     },
     GetIdentity,
+    SyncPush {
+        owner: String,
+        relays: Vec<String>,
+        #[serde(default)]
+        encrypt_private: bool,
+        #[serde(default)]
+        timeout_ms: Option<u64>,
+    },
+    SyncPull {
+        relays: Vec<String>,
+        #[serde(default)]
+        since: Option<u64>,
+        #[serde(default)]
+        timeout_ms: Option<u64>,
+    },
 }
 
 /// Stateful cross-platform core instance held by Swift, Kotlin, Windows, and Linux shells.
@@ -151,6 +167,8 @@ impl GardenCore {
                     Ok(s) => s,
                     Err(e) => return serialize_err(e.to_string()),
                 };
+                let command_payload_json =
+                    serde_json::to_string(&command).unwrap_or_else(|_| "{}".into());
                 match apply_command(&mut state, command) {
                     Ok(result) => {
                         if let Err(e) = self.store.save_state(&owner, &state) {
@@ -166,7 +184,7 @@ impl GardenCore {
                                 owner: owner.clone(),
                                 nostr_kind: entity.nostr_kind,
                                 entity_id: entity.id.clone(),
-                                payload_json: "{}".into(),
+                                payload_json: command_payload_json.clone(),
                                 attempts: 0,
                                 updated_at: now,
                             };
@@ -241,6 +259,51 @@ impl GardenCore {
                     .ok()
                     .and_then(|g| g.as_ref().and_then(|s| s.identity_info().ok()));
                 serialize_ok(info)
+            }
+            CoreRequest::SyncPush {
+                owner,
+                relays,
+                encrypt_private,
+                timeout_ms,
+            } => {
+                let signer = match self.signer.read().ok().and_then(|g| g.clone()) {
+                    Some(s) => s,
+                    None => return serialize_err("no nostr identity loaded".into()),
+                };
+                let mut cfg = RelayConfig::new(relays);
+                if let Some(ms) = timeout_ms {
+                    cfg = cfg.with_timeout(ms);
+                }
+                let pool = RelayPool::new(cfg);
+                match SyncEngine::push_outbox(
+                    self.store.as_ref(),
+                    &owner,
+                    &signer,
+                    &pool,
+                    encrypt_private,
+                ) {
+                    Ok(report) => serialize_ok(report),
+                    Err(e) => serialize_err(e.to_string()),
+                }
+            }
+            CoreRequest::SyncPull {
+                relays,
+                since,
+                timeout_ms,
+            } => {
+                let signer = match self.signer.read().ok().and_then(|g| g.clone()) {
+                    Some(s) => s,
+                    None => return serialize_err("no nostr identity loaded".into()),
+                };
+                let mut cfg = RelayConfig::new(relays);
+                if let Some(ms) = timeout_ms {
+                    cfg = cfg.with_timeout(ms);
+                }
+                let pool = RelayPool::new(cfg);
+                match SyncEngine::pull_events(&signer, &pool, since) {
+                    Ok(report) => serialize_ok(report),
+                    Err(e) => serialize_err(e.to_string()),
+                }
             }
         }
     }

@@ -26,6 +26,7 @@ garden-domain = { path = "crates/garden-domain" }
 garden-sim = { path = "crates/garden-sim" }
 garden-storage = { path = "crates/garden-storage" }
 garden-nostr = { path = "crates/garden-nostr" }
+garden-sync = { path = "crates/garden-sync" }
 garden-ffi = { path = "crates/garden-ffi" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -33,3 +34,4 @@ thiserror = "2"
 ts-rs = { version = "12", features = ["serde-compat"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
 nostr = { version = "0.45", default-features = false, features = ["std", "os-rng", "nip04", "nip44"] }
+tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }

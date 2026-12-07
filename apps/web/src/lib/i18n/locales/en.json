@@ -271,7 +271,8 @@
 		"method": "Method",
 		"initialStage": "Initial stage",
 		"plantedDate": "Planting date",
-		"plantedDateOptional": "Optional. Leave blank to use today."
+		"plantedDateOptional": "Optional. Leave blank to use today.",
+		"scheduleFollowUp": "Schedule next follow-up task"
 	},
 	"harvest": {
 		"title": "Harvest & Yield",
@@ -312,7 +313,13 @@
 		"priority": "Priority",
 		"category": "Category",
 		"assignee": "Assignee",
-		"dueDate": "Due date"
+		"dueDate": "Due date",
+		"careLogs": "Care logs",
+		"loggedBadge": "Logged",
+		"emptyRangeTitle": "All clear for this period",
+		"emptyRangeDesc": "No tasks or care logs scheduled. Add a task to plan your week.",
+		"logCarePrompt": "Task completed — also log {type} to {crop}'s care history?",
+		"careLoggedToast": "Care activity logged to planting"
 	},
 	"inventory": {
 		"title": "Inventory & Inputs",
