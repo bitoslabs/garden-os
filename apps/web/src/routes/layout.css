@@ -235,6 +235,45 @@ body {
 		backdrop-filter: blur(var(--glass-blur));
 		-webkit-backdrop-filter: blur(var(--glass-blur));
 	}
+	/* Elevated Bento card: crisp white panel in light mode, glass surface in dark mode */
+	.bento-card {
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 1.5rem;
+		box-shadow: 0 2px 14px rgba(20, 24, 16, 0.04);
+		transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+	}
+	:root.dark .bento-card {
+		background: var(--surface);
+		box-shadow: 0 8px 28px rgba(0, 0, 0, 0.24);
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
+	}
+	/* Primary-theme gradient hero tile (adapts to whichever accent color is active) */
+	.bento-hero-accent {
+		background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+		color: var(--accent-contrast);
+		border: 1px solid transparent;
+		border-radius: 1.5rem;
+		box-shadow: 0 10px 28px var(--accent-glow);
+	}
+	/* Hatched progress track (inspired by modern SaaS limit bars) */
+	.hatched-track {
+		background-image: repeating-linear-gradient(
+			-45deg,
+			var(--surface-2),
+			var(--surface-2) 6px,
+			var(--surface-3) 6px,
+			var(--surface-3) 12px
+		);
+	}
+	.no-scrollbar::-webkit-scrollbar {
+		display: none;
+	}
+	.no-scrollbar {
+		-ms-overflow-style: none;
+		scrollbar-width: none;
+	}
 	/* Temporary UI needs a stable, opaque surface in both themes. */
 	.overlay-backdrop {
 		background: var(--overlay);
