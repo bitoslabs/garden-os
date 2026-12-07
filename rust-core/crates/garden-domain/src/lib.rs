@@ -534,6 +534,34 @@ impl FarmMetrics {
     }
 }
 
+/// Day-grouped task bucket for Weekly/Today Schedule views across all platforms.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct TaskScheduleBucket {
+    pub date_iso: String,
+    pub tasks: Vec<Task>,
+}
+
+/// Group tasks by their `due_at` YYYY-MM-DD date (unscheduled tasks fall onto `today_iso`).
+pub fn group_tasks_by_day(tasks: &[Task], today_iso: &str) -> Vec<TaskScheduleBucket> {
+    let mut buckets: std::collections::BTreeMap<String, Vec<Task>> =
+        std::collections::BTreeMap::new();
+    for task in tasks {
+        let day = task
+            .due_at
+            .as_deref()
+            .filter(|d| d.len() >= 10)
+            .map(|d| d[..10].to_string())
+            .unwrap_or_else(|| today_iso.to_string());
+        buckets.entry(day).or_default().push(task.clone());
+    }
+    buckets
+        .into_iter()
+        .map(|(date_iso, tasks)| TaskScheduleBucket { date_iso, tasks })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

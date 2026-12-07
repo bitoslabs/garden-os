@@ -105,7 +105,8 @@
 			companionFamiliesPresent: [],
 			laborCostPerHour: 4.0,
 			currency: 'USD',
-			weather: generateWeather(totalDays, 3.2, 5, false)
+			weather: generateWeather(totalDays, 3.2, 5, false),
+			interventions: []
 		};
 		return simulateInteractive(req, realInterventions);
 	});

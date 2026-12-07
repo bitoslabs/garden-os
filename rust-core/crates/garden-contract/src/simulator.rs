@@ -6,6 +6,77 @@ use ts_rs::TS;
 use crate::entities::{GrowthStage, Id, SunExposure};
 use crate::units::AreaUnit;
 
+/// Botanical growth morphology used by Web, SwiftUI, Compose, and egui visualizers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PlantArchetype {
+    Leafy,
+    Trellis,
+    Vine,
+    Fruiting,
+    Grain,
+    Root,
+    Tree,
+}
+
+/// Detect botanical archetype from crop name, species, or family (EN / LO / TH).
+pub fn detect_plant_archetype(name: &str, species: &str, family: &str) -> PlantArchetype {
+    let hay = format!("{name} {species} {family}").to_lowercase();
+    let has = |terms: &[&str]| terms.iter().any(|t| hay.contains(t));
+
+    if has(&["bean", "pea", "yardlong", "cowpea", "fabaceae", "leguminosae", "ຖົວ", "ถั่ว"]) {
+        PlantArchetype::Trellis
+    } else if has(&[
+        "cucumber", "melon", "watermelon", "pumpkin", "squash", "gourd", "zucchini",
+        "cucurbitaceae", "ໝາກແຕງ", "ແຕງ", "แตง", "ฟัก",
+    ]) {
+        PlantArchetype::Vine
+    } else if has(&[
+        "lettuce", "cabbage", "kale", "spinach", "bok choy", "pak choi", "mustard", "herb",
+        "basil", "mint", "cilantro", "coriander", "asteraceae", "brassicaceae", "lamiaceae",
+        "ຜັກກາດ", "ຜັກສະຫຼັດ", "ຜັກຫອມ", "ผักกาด", "สลัด", "คะน้า", "กะหล่ำ",
+    ]) {
+        PlantArchetype::Leafy
+    } else if has(&["rice", "corn", "maize", "wheat", "barley", "sorghum", "poaceae", "ເຂົ້າ", "ສາລີ", "ข้าว"]) {
+        PlantArchetype::Grain
+    } else if has(&[
+        "carrot", "radish", "onion", "garlic", "shallot", "potato", "cassava", "ginger",
+        "turmeric", "apiaceae", "alliaceae", "ແຄຣອດ", "ຫົວຜັກ", "ກະທຽມ", "ຫົວຫອມ",
+        "แครอท", "กระเทียม", "หอม",
+    ]) {
+        PlantArchetype::Root
+    } else if has(&[
+        "coconut", "durian", "mango", "coffee", "banana", "papaya", "orange", "lemon", "lime",
+        "avocado", "orchard", "tree", "arecaceae", "malvaceae", "anacardiaceae", "rutaceae",
+        "ໝາກພ້າວ", "ທຸລຽນ", "ໝາກມ່ວງ", "ກາເຟ", "มะพร้าว", "ทุเรียน", "มะม่วง",
+    ]) {
+        PlantArchetype::Tree
+    } else {
+        PlantArchetype::Fruiting
+    }
+}
+
+/// Interactive care intervention applied on a specific simulation day.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum InterventionType {
+    Water,
+    Fertilizer,
+    Compost,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct DayIntervention {
+    pub day_index: u32,
+    pub intervention_type: InterventionType,
+    pub water_mm: Option<f64>,
+    pub fertility_boost: Option<f64>,
+}
+
 /// Agronomic profile for simulating a crop's biological growth and economics.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -91,6 +162,9 @@ pub struct SimulationRequest {
     pub currency: String,
     /// Daily weather timeline (e.g., 60–180 days).
     pub weather: Vec<WeatherDay>,
+    /// Optional day-by-day care interventions (watering / fertilizing / compost).
+    #[serde(default)]
+    pub interventions: Vec<DayIntervention>,
 }
 
 /// Daily snapshot emitted by the simulator for timeline scrubbing & charts.

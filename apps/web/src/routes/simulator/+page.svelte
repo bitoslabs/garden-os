@@ -128,7 +128,8 @@
 		companionFamiliesPresent: companionEnabled ? activeProfile.companionFamilies : [],
 		laborCostPerHour: 4.0,
 		currency: 'USD',
-		weather: generateWeather(totalDays, irrigationMm, 5, heatwaveEnabled)
+		weather: generateWeather(totalDays, irrigationMm, 5, heatwaveEnabled),
+		interventions: []
 	});
 
 	const simResult = $derived(simulateInteractive(simRequest, interventions));

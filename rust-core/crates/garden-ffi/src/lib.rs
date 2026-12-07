@@ -11,7 +11,7 @@ use std::sync::{Arc, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use garden_contract::*;
-use garden_domain::{apply_command, FarmMetrics};
+use garden_domain::{apply_command, group_tasks_by_day, FarmMetrics};
 use garden_nostr::{build_d_tag, IdentityInfo, NostrSigner};
 use garden_sim::{run_monte_carlo, simulate_crop};
 use garden_storage::{
@@ -85,6 +85,18 @@ pub enum CoreRequest {
     },
     ScaleCapabilities {
         tier: ScaleTier,
+    },
+    FeaturePreset {
+        preset: FeaturePreset,
+    },
+    DetectArchetype {
+        name: String,
+        species: String,
+        family: String,
+    },
+    TaskSchedule {
+        owner: String,
+        today_iso: String,
     },
     PendingOutboxCount {
         owner: String,
@@ -176,6 +188,18 @@ impl GardenCore {
                 seed,
             } => serialize_ok(run_monte_carlo(&request, iterations, seed)),
             CoreRequest::ScaleCapabilities { tier } => serialize_ok(tier.default_capabilities()),
+            CoreRequest::FeaturePreset { preset } => {
+                serialize_ok(FeatureFlags::for_preset(preset))
+            }
+            CoreRequest::DetectArchetype {
+                name,
+                species,
+                family,
+            } => serialize_ok(detect_plant_archetype(&name, &species, &family)),
+            CoreRequest::TaskSchedule { owner, today_iso } => match self.store.load_state(&owner) {
+                Ok(state) => serialize_ok(group_tasks_by_day(&state.tasks, &today_iso)),
+                Err(e) => serialize_err(e.to_string()),
+            },
             CoreRequest::PendingOutboxCount { owner } => {
                 match self.store.list_pending_outbox(&owner) {
                     Ok(items) => serialize_ok(items.len()),

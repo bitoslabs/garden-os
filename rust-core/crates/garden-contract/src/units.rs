@@ -159,3 +159,104 @@ impl ScaleTier {
         }
     }
 }
+
+/// Individual sidebar/app feature module toggle flags (Garden core ON by default; Commercial OFF).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct FeatureFlags {
+    // Garden core (default ON)
+    pub simulator: bool,
+    pub land: bool,
+    pub crops: bool,
+    pub plantings: bool,
+    pub harvest: bool,
+    pub irrigation: bool,
+    pub pests: bool,
+    pub knowledge: bool,
+    // Farm / Commercial modules (default OFF)
+    pub orchards: bool,
+    pub tasks: bool,
+    pub inventory: bool,
+    pub livestock: bool,
+    pub assets: bool,
+    pub finance: bool,
+    pub reports: bool,
+    pub marketplace: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum FeaturePreset {
+    Garden,
+    Smallholder,
+    Commercial,
+}
+
+impl Default for FeatureFlags {
+    fn default() -> Self {
+        Self::for_preset(FeaturePreset::Garden)
+    }
+}
+
+impl FeatureFlags {
+    pub const fn for_preset(preset: FeaturePreset) -> Self {
+        match preset {
+            FeaturePreset::Garden => Self {
+                simulator: true,
+                land: true,
+                crops: true,
+                plantings: true,
+                harvest: true,
+                irrigation: true,
+                pests: true,
+                knowledge: true,
+                orchards: false,
+                tasks: false,
+                inventory: false,
+                livestock: false,
+                assets: false,
+                finance: false,
+                reports: false,
+                marketplace: false,
+            },
+            FeaturePreset::Smallholder => Self {
+                simulator: true,
+                land: true,
+                crops: true,
+                plantings: true,
+                harvest: true,
+                irrigation: true,
+                pests: true,
+                knowledge: true,
+                orchards: true,
+                tasks: true,
+                inventory: true,
+                livestock: true,
+                assets: false,
+                finance: true,
+                reports: false,
+                marketplace: true,
+            },
+            FeaturePreset::Commercial => Self {
+                simulator: true,
+                land: true,
+                crops: true,
+                plantings: true,
+                harvest: true,
+                irrigation: true,
+                pests: true,
+                knowledge: true,
+                orchards: true,
+                tasks: true,
+                inventory: true,
+                livestock: true,
+                assets: true,
+                finance: true,
+                reports: true,
+                marketplace: true,
+            },
+        }
+    }
+}

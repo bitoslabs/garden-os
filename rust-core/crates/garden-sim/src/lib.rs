@@ -38,6 +38,7 @@ pub fn simulate_crop(req: &SimulationRequest) -> SimulationResult {
     let target_gdd = req.crop.target_gdd.max(1.0);
     let field_capacity = req.soil.field_capacity_mm.max(10.0);
     let mut moisture = req.soil.initial_moisture_mm.clamp(0.0, field_capacity);
+    let mut fertility = req.soil.fertility_index.clamp(0.2, 1.0);
 
     let mut alerts = Vec::new();
 
@@ -95,11 +96,30 @@ pub fn simulate_crop(req: &SimulationRequest) -> SimulationResult {
     let mut timeline = Vec::with_capacity(req.weather.len());
 
     for day in &req.weather {
+        let mut extra_water = 0.0;
+        for act in req
+            .interventions
+            .iter()
+            .filter(|i| i.day_index == day.day_index)
+        {
+            if let Some(w) = act.water_mm {
+                extra_water += w.max(0.0);
+            }
+            if let Some(f) = act.fertility_boost {
+                fertility = (fertility + f.max(0.0)).min(1.0);
+            }
+        }
+        fertility = (fertility - 0.0025).max(0.25);
+
         let crop_et = (day.et0_mm.max(0.0)) * req.crop.water_kc.max(0.1);
         total_water_needed_mm += crop_et;
 
         // Soil water balance.
-        moisture = (moisture + day.rainfall_mm.max(0.0) + day.irrigation_mm.max(0.0) - crop_et)
+        moisture = (moisture
+            + day.rainfall_mm.max(0.0)
+            + day.irrigation_mm.max(0.0)
+            + extra_water
+            - crop_et)
             .clamp(0.0, field_capacity);
 
         // Water stress (triggers below 35% of field capacity).
@@ -329,7 +349,17 @@ mod tests {
             labor_cost_per_hour: 4.0,
             currency: "USD".into(),
             weather,
+            interventions: vec![],
         }
+    }
+
+    #[test]
+    fn detects_lao_and_english_plant_archetypes() {
+        assert_eq!(detect_plant_archetype("ຜັກກາດ", "", ""), PlantArchetype::Leafy);
+        assert_eq!(detect_plant_archetype("ຖົວຝັກຍາວ", "", ""), PlantArchetype::Trellis);
+        assert_eq!(detect_plant_archetype("ໝາກແຕງ", "", ""), PlantArchetype::Vine);
+        assert_eq!(detect_plant_archetype("Jasmine Rice", "", "Poaceae"), PlantArchetype::Grain);
+        assert_eq!(detect_plant_archetype("Monthong Durian", "", ""), PlantArchetype::Tree);
     }
 
     #[test]

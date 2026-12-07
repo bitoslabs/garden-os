@@ -105,6 +105,7 @@ impl GardenDesktopApp {
             labor_cost_per_hour: 4.0,
             currency: "USD".into(),
             weather: generate_weather_timeline(self.sim_days, self.sim_irrigation_mm, 5),
+            interventions: vec![],
         }
     }
 
