@@ -82,6 +82,7 @@
 		"account": "Nostr Identity",
 		"profile": "Farm Profile",
 		"appearance": "Appearance",
+		"modules": "Features & Modules",
 		"relays": "Relays",
 		"locale": "Language & Region",
 		"notifications": "Notifications",

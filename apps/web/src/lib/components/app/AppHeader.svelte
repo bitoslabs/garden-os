@@ -3,6 +3,7 @@
 	import AppLogo from './AppLogo.svelte';
 	import AppSyncStatus from './AppSyncStatus.svelte';
 	import QuickSettings from './QuickSettings.svelte';
+	import { nav } from '$lib/stores/nav.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
 	import { t } from '$lib/utils/i18n.svelte';
@@ -34,200 +35,203 @@
 	);
 	const canLock = $derived(identity.method === 'nsec' && identity.encrypted && !settings.locked);
 
-	const topTabs = [
-		{ to: '/', label: 'nav.dashboard' },
-		{ to: '/simulator', label: 'nav.simulator' },
-		{ to: '/plantings', label: 'nav.plantings' },
-		{ to: '/orchards', label: 'nav.orchards' },
-		{ to: '/tasks', label: 'nav.tasks' },
-		{ to: '/finance', label: 'nav.finance' },
-		{ to: '/reports', label: 'reports.title' }
-	];
+	// Dynamic top pill tabs derived from enabled features (keeps center bar crisp & uncluttered)
+	const topTabs = $derived(
+		nav.allEnabledLinks
+			.filter((item) => item.to !== '/knowledge' && item.to !== '/settings')
+			.slice(0, 7)
+	);
 
 	function isTabActive(to: string): boolean {
 		if (to === '/') return currentPath === '/';
 		return currentPath === to || currentPath.startsWith(to + '/');
 	}
 
-	function nav(to: string) {
+	function navigate(to: string) {
 		menuOpen = false;
 		goto(to);
 	}
 </script>
 
-<!-- Finexy-style floating top pill header -->
+<!-- Full-width floating pill header with uniform h-10 (40px) right-side controls -->
 <header class="sticky top-0 z-20 w-full bg-[var(--bg)]/85 backdrop-blur-md">
-	<div
-		class="flex w-full items-center justify-between gap-3 px-3 py-3 sm:px-5 lg:px-6"
-	>
-	<!-- Left: Mobile hamburger + Brand Logo -->
-	<div class="flex items-center gap-2.5">
-		<button
-			type="button"
-			class="bento-card flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:hidden"
-			aria-label={t('header.openMenu')}
-			onclick={() => (ui.mobileNavOpen = true)}
-		>
-			<Icon name="menu" size={17} />
-		</button>
-		<a href="/" aria-label={t('header.home')} class="flex items-center gap-2">
-			<AppLogo size={32} />
-		</a>
-	</div>
-
-	<!-- Center: Floating Pill Navigation Bar (desktop lg+) -->
-	<nav
-		aria-label="Top navigation"
-		class="bento-card hidden items-center gap-1 rounded-full p-1.5 lg:flex"
-	>
-		{#each topTabs as tab (tab.to)}
-			{@const active = isTabActive(tab.to)}
-			<a
-				href={tab.to}
-				class="rounded-full px-4 py-1.5 text-xs font-semibold whitespace-nowrap transition {active
-					? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm'
-					: 'text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]'}"
+	<div class="flex w-full items-center justify-between gap-3 px-3 py-3 sm:px-5 lg:px-6">
+		<!-- Left: Mobile hamburger + Brand Logo -->
+		<div class="flex items-center gap-2.5">
+			<button
+				type="button"
+				class="bento-card flex h-10 w-10 shrink-0 items-center justify-center rounded-full md:hidden"
+				aria-label={t('header.openMenu')}
+				onclick={() => (ui.mobileNavOpen = true)}
 			>
-				{t(tab.label)}
+				<Icon name="menu" size={17} />
+			</button>
+			<a href="/" aria-label={t('header.home')} class="flex items-center gap-2">
+				<AppLogo size={32} />
 			</a>
-		{/each}
-	</nav>
-
-	<!-- Right: Floating Icon Cluster + Profile Pill -->
-	<div class="flex items-center gap-2.5">
-		<div class="hidden xl:flex"><AppSyncStatus /></div>
-
-		<!-- Icon pill cluster (Search, Notifications, Quick Settings) -->
-		<div class="bento-card flex items-center gap-0.5 rounded-full p-1">
-			<button
-				type="button"
-				class="flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
-				aria-label={t('header.search')}
-				title="{t('header.search')} (⌘K)"
-				onclick={() => (ui.cmdkOpen = true)}
-			>
-				<Icon name="search" size={16} />
-			</button>
-
-			<button
-				type="button"
-				class="relative flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
-				aria-label={t('header.notifications')}
-			>
-				<Icon name="bell" size={16} />
-				<span class="notif-dot"></span>
-			</button>
-
-			<QuickSettings />
 		</div>
 
-		<!-- Auth / Profile Pill -->
-		{#if !settings.isLoggedIn}
-			<a
-				href="/login"
-				class="bento-card hidden items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-[var(--fg)] transition hover:border-[var(--accent)] sm:flex"
-			>
-				<Icon name="log-in" size={13} />{t('header.signIn')}
-			</a>
-			<a
-				href="/register"
-				class="btn-accent flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
-			>
-				<Icon name="user-plus" size={13} />
-				<span class="hidden sm:inline">{t('header.getStarted')}</span>
-				<span class="sm:hidden">{t('header.start')}</span>
-			</a>
-		{:else}
-			<div class="relative shrink-0" use:clickOutside={() => (menuOpen = false)}>
+		<!-- Center: Dynamic Floating Pill Navigation Bar (lg+) -->
+		<nav
+			aria-label="Top navigation"
+			class="bento-card hidden h-10 items-center gap-0.5 rounded-full p-1 lg:flex"
+		>
+			{#each topTabs as tab (tab.to)}
+				{@const active = isTabActive(tab.to)}
+				<a
+					href={tab.to}
+					class="flex h-8 items-center rounded-full px-3.5 text-xs font-semibold whitespace-nowrap transition {active
+						? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm'
+						: 'text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]'}"
+				>
+					{t(tab.label)}
+				</a>
+			{/each}
+		</nav>
+
+		<!-- Right: Uniform h-10 status pill + utility icon cluster + unified auth/profile pill -->
+		<div class="flex items-center gap-2">
+			<div class="hidden xl:flex"><AppSyncStatus /></div>
+
+			<!-- Utility icon pill (exact h-10 height matching all neighboring pills) -->
+			<div class="bento-card flex h-10 items-center gap-0.5 rounded-full px-1">
 				<button
 					type="button"
-					class="bento-card flex cursor-pointer items-center gap-2.5 rounded-full p-1 pr-2.5 transition hover:border-[var(--accent)]/60 sm:pr-3.5"
-					onclick={() => (menuOpen = !menuOpen)}
+					class="flex h-8 w-8 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
+					aria-label={t('header.search')}
+					title="{t('header.search')} (⌘K)"
+					onclick={() => (ui.cmdkOpen = true)}
 				>
-					{#if settings.locked}
-						<div
-							class="flex h-8 w-8 items-center justify-center rounded-full bg-[rgba(251,191,36,0.15)]"
-							title={t('account.lockedHint')}
-						>
-							<Icon name="lock" size={13} class="text-warning" />
-						</div>
-					{:else}
-						<div
-							class="avatar-grad flex h-8 w-8 items-center justify-center overflow-hidden rounded-full ring-2 ring-[var(--accent)]"
-						>
-							{#if displayPicture}
-								<img src={displayPicture} alt={displayName} class="h-full w-full object-cover" />
-							{:else}
-								<span class="text-xs font-bold text-[var(--accent-contrast)]">{initials}</span>
-							{/if}
-						</div>
-					{/if}
-					<div class="hidden text-left leading-tight sm:block">
-						<div class="max-w-[120px] truncate text-xs font-semibold text-[var(--fg)]">
-							{displayName}
-						</div>
-						<div class="text-muted font-mono text-[10px]">{npubShort}</div>
-					</div>
-					<Icon name="chevron-down" size={13} class="text-muted hidden sm:flex" />
+					<Icon name="search" size={15} />
 				</button>
 
-				{#if menuOpen}
-					<div
-						class="popover-panel fade-up motion-fast absolute top-13 right-0 z-50 w-64 rounded-2xl p-1.5"
+				<button
+					type="button"
+					class="relative flex h-8 w-8 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--fg)]"
+					aria-label={t('header.notifications')}
+				>
+					<Icon name="bell" size={15} />
+					<span class="notif-dot"></span>
+				</button>
+
+				<QuickSettings />
+			</div>
+
+			<!-- Unified Auth Split-Pill (signed out) OR Profile Pill (signed in) — exact h-10 -->
+			{#if !settings.isLoggedIn}
+				<div class="bento-card flex h-10 items-center gap-1 rounded-full p-1">
+					<a
+						href="/login"
+						class="hidden h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--fg)] sm:inline-flex"
 					>
-						<button
-							class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
-							onclick={() => nav(`/u/${settings.npub}`)}
-						>
-							<Icon name="external-link" size={14} class="text-muted" />{t('account.publicProfile')}
-						</button>
-						<button
-							class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
-							onclick={() => nav('/settings/account')}
-						>
-							<Icon name="settings" size={14} class="text-muted" />{t('account.settings')}
-						</button>
+						<Icon name="log-in" size={13} />{t('header.signIn')}
+					</a>
+					<a
+						href="/register"
+						class="btn-accent inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
+					>
+						<Icon name="user-plus" size={13} />
+						<span class="hidden sm:inline">{t('header.getStarted')}</span>
+						<span class="sm:hidden">{t('header.start')}</span>
+					</a>
+				</div>
+			{:else}
+				<div class="relative shrink-0" use:clickOutside={() => (menuOpen = false)}>
+					<button
+						type="button"
+						class="bento-card flex h-10 cursor-pointer items-center gap-2 rounded-full p-1 pr-2.5 transition hover:border-[var(--accent)]/60 sm:pr-3.5"
+						onclick={() => (menuOpen = !menuOpen)}
+					>
 						{#if settings.locked}
-							<button
-								class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
-								onclick={() => nav('/settings/account')}
+							<div
+								class="flex h-8 w-8 items-center justify-center rounded-full bg-[rgba(251,191,36,0.15)]"
+								title={t('account.lockedHint')}
 							>
-								<Icon name="lock-open" size={14} class="text-muted" />{t('account.unlock')}
-							</button>
-						{:else if canLock}
+								<Icon name="lock" size={13} class="text-warning" />
+							</div>
+						{:else}
+							<div
+								class="avatar-grad flex h-8 w-8 items-center justify-center overflow-hidden rounded-full ring-2 ring-[var(--accent)]"
+							>
+								{#if displayPicture}
+									<img src={displayPicture} alt={displayName} class="h-full w-full object-cover" />
+								{:else}
+									<span class="text-xs font-bold text-[var(--accent-contrast)]">{initials}</span>
+								{/if}
+							</div>
+						{/if}
+						<div class="hidden text-left leading-tight sm:block">
+							<div class="max-w-[116px] truncate text-xs font-semibold text-[var(--fg)]">
+								{displayName}
+							</div>
+							<div class="text-muted font-mono text-[10px]">{npubShort}</div>
+						</div>
+						<Icon name="chevron-down" size={12} class="text-muted hidden sm:flex" />
+					</button>
+
+					{#if menuOpen}
+						<div
+							class="popover-panel fade-up motion-fast absolute top-12 right-0 z-50 w-64 rounded-2xl p-1.5"
+						>
 							<button
 								class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
+								onclick={() => navigate(`/u/${settings.npub}`)}
+							>
+								<Icon name="external-link" size={14} class="text-muted" />{t('account.publicProfile')}
+							</button>
+							<button
+								class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
+								onclick={() => navigate('/settings/modules')}
+							>
+								<Icon name="blocks" size={14} class="text-muted" />{t('settings.modules')}
+							</button>
+							<button
+								class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
+								onclick={() => navigate('/settings/account')}
+							>
+								<Icon name="settings" size={14} class="text-muted" />{t('account.settings')}
+							</button>
+							{#if settings.locked}
+								<button
+									class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
+									onclick={() => navigate('/settings/account')}
+								>
+									<Icon name="lock-open" size={14} class="text-muted" />{t('account.unlock')}
+								</button>
+							{:else if canLock}
+								<button
+									class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
+									onclick={() => {
+										settings.lock();
+										menuOpen = false;
+									}}
+								>
+									<Icon name="lock" size={14} class="text-muted" />{t('account.lock')}
+								</button>
+							{/if}
+							<div class="my-1 h-px bg-[var(--border)]"></div>
+							<button
+								class="hover:bg-surface text-negative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
 								onclick={() => {
-									settings.lock();
+									settings.logout();
 									menuOpen = false;
 								}}
 							>
-								<Icon name="lock" size={14} class="text-muted" />{t('account.lock')}
+								<Icon name="log-out" size={14} />{t('account.signOut')}
 							</button>
-						{/if}
-						<div class="my-1 h-px bg-[var(--border)]"></div>
-						<button
-							class="hover:bg-surface text-negative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
-							onclick={() => {
-								settings.logout();
-								menuOpen = false;
-							}}
-						>
-							<Icon name="log-out" size={14} />{t('account.signOut')}
-						</button>
-					</div>
-				{/if}
-			</div>
-		{/if}
-	</div>
+						</div>
+					{/if}
+				</div>
+			{/if}
+		</div>
 	</div>
 </header>
 
 <style>
 	.notif-dot {
 		position: absolute;
-		top: 7px;
-		right: 8px;
+		top: 6px;
+		right: 7px;
 		width: 7px;
 		height: 7px;
 		background: var(--accent);

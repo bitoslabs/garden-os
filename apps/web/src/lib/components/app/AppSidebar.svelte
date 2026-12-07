@@ -3,35 +3,16 @@
 	import { page } from '$app/state';
 	import { mode, setMode } from 'mode-watcher';
 	import { nav } from '$lib/stores/nav.svelte';
+	import { settings } from '$lib/stores/settings.svelte';
 	import { t } from '$lib/utils/i18n.svelte';
 
 	const currentPath = $derived(page.url.pathname as string);
 	const isDark = $derived(mode.current === 'dark');
 
-	const railItems = $derived.by(() => {
-		const base = [
-			{ to: '/', icon: 'layout-dashboard', label: 'nav.dashboard' },
-			{ to: '/simulator', icon: 'flask-conical', label: 'nav.simulator' },
-			{ to: '/land', icon: 'map-pinned', label: 'nav.land' },
-			{ to: '/plantings', icon: 'sprout', label: 'nav.plantings' },
-			{ to: '/orchards', icon: 'trees', label: 'nav.orchards' },
-			{ to: '/harvest', icon: 'shopping-basket', label: 'nav.harvest' }
-		];
-		if (nav.mode === 'farm') {
-			return [
-				...base,
-				{ to: '/tasks', icon: 'list-checks', label: 'nav.tasks' },
-				{ to: '/inventory', icon: 'boxes', label: 'nav.inventory' },
-				{ to: '/livestock', icon: 'egg', label: 'nav.livestock' },
-				{ to: '/finance', icon: 'banknote', label: 'nav.finance' }
-			];
-		}
-		return [
-			...base,
-			{ to: '/irrigation', icon: 'droplets', label: 'nav.irrigation' },
-			{ to: '/pests', icon: 'bug', label: 'nav.pests' }
-		];
-	});
+	// Show ALL enabled modules from `nav.allEnabledLinks` (except Knowledge & Settings which sit in the bottom pill)
+	const railItems = $derived(
+		nav.allEnabledLinks.filter((item) => item.to !== '/knowledge' && item.to !== '/settings')
+	);
 
 	function isActive(to: string): boolean {
 		if (to === '/') return currentPath === '/';
@@ -39,9 +20,9 @@
 	}
 </script>
 
-<!-- Floating vertical icon rail (Finexy-style) on md+ screens -->
+<!-- Floating vertical icon rail (shows all enabled feature modules) on md+ screens -->
 <aside
-	class="hidden w-[76px] shrink-0 flex-col items-center justify-between py-3 pl-3 pr-1 md:flex"
+	class="hidden w-[76px] shrink-0 flex-col items-center justify-between py-3 pr-1 pl-3 md:flex"
 	aria-label="Primary icon navigation"
 >
 	<!-- Top: Vertical Light / Dark theme pill -->
@@ -70,9 +51,9 @@
 		</button>
 	</div>
 
-	<!-- Middle: Floating vertical icon navigation capsule -->
+	<!-- Middle: Floating vertical icon navigation capsule (all enabled modules) -->
 	<nav
-		class="bento-card no-scrollbar my-3 flex max-h-[60vh] flex-col items-center gap-1.5 overflow-y-auto rounded-full p-1.5"
+		class="bento-card no-scrollbar my-3 flex max-h-[62vh] flex-col items-center gap-1 overflow-y-auto rounded-full p-1.5"
 	>
 		{#each railItems as item (item.to)}
 			{@const active = isActive(item.to)}
@@ -89,23 +70,35 @@
 		{/each}
 	</nav>
 
-	<!-- Bottom: Knowledge & Settings pill -->
+	<!-- Bottom: Knowledge, Modules toggle shortcut & Settings pill -->
 	<div class="bento-card flex flex-col items-center gap-1 rounded-full p-1.5">
+		{#if settings.isFeatureEnabled('knowledge')}
+			<a
+				href="/knowledge"
+				title={t('nav.knowledge')}
+				aria-label={t('nav.knowledge')}
+				class="flex h-9 w-9 items-center justify-center rounded-full transition {isActive('/knowledge')
+					? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm'
+					: 'text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]'}"
+			>
+				<Icon name="circle-help" size={16} />
+			</a>
+		{/if}
 		<a
-			href="/knowledge"
-			title={t('nav.knowledge')}
-			aria-label={t('nav.knowledge')}
-			class="flex h-9 w-9 items-center justify-center rounded-full transition {isActive('/knowledge')
+			href="/settings/modules"
+			title={t('settings.modules')}
+			aria-label={t('settings.modules')}
+			class="flex h-9 w-9 items-center justify-center rounded-full transition {isActive('/settings/modules')
 				? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm'
 				: 'text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]'}"
 		>
-			<Icon name="circle-help" size={16} />
+			<Icon name="blocks" size={16} />
 		</a>
 		<a
 			href="/settings"
 			title={t('nav.settings')}
 			aria-label={t('nav.settings')}
-			class="flex h-9 w-9 items-center justify-center rounded-full transition {isActive('/settings')
+			class="flex h-9 w-9 items-center justify-center rounded-full transition {currentPath === '/settings' || (currentPath.startsWith('/settings/') && !currentPath.startsWith('/settings/modules'))
 				? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm'
 				: 'text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]'}"
 		>

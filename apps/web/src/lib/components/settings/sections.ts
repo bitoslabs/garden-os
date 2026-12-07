@@ -38,6 +38,13 @@ export const settingsGroups: SettingsGroupDef[] = [
 				labelKey: 'settings.profile',
 				icon: 'tractor',
 				color: '#22c55e'
+			},
+			{
+				key: 'modules',
+				to: '/settings/modules',
+				labelKey: 'settings.modules',
+				icon: 'blocks',
+				color: '#84cc16'
 			}
 		]
 	},

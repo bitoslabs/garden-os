@@ -38,6 +38,47 @@ export interface Identity {
 	about?: string;
 }
 
+export type FeatureKey =
+	| 'simulator'
+	| 'land'
+	| 'crops'
+	| 'orchards'
+	| 'plantings'
+	| 'harvest'
+	| 'tasks'
+	| 'inventory'
+	| 'livestock'
+	| 'assets'
+	| 'irrigation'
+	| 'pests'
+	| 'finance'
+	| 'reports'
+	| 'marketplace'
+	| 'knowledge';
+
+export type FeatureFlags = Record<FeatureKey, boolean>;
+
+export const GARDEN_DEFAULT_FEATURES: FeatureFlags = {
+	// Garden core — ON by default
+	simulator: true,
+	land: true,
+	crops: true,
+	plantings: true,
+	harvest: true,
+	irrigation: true,
+	pests: true,
+	knowledge: true,
+	// Farm / Commercial modules — OFF by default (enable in Settings -> Modules)
+	orchards: false,
+	tasks: false,
+	inventory: false,
+	livestock: false,
+	assets: false,
+	finance: false,
+	reports: false,
+	marketplace: false
+};
+
 export interface Settings {
 	appearance: {
 		accentKey: string;
@@ -62,6 +103,7 @@ export interface Settings {
 	sync: {
 		offlineMode: boolean;
 	};
+	features: FeatureFlags;
 }
 
 const STORAGE_KEY = 'gardenos:settings';
@@ -78,7 +120,8 @@ const DEFAULTS: Settings = {
 	relays: DEFAULT_RELAYS,
 	locale: { lang: 'en', currency: 'USD', unitSystem: 'metric', dateFormat: 'dmy' },
 	notifications: { tasks: true, lowStock: true, pests: true, sync: true },
-	sync: { offlineMode: false }
+	sync: { offlineMode: false },
+	features: { ...GARDEN_DEFAULT_FEATURES }
 };
 
 function deepMerge<T>(base: T, override: any): T {
@@ -309,6 +352,52 @@ class SettingsStore {
 
 	resetAll() {
 		this.state = structuredClone(DEFAULTS);
+		this.saveToStorage();
+	}
+
+	isFeatureEnabled(key?: FeatureKey): boolean {
+		if (!key) return true;
+		return this.state.features?.[key] ?? GARDEN_DEFAULT_FEATURES[key];
+	}
+
+	setFeature(key: FeatureKey, enabled: boolean) {
+		this.state.features = { ...this.state.features, [key]: enabled };
+		this.saveToStorage();
+	}
+
+	applyFeaturePreset(preset: 'garden' | 'smallholder' | 'commercial') {
+		if (preset === 'garden') {
+			this.state.features = { ...GARDEN_DEFAULT_FEATURES };
+		} else if (preset === 'smallholder') {
+			this.state.features = {
+				...GARDEN_DEFAULT_FEATURES,
+				orchards: true,
+				tasks: true,
+				inventory: true,
+				livestock: true,
+				finance: true,
+				marketplace: true
+			};
+		} else {
+			this.state.features = {
+				simulator: true,
+				land: true,
+				crops: true,
+				orchards: true,
+				plantings: true,
+				harvest: true,
+				tasks: true,
+				inventory: true,
+				livestock: true,
+				assets: true,
+				irrigation: true,
+				pests: true,
+				finance: true,
+				reports: true,
+				marketplace: true,
+				knowledge: true
+			};
+		}
 		this.saveToStorage();
 	}
 

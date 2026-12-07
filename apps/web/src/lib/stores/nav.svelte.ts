@@ -1,7 +1,10 @@
+import { settings, type FeatureKey } from './settings.svelte';
+
 export interface NavLink {
 	label: string;
 	to: string;
 	icon: string;
+	feature?: FeatureKey;
 	badge?: 'tasks' | 'stock' | 'maintenance';
 }
 
@@ -16,48 +19,58 @@ export const NAV: NavGroup[] = [
 		title: 'navGroups.overview',
 		links: [
 			{ label: 'nav.dashboard', to: '/', icon: 'layout-dashboard' },
-			{ label: 'nav.simulator', to: '/simulator', icon: 'flask-conical' }
+			{ label: 'nav.simulator', to: '/simulator', icon: 'flask-conical', feature: 'simulator' }
 		]
 	},
 	{
 		title: 'navGroups.cultivation',
 		links: [
-			{ label: 'nav.land', to: '/land', icon: 'map-pinned' },
-			{ label: 'nav.crops', to: '/crops', icon: 'wheat' },
-			{ label: 'nav.orchards', to: '/orchards', icon: 'trees' },
-			{ label: 'nav.plantings', to: '/plantings', icon: 'sprout' },
-			{ label: 'nav.harvest', to: '/harvest', icon: 'shopping-basket' }
+			{ label: 'nav.land', to: '/land', icon: 'map-pinned', feature: 'land' },
+			{ label: 'nav.crops', to: '/crops', icon: 'wheat', feature: 'crops' },
+			{ label: 'nav.orchards', to: '/orchards', icon: 'trees', feature: 'orchards' },
+			{ label: 'nav.plantings', to: '/plantings', icon: 'sprout', feature: 'plantings' },
+			{ label: 'nav.harvest', to: '/harvest', icon: 'shopping-basket', feature: 'harvest' }
 		]
 	},
 	{
 		title: 'navGroups.operations',
-		farmOnly: true,
 		links: [
-			{ label: 'nav.tasks', to: '/tasks', icon: 'list-checks', badge: 'tasks' },
-			{ label: 'nav.inventory', to: '/inventory', icon: 'boxes', badge: 'stock' },
-			{ label: 'nav.livestock', to: '/livestock', icon: 'egg' },
-			{ label: 'nav.assets', to: '/assets', icon: 'tractor', badge: 'maintenance' }
+			{ label: 'nav.tasks', to: '/tasks', icon: 'list-checks', badge: 'tasks', feature: 'tasks' },
+			{
+				label: 'nav.inventory',
+				to: '/inventory',
+				icon: 'boxes',
+				badge: 'stock',
+				feature: 'inventory'
+			},
+			{ label: 'nav.livestock', to: '/livestock', icon: 'egg', feature: 'livestock' },
+			{
+				label: 'nav.assets',
+				to: '/assets',
+				icon: 'tractor',
+				badge: 'maintenance',
+				feature: 'assets'
+			}
 		]
 	},
 	{
 		title: 'navGroups.environment',
 		links: [
-			{ label: 'nav.irrigation', to: '/irrigation', icon: 'droplets' },
-			{ label: 'nav.pests', to: '/pests', icon: 'bug' }
+			{ label: 'nav.irrigation', to: '/irrigation', icon: 'droplets', feature: 'irrigation' },
+			{ label: 'nav.pests', to: '/pests', icon: 'bug', feature: 'pests' }
 		]
 	},
 	{
 		title: 'navGroups.business',
-		farmOnly: true,
 		links: [
-			{ label: 'nav.finance', to: '/finance', icon: 'banknote' },
-			{ label: 'reports.title', to: '/reports', icon: 'chart-bar' },
-			{ label: 'nav.marketplace', to: '/marketplace', icon: 'store' }
+			{ label: 'nav.finance', to: '/finance', icon: 'banknote', feature: 'finance' },
+			{ label: 'reports.title', to: '/reports', icon: 'chart-bar', feature: 'reports' },
+			{ label: 'nav.marketplace', to: '/marketplace', icon: 'store', feature: 'marketplace' }
 		]
 	},
 	{
 		title: 'navGroups.community',
-		links: [{ label: 'nav.knowledge', to: '/knowledge', icon: 'book-open' }]
+		links: [{ label: 'nav.knowledge', to: '/knowledge', icon: 'book-open', feature: 'knowledge' }]
 	},
 	{
 		title: 'navGroups.system',
@@ -66,14 +79,22 @@ export const NAV: NavGroup[] = [
 ];
 
 class NavStore {
-	mode = $state<'garden' | 'farm'>('farm');
+	mode = $state<'garden' | 'farm'>('garden');
 
 	get groups(): NavGroup[] {
-		return NAV.filter((g) => (g.farmOnly ? this.mode === 'farm' : true));
+		return NAV.map((group) => ({
+			...group,
+			links: group.links.filter((link) => settings.isFeatureEnabled(link.feature))
+		})).filter((group) => group.links.length > 0);
+	}
+
+	get allEnabledLinks(): NavLink[] {
+		return this.groups.flatMap((g) => g.links);
 	}
 
 	toggleMode() {
 		this.mode = this.mode === 'farm' ? 'garden' : 'farm';
+		settings.applyFeaturePreset(this.mode === 'farm' ? 'commercial' : 'garden');
 	}
 }
 
