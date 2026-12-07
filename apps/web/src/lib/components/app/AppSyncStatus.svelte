@@ -29,7 +29,8 @@
 </script>
 
 <button
-	class="btn-ghost relative flex h-10 items-center gap-2 rounded-lg px-3 text-xs font-medium"
+	type="button"
+	class="bento-card relative flex h-10 items-center gap-2 rounded-full px-3.5 text-xs font-semibold text-[var(--fg)] transition hover:border-[var(--accent)]/50"
 	title={tip}
 	onclick={() => nostr.outboxCount > 0 && nostr.flushOutbox()}
 >

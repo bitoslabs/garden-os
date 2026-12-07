@@ -24,7 +24,7 @@
 </script>
 
 <div
-	class={cn('glass fade-up rounded-2xl', hover && 'stat-card', delayClass, className)}
+	class={cn('glass fade-up rounded-3xl', hover && 'stat-card', delayClass, className)}
 	style={delay ? `--motion-delay: ${delay}s; ${style}` : style}
 	{...rest}
 >

@@ -57,15 +57,17 @@
 		</div>
 	</div>
 {:else}
-	<!-- Finexy-style shell: Full-width floating top pill header + floating left icon rail + fluid workspace -->
+	<!-- Full-width header + left floating icon rail + centered max-width content container -->
 	<div class="flex h-dvh flex-col overflow-hidden">
 		<AppHeader />
 		<div class="flex min-h-0 flex-1 overflow-hidden">
 			<AppSidebar />
 			<main
-				class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-2 pb-8 sm:px-5 md:px-6 lg:px-7"
+				class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-2 pb-10 sm:px-5 md:px-6 lg:px-8"
 			>
-				{@render children()}
+				<div class="mx-auto w-full max-w-[1360px]">
+					{@render children()}
+				</div>
 			</main>
 		</div>
 		<AppMobileNav />

@@ -56,9 +56,10 @@
 </script>
 
 <!-- Finexy-style floating top pill header -->
-<header
-	class="sticky top-0 z-20 flex items-center justify-between gap-3 bg-[var(--bg)]/85 px-3 py-3 backdrop-blur-md sm:px-5 lg:px-6"
->
+<header class="sticky top-0 z-20 w-full bg-[var(--bg)]/85 backdrop-blur-md">
+	<div
+		class="flex w-full items-center justify-between gap-3 px-3 py-3 sm:px-5 lg:px-6"
+	>
 	<!-- Left: Mobile hamburger + Brand Logo -->
 	<div class="flex items-center gap-2.5">
 		<button
@@ -218,6 +219,7 @@
 				{/if}
 			</div>
 		{/if}
+	</div>
 	</div>
 </header>
 

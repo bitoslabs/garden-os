@@ -47,7 +47,10 @@
 
 <div class="relative shrink-0" use:clickOutside={() => (open = false)}>
 	<button
-		class="btn-ghost flex h-10 w-10 items-center justify-center rounded-lg"
+		type="button"
+		class="flex h-9 w-9 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-2)] hover:text-[var(--fg)] {open
+			? 'bg-[var(--accent-dim)] text-[var(--accent)]'
+			: ''}"
 		aria-label={t('header.quickSettings')}
 		onclick={() => (open = !open)}
 	>
