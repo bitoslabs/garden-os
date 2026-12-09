@@ -721,16 +721,20 @@ body {
 
 .list-pagination {
 	position: sticky;
-	bottom: 0.25rem;
+	bottom: 0.5rem;
 	z-index: 20;
 	margin-top: auto;
+	margin-inline: auto;
+	align-self: center;
+	width: fit-content;
+	max-width: 100%;
 	background: color-mix(in srgb, var(--panel) 94%, transparent);
 	border: 1px solid var(--border);
-	border-radius: 1.25rem;
+	border-radius: 9999px;
 	box-shadow: 0 6px 24px rgba(20, 24, 16, 0.06);
 	backdrop-filter: blur(var(--glass-blur));
 	-webkit-backdrop-filter: blur(var(--glass-blur));
-	padding: 0.65rem 1.25rem;
+	padding: 0.45rem 0.85rem;
 }
 
 :root.dark .list-pagination {

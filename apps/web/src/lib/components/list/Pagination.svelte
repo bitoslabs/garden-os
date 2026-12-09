@@ -34,8 +34,8 @@
 	});
 </script>
 
-<div class={cn('list-pagination fade-up', className)}>
-	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
+<div class={cn('list-pagination bento-card fade-up', className)}>
+	<div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
 		<!-- rows-per-page + range summary -->
 		<div class="text-muted flex flex-wrap items-center gap-3 text-xs">
 			<label class="flex items-center gap-2">
@@ -71,6 +71,9 @@
 				{/if}
 			</span>
 		</div>
+
+		<!-- subtle pill divider -->
+		<span class="hidden h-4 w-px bg-[var(--border)] sm:block"></span>
 
 		<!-- circular pill pager -->
 		<div class="flex items-center gap-1.5">
