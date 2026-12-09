@@ -11,12 +11,13 @@ use garden_ffi::{CoreConfig, CoreRequest, DispatchOutput, FfiResponse, GardenCor
 use garden_sim::{run_monte_carlo, simulate_crop};
 
 use crate::presets::{crop_presets, generate_weather_timeline};
-use crate::theme::{apply_garden_theme, ACCENT_LIME, TEXT_MUTED};
+use crate::theme::{ACCENT_LIME, TEXT_MUTED, apply_garden_theme};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ActiveTab {
     Dashboard,
     Simulator,
+    Weather,
     ScaleProfile,
 }
 
@@ -42,12 +43,17 @@ pub struct GardenDesktopApp {
     sim_same_family_prev: bool,
     sim_result: Option<SimulationResult>,
     mc_result: Option<MonteCarloResult>,
+    // Weather & IoT configuration (device-local)
+    weather: WeatherSettings,
+    weather_url: String,
+    weather_status: String,
     status_msg: String,
 }
 
 impl GardenDesktopApp {
     pub fn new(platform: String, db_path: Option<String>) -> Self {
-        let core = GardenCore::open(CoreConfig { db_path }).unwrap_or_else(|_| GardenCore::in_memory());
+        let core =
+            GardenCore::open(CoreConfig { db_path }).unwrap_or_else(|_| GardenCore::in_memory());
         let state = GardenState::default();
         let metrics = FarmMetrics::compute(&state);
         let presets = crop_presets();
@@ -71,6 +77,9 @@ impl GardenDesktopApp {
             sim_same_family_prev: false,
             sim_result: None,
             mc_result: None,
+            weather: WeatherSettings::default(),
+            weather_url: String::new(),
+            weather_status: "Configure a source, then build the request URL.".into(),
             status_msg: "Ready (Rust Core linked)".into(),
         };
         app.run_simulation();
@@ -141,10 +150,22 @@ impl GardenDesktopApp {
         ui.add_space(8.0);
 
         ui.horizontal_wrapped(|ui| {
-            metric_card(ui, "Total Area", &format!("{:.1} m²", self.metrics.total_plot_area_m2));
+            metric_card(
+                ui,
+                "Total Area",
+                &format!("{:.1} m²", self.metrics.total_plot_area_m2),
+            );
             metric_card(ui, "Plots", &self.state.plots.len().to_string());
-            metric_card(ui, "Active Plantings", &self.metrics.active_plantings.to_string());
-            metric_card(ui, "Net Balance", &format!("${:.2}", self.metrics.net_balance));
+            metric_card(
+                ui,
+                "Active Plantings",
+                &self.metrics.active_plantings.to_string(),
+            );
+            metric_card(
+                ui,
+                "Net Balance",
+                &format!("${:.2}", self.metrics.net_balance),
+            );
         });
 
         ui.add_space(14.0);
@@ -157,7 +178,11 @@ impl GardenDesktopApp {
                     .selected_text(format!("{:?}", self.new_plot_unit))
                     .show_ui(ui, |ui| {
                         ui.selectable_value(&mut self.new_plot_unit, AreaUnit::SquareMeter, "m²");
-                        ui.selectable_value(&mut self.new_plot_unit, AreaUnit::Rai, "Rai (1,600 m²)");
+                        ui.selectable_value(
+                            &mut self.new_plot_unit,
+                            AreaUnit::Rai,
+                            "Rai (1,600 m²)",
+                        );
                         ui.selectable_value(&mut self.new_plot_unit, AreaUnit::Hectare, "Hectare");
                         ui.selectable_value(&mut self.new_plot_unit, AreaUnit::Acre, "Acre");
                     });
@@ -219,7 +244,11 @@ impl GardenDesktopApp {
 
                 ui.label("Area:");
                 if ui
-                    .add(egui::DragValue::new(&mut self.sim_area).speed(0.1).range(0.1..=5000.0))
+                    .add(
+                        egui::DragValue::new(&mut self.sim_area)
+                            .speed(0.1)
+                            .range(0.1..=5000.0),
+                    )
                     .changed()
                 {
                     changed = true;
@@ -233,7 +262,10 @@ impl GardenDesktopApp {
                             (AreaUnit::Hectare, "Hectare"),
                             (AreaUnit::Acre, "Acre"),
                         ] {
-                            if ui.selectable_value(&mut self.sim_area_unit, unit, label).changed() {
+                            if ui
+                                .selectable_value(&mut self.sim_area_unit, unit, label)
+                                .changed()
+                            {
                                 changed = true;
                             }
                         }
@@ -249,11 +281,17 @@ impl GardenDesktopApp {
             });
 
             ui.horizontal_wrapped(|ui| {
-                if ui.checkbox(&mut self.sim_companion, "Companion Planting (+5%)").changed() {
+                if ui
+                    .checkbox(&mut self.sim_companion, "Companion Planting (+5%)")
+                    .changed()
+                {
                     changed = true;
                 }
                 if ui
-                    .checkbox(&mut self.sim_same_family_prev, "Same Family Last Season (-15% risk)")
+                    .checkbox(
+                        &mut self.sim_same_family_prev,
+                        "Same Family Last Season (-15% risk)",
+                    )
                     .changed()
                 {
                     changed = true;
@@ -272,8 +310,16 @@ impl GardenDesktopApp {
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
                 metric_card(ui, "Area", &format!("{:.0} m²", res.area_m2));
-                metric_card(ui, "Est. Yield", &format!("{:.1} kg", res.estimated_yield_kg));
-                metric_card(ui, "Net Profit", &format!("${:.2}", res.estimated_net_profit));
+                metric_card(
+                    ui,
+                    "Est. Yield",
+                    &format!("{:.1} kg", res.estimated_yield_kg),
+                );
+                metric_card(
+                    ui,
+                    "Net Profit",
+                    &format!("${:.2}", res.estimated_net_profit),
+                );
                 metric_card(
                     ui,
                     "Days to Ready",
@@ -281,7 +327,11 @@ impl GardenDesktopApp {
                         .map(|d| format!("Day {d}"))
                         .unwrap_or_else(|| "Incomplete".into()),
                 );
-                metric_card(ui, "Avg Stress", &format!("{:.0}%", res.average_stress_index * 100.0));
+                metric_card(
+                    ui,
+                    "Avg Stress",
+                    &format!("{:.0}%", res.average_stress_index * 100.0),
+                );
             });
 
             if let Some(mc) = &self.mc_result {
@@ -319,7 +369,11 @@ impl GardenDesktopApp {
                 .height(260.0)
                 .legend(egui_plot::Legend::default())
                 .show(ui, |plot_ui| {
-                    plot_ui.line(Line::new(progress_points).name("Growth Progress (%)").color(ACCENT_LIME));
+                    plot_ui.line(
+                        Line::new(progress_points)
+                            .name("Growth Progress (%)")
+                            .color(ACCENT_LIME),
+                    );
                     plot_ui.line(
                         Line::new(moisture_points)
                             .name("Soil Moisture (mm)")
@@ -327,6 +381,113 @@ impl GardenDesktopApp {
                     );
                 });
         }
+    }
+
+    fn ui_weather(&mut self, ui: &mut egui::Ui) {
+        ui.heading(RichText::new("Weather & IoT").color(ACCENT_LIME));
+        ui.label(
+            RichText::new(
+                "Pick the live weather source and optionally override it with a local IoT sensor gateway.",
+            )
+            .color(TEXT_MUTED),
+        );
+        ui.add_space(8.0);
+
+        ui.group(|ui| {
+            ui.label(RichText::new("Weather data source").strong());
+            egui::ComboBox::from_id_salt("weather_provider")
+                .selected_text(format!("{:?}", self.weather.provider))
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut self.weather.provider,
+                        WeatherProviderKind::OpenMeteo,
+                        "Open-Meteo (built-in)",
+                    );
+                    ui.selectable_value(
+                        &mut self.weather.provider,
+                        WeatherProviderKind::Custom,
+                        "Custom API endpoint",
+                    );
+                });
+
+            if self.weather.provider == WeatherProviderKind::Custom {
+                ui.horizontal(|ui| {
+                    ui.label("URL:");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.weather.custom_url)
+                            .desired_width(f32::INFINITY)
+                            .hint_text(
+                                "https://api.example.com/weather?lat={lat}&lon={lng}&key={key}",
+                            ),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("API key:");
+                    ui.add(egui::TextEdit::singleline(&mut self.weather.api_key).password(true));
+                });
+            }
+
+            ui.horizontal(|ui| {
+                ui.label("Auto-refresh (min):");
+                ui.add(egui::DragValue::new(&mut self.weather.refresh_minutes).range(1..=1440));
+                ui.checkbox(&mut self.weather.show_on_dashboard, "Show on dashboard");
+            });
+        });
+
+        ui.add_space(8.0);
+        ui.group(|ui| {
+            ui.checkbox(&mut self.weather.iot_enabled, "Connect IoT sensors");
+            if self.weather.iot_enabled {
+                ui.horizontal(|ui| {
+                    ui.label("Gateway URL:");
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.weather.iot_url)
+                            .desired_width(f32::INFINITY)
+                            .hint_text("http://192.168.1.50/api/sensors"),
+                    );
+                });
+                ui.horizontal(|ui| {
+                    ui.label("Token:");
+                    ui.add(egui::TextEdit::singleline(&mut self.weather.iot_token).password(true));
+                });
+            }
+            ui.label(
+                RichText::new("Keys and tokens stay on this device.")
+                    .small()
+                    .color(TEXT_MUTED),
+            );
+        });
+
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            if ui.button("Build request URL").clicked() {
+                let request = CoreRequest::WeatherBuildUrl {
+                    settings: self.weather.clone(),
+                    lat: 17.9757,
+                    lng: 102.6331,
+                };
+                let raw = serde_json::to_string(&request).unwrap_or_default();
+                let response = self.core.invoke_json(&raw);
+                match serde_json::from_str::<FfiResponse<String>>(&response) {
+                    Ok(FfiResponse::Ok { data }) => {
+                        self.weather_url = data;
+                        self.weather_status = "URL resolved by garden-contract.".into();
+                    }
+                    Ok(FfiResponse::Err { error }) => {
+                        self.weather_url.clear();
+                        self.weather_status = error;
+                    }
+                    Err(e) => self.weather_status = format!("decode error: {e}"),
+                }
+            }
+            if !self.weather_url.is_empty() {
+                ui.hyperlink_to("Open in browser", &self.weather_url);
+            }
+        });
+        if !self.weather_url.is_empty() {
+            ui.label(RichText::new(&self.weather_url).monospace().small());
+        }
+        ui.label(RichText::new(&self.weather_status).color(TEXT_MUTED));
     }
 
     fn ui_scale_profile(&mut self, ui: &mut egui::Ui) {
@@ -378,6 +539,7 @@ impl eframe::App for GardenDesktopApp {
                 ui.separator();
                 ui.selectable_value(&mut self.tab, ActiveTab::Dashboard, "Dashboard");
                 ui.selectable_value(&mut self.tab, ActiveTab::Simulator, "Farm Simulator");
+                ui.selectable_value(&mut self.tab, ActiveTab::Weather, "Weather & IoT");
                 ui.selectable_value(&mut self.tab, ActiveTab::ScaleProfile, "Scale Tiers");
                 ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
                     ui.label(RichText::new(&self.status_msg).small().color(TEXT_MUTED));
@@ -388,6 +550,7 @@ impl eframe::App for GardenDesktopApp {
             egui::ScrollArea::vertical().show(ui, |ui| match self.tab {
                 ActiveTab::Dashboard => self.ui_dashboard(ui),
                 ActiveTab::Simulator => self.ui_simulator(ui),
+                ActiveTab::Weather => self.ui_weather(ui),
                 ActiveTab::ScaleProfile => self.ui_scale_profile(ui),
             });
         });

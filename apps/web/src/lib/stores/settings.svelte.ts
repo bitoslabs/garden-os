@@ -10,6 +10,8 @@ import {
 	decryptSecretKey
 } from '$lib/utils/nostr';
 import type { Locale } from '$lib/i18n';
+import type { WeatherProviderKind } from '$lib/core/generated/WeatherProviderKind';
+import type { WeatherSettings } from '$lib/core/generated/WeatherSettings';
 import { mode } from 'mode-watcher';
 
 function hexToBytes(hex: string): Uint8Array {
@@ -79,6 +81,10 @@ export const GARDEN_DEFAULT_FEATURES: FeatureFlags = {
 	marketplace: false
 };
 
+/** Canonical provider/configuration types are generated from `garden-contract`. */
+export type WeatherProvider = WeatherProviderKind;
+export type { WeatherSettings };
+
 export interface Settings {
 	appearance: {
 		accentKey: string;
@@ -103,6 +109,7 @@ export interface Settings {
 	sync: {
 		offlineMode: boolean;
 	};
+	weather: WeatherSettings;
 	features: FeatureFlags;
 }
 
@@ -121,6 +128,16 @@ const DEFAULTS: Settings = {
 	locale: { lang: 'en', currency: 'USD', unitSystem: 'metric', dateFormat: 'dmy' },
 	notifications: { tasks: true, lowStock: true, pests: true, sync: true },
 	sync: { offlineMode: false },
+	weather: {
+		provider: 'open-meteo',
+		customUrl: '',
+		apiKey: '',
+		refreshMinutes: 20,
+		showOnDashboard: true,
+		iotEnabled: false,
+		iotUrl: '',
+		iotToken: ''
+	},
 	features: { ...GARDEN_DEFAULT_FEATURES }
 };
 
@@ -323,6 +340,12 @@ class SettingsStore {
 	}
 	toggleOfflineMode() {
 		this.state.sync.offlineMode = !this.state.sync.offlineMode;
+		this.saveToStorage();
+	}
+
+	// ---- Weather & IoT ----
+	setWeather(patch: Partial<WeatherSettings>) {
+		this.state.weather = { ...this.state.weather, ...patch };
 		this.saveToStorage();
 	}
 

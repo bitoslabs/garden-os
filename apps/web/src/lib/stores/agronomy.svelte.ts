@@ -1,4 +1,5 @@
 import { browser } from '$app/environment';
+import { settings } from './settings.svelte';
 import type { PestCategory } from '$lib/core/generated/PestCategory';
 import type { PestSighting } from '$lib/core/generated/PestSighting';
 import type { TreatmentRecord } from '$lib/core/generated/TreatmentRecord';
@@ -60,6 +61,17 @@ export interface WeatherForecast {
 	alerts: WeatherAlert[];
 }
 
+export type WeatherSource = 'open-meteo' | 'custom' | 'iot' | 'cache';
+
+/** Live reading from an optional IoT sensor gateway (HTTP JSON). */
+export interface IotReading {
+	temperatureC: number | null;
+	humidityPct: number | null;
+	windKmh: number | null;
+	soilMoisturePct: number | null;
+	fetchedAt: string;
+}
+
 export interface ActiveSafetyLock {
 	treatment: TreatmentRecord;
 	phiActive: boolean;
@@ -102,10 +114,8 @@ export function computeSafetyTimestamps(
 	if (Number.isNaN(baseMs)) {
 		return { safeHarvestAt: null, safeReentryAt: null };
 	}
-	const safeHarvestAt =
-		phiDays > 0 ? new Date(baseMs + phiDays * 86_400_000).toISOString() : null;
-	const safeReentryAt =
-		reiHours > 0 ? new Date(baseMs + reiHours * 3_600_000).toISOString() : null;
+	const safeHarvestAt = phiDays > 0 ? new Date(baseMs + phiDays * 86_400_000).toISOString() : null;
+	const safeReentryAt = reiHours > 0 ? new Date(baseMs + reiHours * 3_600_000).toISOString() : null;
 	return { safeHarvestAt, safeReentryAt };
 }
 
@@ -131,6 +141,172 @@ export function wmoWeatherInfo(code: number): { label: string; icon: string } {
 	if (code >= 80 && code <= 82) return { label: 'Rain Showers', icon: 'cloud-rain' };
 	if (code >= 95 && code <= 99) return { label: 'Thunderstorm', icon: 'cloud-lightning' };
 	return { label: 'Variable', icon: 'cloud-sun' };
+}
+
+function asRecord(value: unknown): Record<string, any> {
+	return value && typeof value === 'object' ? (value as Record<string, any>) : {};
+}
+
+function coerceNumber(value: unknown): number | null {
+	if (typeof value === 'number' && Number.isFinite(value)) return value;
+	if (typeof value === 'string' && value.trim() !== '') {
+		const n = Number(value);
+		if (Number.isFinite(n)) return n;
+	}
+	return null;
+}
+
+/** Read the first present numeric field from a dotted key list. */
+function readNumber(source: Record<string, any>, keys: string[]): number | null {
+	for (const key of keys) {
+		let cur: any = source;
+		for (const part of key.split('.')) {
+			cur = cur?.[part];
+			if (cur == null) break;
+		}
+		const n = coerceNumber(cur);
+		if (n != null) return n;
+	}
+	return null;
+}
+
+/** Try several scopes in order (e.g. `current`, then the response root). */
+function readAny(sources: Record<string, any>[], keys: string[]): number | null {
+	for (const source of sources) {
+		const n = readNumber(source, keys);
+		if (n != null) return n;
+	}
+	return null;
+}
+
+const TEMP_KEYS = ['temperature_2m', 'temperature', 'tempC', 'temp_c', 'temp', 'main.temp'];
+const HUMIDITY_KEYS = [
+	'relative_humidity_2m',
+	'humidity',
+	'humidityPct',
+	'rh',
+	'relativeHumidity',
+	'main.humidity'
+];
+const WIND_KEYS = [
+	'wind_speed_10m',
+	'windSpeedKmh',
+	'wind_speed',
+	'windSpeed',
+	'wind',
+	'wind.speed'
+];
+const PRECIP_KEYS = ['precipitation', 'precipMm', 'precip', 'rain', 'rain.1h'];
+const CODE_KEYS = ['weather_code', 'weatherCode', 'weathercode', 'code', 'condition_code'];
+const SOIL_KEYS = ['soil_moisture', 'soilMoisture', 'soilMoisturePct', 'soil'];
+
+/**
+ * Normalize either an Open-Meteo response or a generic JSON weather payload
+ * into the internal `WeatherForecast` shape.
+ */
+export function parseWeatherPayload(data: unknown, lat: number, lng: number): WeatherForecast {
+	const root = asRecord(data);
+	const currentRaw = asRecord(root.current ?? root.observations ?? root.main ?? root);
+	const dailyRaw = asRecord(root.daily);
+	const dates: string[] = Array.isArray(dailyRaw.time) ? dailyRaw.time : [];
+	const scopes = [currentRaw, root];
+
+	const daily: WeatherDayForecast[] = dates.slice(0, 5).map((date, idx) => ({
+		date,
+		weatherCode: Number(dailyRaw.weather_code?.[idx] ?? dailyRaw.weatherCode?.[idx] ?? 0),
+		tempMaxC: Number(
+			dailyRaw.temperature_2m_max?.[idx] ?? dailyRaw.tempMax?.[idx] ?? dailyRaw.temp_max?.[idx] ?? 0
+		),
+		tempMinC: Number(
+			dailyRaw.temperature_2m_min?.[idx] ?? dailyRaw.tempMin?.[idx] ?? dailyRaw.temp_min?.[idx] ?? 0
+		),
+		precipitationSumMm: Number(
+			dailyRaw.precipitation_sum?.[idx] ?? dailyRaw.precipitation?.[idx] ?? 0
+		),
+		precipitationProbMax: Number(
+			dailyRaw.precipitation_probability_max?.[idx] ??
+				dailyRaw.precipitation_probability?.[idx] ??
+				0
+		)
+	}));
+
+	return {
+		latitude: lat,
+		longitude: lng,
+		fetchedAt: new Date().toISOString(),
+		current: {
+			temperatureC: readAny(scopes, TEMP_KEYS) ?? daily[0]?.tempMaxC ?? 0,
+			humidityPct: readAny(scopes, HUMIDITY_KEYS) ?? 0,
+			precipitationMm: readAny(scopes, PRECIP_KEYS) ?? 0,
+			weatherCode: readAny(scopes, CODE_KEYS) ?? daily[0]?.weatherCode ?? 0,
+			windSpeedKmh: readAny(scopes, WIND_KEYS) ?? 0
+		},
+		daily,
+		alerts: buildWeatherAlerts(daily)
+	};
+}
+
+export function parseIotPayload(data: unknown): IotReading {
+	const root = asRecord(data);
+	const scopes = [asRecord(root.current ?? root.data ?? root.sensor ?? root), root];
+	return {
+		temperatureC: readAny(scopes, TEMP_KEYS),
+		humidityPct: readAny(scopes, HUMIDITY_KEYS),
+		windKmh: readAny(scopes, WIND_KEYS),
+		soilMoisturePct: readAny(scopes, SOIL_KEYS),
+		fetchedAt: new Date().toISOString()
+	};
+}
+
+function buildWeatherUrl(
+	lat: number,
+	lng: number
+): { url: string; headers: Record<string, string> } {
+	const cfg = settings.state.weather;
+	const headers: Record<string, string> = { Accept: 'application/json' };
+
+	if (cfg.provider === 'custom') {
+		const raw = cfg.customUrl.trim();
+		if (!raw) throw new Error('Custom weather endpoint URL is not configured');
+		if (cfg.apiKey.trim()) headers['X-Api-Key'] = cfg.apiKey.trim();
+
+		const hasCoord = /\{(lat|lng|lon)\}/i.test(raw);
+		let url = raw
+			.replace(/\{lat\}/gi, lat.toFixed(4))
+			.replace(/\{lng\}/gi, lng.toFixed(4))
+			.replace(/\{lon\}/gi, lng.toFixed(4))
+			.replace(/\{key\}/gi, encodeURIComponent(cfg.apiKey.trim()));
+		if (!hasCoord) {
+			const parsed = new URL(url);
+			parsed.searchParams.set('latitude', lat.toFixed(4));
+			parsed.searchParams.set('longitude', lng.toFixed(4));
+			url = parsed.toString();
+		}
+		return { url, headers };
+	}
+
+	const params = new URLSearchParams({
+		latitude: lat.toFixed(4),
+		longitude: lng.toFixed(4),
+		current: 'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
+		daily:
+			'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max',
+		timezone: 'auto',
+		forecast_days: '5'
+	});
+	return {
+		url: `https://api.open-meteo.com/v1/forecast?${params.toString()}`,
+		headers
+	};
+}
+
+function mergeIotCurrent(current: WeatherCurrent, iot: IotReading): WeatherCurrent {
+	return {
+		...current,
+		temperatureC: iot.temperatureC ?? current.temperatureC,
+		humidityPct: iot.humidityPct ?? current.humidityPct,
+		windSpeedKmh: iot.windKmh ?? current.windSpeedKmh
+	};
 }
 
 export function evaluateSoilPh(ph: number): SoilBadgeInfo {
@@ -187,7 +363,8 @@ function buildWeatherAlerts(daily: WeatherDayForecast[]): WeatherAlert[] {
 	}
 
 	const heavyRainDays = daily.filter(
-		(d) => d.precipitationSumMm >= 25 || (d.precipitationProbMax >= 80 && d.precipitationSumMm >= 15)
+		(d) =>
+			d.precipitationSumMm >= 25 || (d.precipitationProbMax >= 80 && d.precipitationSumMm >= 15)
 	);
 	if (heavyRainDays.length > 0) {
 		const maxRain = Math.max(...heavyRainDays.map((d) => d.precipitationSumMm));
@@ -262,6 +439,11 @@ class AgronomyStore {
 	weatherLoading = $state<boolean>(false);
 	weatherError = $state<string | null>(null);
 	weatherOffline = $state<boolean>(false);
+	weatherSource = $state<WeatherSource | null>(loadCachedWeather() ? 'cache' : null);
+
+	iotReading = $state<IotReading | null>(null);
+	iotLoading = $state<boolean>(false);
+	iotError = $state<string | null>(null);
 
 	private clockTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -422,20 +604,62 @@ class AgronomyStore {
 		this.persist();
 	}
 
-	// ---- Open-Meteo Live Weather ----
+	// ---- Live Weather (Open-Meteo / custom endpoint) + IoT overlay ----
+
+	/** Poll the optional IoT sensor gateway. Returns true when a fresh reading was loaded. */
+	async fetchIot(force = false): Promise<boolean> {
+		if (!browser) return false;
+		const cfg = settings.state.weather;
+		if (!cfg.iotEnabled || !cfg.iotUrl.trim()) {
+			this.iotError = null;
+			return false;
+		}
+
+		if (!force && this.iotReading) {
+			const ageMs = Date.now() - Date.parse(this.iotReading.fetchedAt);
+			if (ageMs < 60_000) return true;
+		}
+
+		this.iotLoading = true;
+		this.iotError = null;
+		try {
+			const headers: Record<string, string> = { Accept: 'application/json' };
+			if (cfg.iotToken.trim()) headers['X-Api-Token'] = cfg.iotToken.trim();
+
+			const controller = new AbortController();
+			const timeoutId = setTimeout(() => controller.abort(), 8000);
+			let res: Response;
+			try {
+				res = await fetch(cfg.iotUrl.trim(), { headers, signal: controller.signal });
+			} finally {
+				clearTimeout(timeoutId);
+			}
+
+			if (!res.ok) throw new Error(`IoT gateway responded with HTTP ${res.status}`);
+			this.iotReading = parseIotPayload(await res.json());
+			return true;
+		} catch (err) {
+			this.iotError = err instanceof Error ? err.message : 'Unable to reach the IoT gateway';
+			return false;
+		} finally {
+			this.iotLoading = false;
+		}
+	}
 
 	async fetchWeather(lat: number, lng: number, force = false): Promise<void> {
 		if (!browser) return;
+		const cfg = settings.state.weather;
 
-		// Use fresh cached data (< 20 minutes old) for same coordinates unless forced
-		if (!force && this.weather) {
+		// Reuse a fresh forecast for the same coordinates unless the caller forces a refresh.
+		if (!force && this.weather && cfg.provider === 'open-meteo' && !cfg.iotEnabled) {
 			const ageMs = Date.now() - Date.parse(this.weather.fetchedAt);
 			const sameCoords =
 				Math.abs(this.weather.latitude - lat) < 0.01 &&
 				Math.abs(this.weather.longitude - lng) < 0.01;
-			if (sameCoords && ageMs < 20 * 60_000) {
+			if (sameCoords && ageMs < Math.max(1, cfg.refreshMinutes) * 60_000) {
 				this.weatherOffline = false;
 				this.weatherError = null;
+				if (this.weatherSource === 'cache') this.weatherSource = 'open-meteo';
 				return;
 			}
 		}
@@ -443,68 +667,74 @@ class AgronomyStore {
 		this.weatherLoading = true;
 		this.weatherError = null;
 
-		try {
-			const params = new URLSearchParams({
-				latitude: lat.toFixed(4),
-				longitude: lng.toFixed(4),
-				current:
-					'temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m',
-				daily:
-					'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max',
-				timezone: 'auto',
-				forecast_days: '5'
-			});
+		let forecast: WeatherForecast | null = null;
+		let source: WeatherSource = cfg.provider === 'custom' ? 'custom' : 'open-meteo';
 
+		try {
+			const { url, headers } = buildWeatherUrl(lat, lng);
 			const controller = new AbortController();
 			const timeoutId = setTimeout(() => controller.abort(), 8000);
-			const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`, {
-				signal: controller.signal
-			});
-			clearTimeout(timeoutId);
-
-			if (!res.ok) {
-				throw new Error(`Weather API responded with HTTP ${res.status}`);
+			let res: Response;
+			try {
+				res = await fetch(url, { headers, signal: controller.signal });
+			} finally {
+				clearTimeout(timeoutId);
 			}
 
-			const data = await res.json();
-			const currentRaw = data.current ?? {};
-			const dailyRaw = data.daily ?? {};
-			const dates: string[] = Array.isArray(dailyRaw.time) ? dailyRaw.time : [];
+			if (!res.ok) throw new Error(`Weather API responded with HTTP ${res.status}`);
+			forecast = parseWeatherPayload(await res.json(), lat, lng);
+		} catch (err) {
+			this.weatherError =
+				err instanceof Error ? err.message : 'Unable to reach the weather service';
+		}
 
-			const daily: WeatherDayForecast[] = dates.slice(0, 5).map((date, idx) => ({
-				date,
-				weatherCode: Number(dailyRaw.weather_code?.[idx] ?? 0),
-				tempMaxC: Number(dailyRaw.temperature_2m_max?.[idx] ?? 0),
-				tempMinC: Number(dailyRaw.temperature_2m_min?.[idx] ?? 0),
-				precipitationSumMm: Number(dailyRaw.precipitation_sum?.[idx] ?? 0),
-				precipitationProbMax: Number(dailyRaw.precipitation_probability_max?.[idx] ?? 0)
-			}));
+		const iotLive = cfg.iotEnabled ? await this.fetchIot(force) : false;
 
-			const forecast: WeatherForecast = {
+		if (forecast) {
+			if (cfg.iotEnabled && this.iotReading && (iotLive || this.iotError)) {
+				forecast.current = mergeIotCurrent(forecast.current, this.iotReading);
+				source = 'iot';
+			}
+			this.weather = forecast;
+			this.weatherSource = source;
+			this.weatherOffline = !!this.weatherError;
+			this.persistWeather(forecast);
+		} else if (this.weather) {
+			// Keep the cached forecast; overlay a live IoT reading when available.
+			if (this.iotReading) {
+				this.weather = {
+					...this.weather,
+					current: mergeIotCurrent(this.weather.current, this.iotReading)
+				};
+				this.weatherSource = 'iot';
+			} else {
+				this.weatherSource = 'cache';
+			}
+			this.weatherOffline = true;
+		} else if (iotLive && this.iotReading) {
+			// Weather API unavailable but the local gateway is reachable.
+			this.weather = {
 				latitude: lat,
 				longitude: lng,
 				fetchedAt: new Date().toISOString(),
 				current: {
-					temperatureC: Number(currentRaw.temperature_2m ?? daily[0]?.tempMaxC ?? 0),
-					humidityPct: Number(currentRaw.relative_humidity_2m ?? 0),
-					precipitationMm: Number(currentRaw.precipitation ?? 0),
-					weatherCode: Number(currentRaw.weather_code ?? daily[0]?.weatherCode ?? 0),
-					windSpeedKmh: Number(currentRaw.wind_speed_10m ?? 0)
+					temperatureC: this.iotReading.temperatureC ?? 0,
+					humidityPct: this.iotReading.humidityPct ?? 0,
+					precipitationMm: 0,
+					weatherCode: 0,
+					windSpeedKmh: this.iotReading.windKmh ?? 0
 				},
-				daily,
-				alerts: buildWeatherAlerts(daily)
+				daily: [],
+				alerts: []
 			};
-
-			this.weather = forecast;
+			this.weatherSource = 'iot';
 			this.weatherOffline = false;
-			this.persistWeather(forecast);
-		} catch (err) {
+			this.persistWeather(this.weather);
+		} else {
 			this.weatherOffline = true;
-			this.weatherError =
-				err instanceof Error ? err.message : 'Unable to reach Open-Meteo (offline mode)';
-		} finally {
-			this.weatherLoading = false;
 		}
+
+		this.weatherLoading = false;
 	}
 }
 

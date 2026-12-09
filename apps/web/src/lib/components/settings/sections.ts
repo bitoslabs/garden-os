@@ -65,6 +65,13 @@ export const settingsGroups: SettingsGroupDef[] = [
 				color: '#f59e0b'
 			},
 			{
+				key: 'weather',
+				to: '/settings/weather',
+				labelKey: 'settings.weather',
+				icon: 'cloud-sun',
+				color: '#0ea5e9'
+			},
+			{
 				key: 'notifications',
 				to: '/settings/notifications',
 				labelKey: 'settings.notifications',

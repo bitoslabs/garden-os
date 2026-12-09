@@ -8,9 +8,11 @@ pub mod entities;
 pub mod kinds;
 pub mod simulator;
 pub mod units;
+pub mod weather;
 
 pub use commands::*;
 pub use entities::*;
 pub use kinds::*;
 pub use simulator::*;
 pub use units::*;
+pub use weather::*;

@@ -14,9 +14,15 @@
 
 	function exportData() {
 		if (!browser) return;
+		const safeSettings = JSON.parse(JSON.stringify(settings.state));
+		// Never include device-local transcriber secrets in a portable backup.
+		if (safeSettings.weather) {
+			safeSettings.weather.apiKey = '';
+			safeSettings.weather.iotToken = '';
+		}
 		const payload = {
 			exportedAt: new Date().toISOString(),
-			settings: settings.state,
+			settings: safeSettings,
 			garden: garden.state
 		};
 		const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -62,7 +68,10 @@
 					<div class="text-muted mt-0.5 text-xs">{t('sec.offlineModeDesc')}</div>
 				</div>
 			</div>
-			<Toggle checked={settings.state.sync.offlineMode} onToggle={() => settings.toggleOfflineMode()} />
+			<Toggle
+				checked={settings.state.sync.offlineMode}
+				onToggle={() => settings.toggleOfflineMode()}
+			/>
 		</div>
 
 		<div class="border-app flex items-center justify-between gap-4 border-b py-4">

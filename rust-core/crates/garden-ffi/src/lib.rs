@@ -12,9 +12,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use garden_contract::*;
 use garden_domain::{
-    apply_command, compute_crop_economics, group_tasks_by_day, trace_harvest_lot, FarmMetrics,
+    FarmMetrics, apply_command, compute_crop_economics, group_tasks_by_day, trace_harvest_lot,
 };
-use garden_nostr::{build_d_tag, IdentityInfo, NostrSigner, RelayConfig, RelayPool};
+use garden_nostr::{IdentityInfo, NostrSigner, RelayConfig, RelayPool, build_d_tag};
 use garden_sim::{run_monte_carlo, simulate_crop};
 use garden_storage::{
     InMemoryStoreRepository, SqliteStoreRepository, StorageError, StoreRepository, StoredOutboxItem,
@@ -98,6 +98,18 @@ pub enum CoreRequest {
     },
     FeaturePreset {
         preset: FeaturePreset,
+    },
+    WeatherDefaults,
+    WeatherBuildUrl {
+        settings: WeatherSettings,
+        lat: f64,
+        lng: f64,
+    },
+    WeatherNormalize {
+        payload_json: String,
+    },
+    IotNormalize {
+        payload_json: String,
     },
     DetectArchetype {
         name: String,
@@ -223,8 +235,25 @@ impl GardenCore {
                 seed,
             } => serialize_ok(run_monte_carlo(&request, iterations, seed)),
             CoreRequest::ScaleCapabilities { tier } => serialize_ok(tier.default_capabilities()),
-            CoreRequest::FeaturePreset { preset } => {
-                serialize_ok(FeatureFlags::for_preset(preset))
+            CoreRequest::FeaturePreset { preset } => serialize_ok(FeatureFlags::for_preset(preset)),
+            CoreRequest::WeatherDefaults => serialize_ok(WeatherSettings::default()),
+            CoreRequest::WeatherBuildUrl { settings, lat, lng } => {
+                match settings.build_url(lat, lng) {
+                    Ok(url) => serialize_ok(url),
+                    Err(e) => serialize_err(e.to_string()),
+                }
+            }
+            CoreRequest::WeatherNormalize { payload_json } => {
+                match WeatherReading::from_provider_json(&payload_json) {
+                    Ok(reading) => serialize_ok(reading),
+                    Err(e) => serialize_err(e.to_string()),
+                }
+            }
+            CoreRequest::IotNormalize { payload_json } => {
+                match WeatherReading::from_iot_json(&payload_json) {
+                    Ok(reading) => serialize_ok(reading),
+                    Err(e) => serialize_err(e.to_string()),
+                }
             }
             CoreRequest::DetectArchetype {
                 name,
@@ -378,9 +407,8 @@ mod tests {
     #[test]
     fn core_generates_and_reloads_nostr_identity() {
         let core = GardenCore::in_memory();
-        let gen_raw = core.invoke_json(
-            &serde_json::to_string(&CoreRequest::GenerateIdentity).unwrap(),
-        );
+        let gen_raw =
+            core.invoke_json(&serde_json::to_string(&CoreRequest::GenerateIdentity).unwrap());
         let generated: FfiResponse<GeneratedIdentity> = serde_json::from_str(&gen_raw).unwrap();
         let ident = match generated {
             FfiResponse::Ok { data } => data,

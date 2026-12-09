@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
+	import { agronomy, DEFAULT_COORDS } from '$lib/stores/agronomy.svelte';
 	import ProgressRing from '$lib/components/ui/ProgressRing.svelte';
 	import AreaChart from '$lib/components/charts/AreaChart.svelte';
 	import EmptyState from '$lib/components/feedback/EmptyState.svelte';
@@ -73,15 +76,33 @@
 			if (activityFilter === 'positive' && item.positive === false) return false;
 			if (activityFilter === 'expense' && item.positive !== false) return false;
 			if (!q) return true;
-			return (
-				item.title.toLowerCase().includes(q) ||
-				item.detail.toLowerCase().includes(q)
-			);
+			return item.title.toLowerCase().includes(q) || item.detail.toLowerCase().includes(q);
 		});
 	});
 
 	const firstName = $derived(settings.state.identity.name?.trim()?.split(' ')[0] || 'farmer');
 	const hasFinance = $derived(garden.state.finance.length > 0);
+
+	const weatherCoords = $derived({
+		lat: typeof garden.state.farm.lat === 'number' ? garden.state.farm.lat : DEFAULT_COORDS.lat,
+		lng: typeof garden.state.farm.lng === 'number' ? garden.state.farm.lng : DEFAULT_COORDS.lng,
+		label: garden.farm.location?.trim() || DEFAULT_COORDS.label
+	});
+	const liveWeather = $derived(agronomy.weather?.current ?? null);
+	const weatherEnabled = $derived(settings.state.weather.showOnDashboard);
+
+	onMount(() => {
+		if (weatherEnabled) agronomy.fetchWeather(weatherCoords.lat, weatherCoords.lng, false);
+	});
+
+	$effect(() => {
+		if (!browser || !weatherEnabled) return;
+		const minutes = Math.max(1, settings.state.weather.refreshMinutes);
+		const id = setInterval(() => {
+			agronomy.fetchWeather(weatherCoords.lat, weatherCoords.lng, true);
+		}, minutes * 60_000);
+		return () => clearInterval(id);
+	});
 </script>
 
 <svelte:head><title>Dashboard · GardenOS</title></svelte:head>
@@ -169,7 +190,19 @@
 	</div>
 
 	<!-- Environment / Weather Pill Strip -->
-	<WeatherStrip location={garden.farm.location} />
+	{#if weatherEnabled}
+		<WeatherStrip
+			tempC={liveWeather?.temperatureC ?? null}
+			humidityPct={liveWeather?.humidityPct ?? null}
+			windKmh={liveWeather?.windSpeedKmh ?? null}
+			precipMm={liveWeather?.precipitationMm ?? null}
+			weatherCode={liveWeather?.weatherCode ?? null}
+			location={weatherCoords.label}
+			loading={agronomy.weatherLoading}
+			offline={agronomy.weatherOffline}
+			source={agronomy.weatherSource}
+		/>
+	{/if}
 
 	<!-- TOP ASYMMETRIC BENTO ROW (12 cols on xl, stacked cleanly on mobile) -->
 	<div class="grid grid-cols-1 gap-4 xl:grid-cols-12">
@@ -188,8 +221,14 @@
 					{currency(garden.netProfit, settings.state.locale.currency, lang)}
 				</div>
 				<div class="mt-1.5 flex items-center gap-2 text-xs">
-					<span class="rounded-full bg-[var(--positive)]/15 px-2 py-0.5 font-semibold text-[var(--positive)]">
-						{t('dashboard.totalIncome')}: {compactCurrency(garden.totalIncome, settings.state.locale.currency, lang)}
+					<span
+						class="rounded-full bg-[var(--positive)]/15 px-2 py-0.5 font-semibold text-[var(--positive)]"
+					>
+						{t('dashboard.totalIncome')}: {compactCurrency(
+							garden.totalIncome,
+							settings.state.locale.currency,
+							lang
+						)}
 					</span>
 				</div>
 
@@ -215,7 +254,9 @@
 
 			<!-- 3 Mini Holdings Sub-cards -->
 			<div class="mt-5 border-t border-[var(--border)] pt-4">
-				<div class="text-muted mb-2.5 flex items-center justify-between text-[11px] font-semibold uppercase">
+				<div
+					class="text-muted mb-2.5 flex items-center justify-between text-[11px] font-semibold uppercase"
+				>
 					<span>{t('dashboard.holdings')}</span>
 					<span>{garden.state.plots.length} {t('nav.land')}</span>
 				</div>
@@ -266,7 +307,8 @@
 						{number(garden.seasonHarvestKg, lang)} <span class="text-sm font-medium">kg</span>
 					</div>
 					<div class="mt-1 text-[11px] font-medium opacity-85">
-						{readyCount} {t('dashboard.readyToHarvest')}
+						{readyCount}
+						{t('dashboard.readyToHarvest')}
 					</div>
 				</div>
 			</a>
@@ -345,7 +387,9 @@
 					<h2 class="text-sm font-semibold sm:text-base">{t('dashboard.incomeVsSpending')}</h2>
 					<p class="text-muted text-xs">Cashflow trend (8 months)</p>
 				</div>
-				<div class="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] p-0.5">
+				<div
+					class="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] p-0.5"
+				>
 					{#each periods as p (p.key)}
 						<button
 							type="button"
@@ -499,11 +543,14 @@
 							class="w-full rounded-full border border-[var(--border)] bg-[var(--surface-2)] py-1.5 pr-3 pl-8 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
 						/>
 					</div>
-					<div class="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] p-0.5 text-[11px]">
-						{#each (['all', 'positive', 'expense'] as const) as f (f)}
+					<div
+						class="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] p-0.5 text-[11px]"
+					>
+						{#each ['all', 'positive', 'expense'] as const as f (f)}
 							<button
 								type="button"
-								class="rounded-full px-2.5 py-1 font-semibold capitalize transition {activityFilter === f
+								class="rounded-full px-2.5 py-1 font-semibold capitalize transition {activityFilter ===
+								f
 									? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
 									: 'text-muted hover:text-[var(--fg)]'}"
 								onclick={() => (activityFilter = f)}
