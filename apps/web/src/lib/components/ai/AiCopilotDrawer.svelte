@@ -9,6 +9,7 @@
 	import { bdgoAi } from '$lib/stores/bdgo-ai-client.svelte';
 
 	let promptInput = $state('');
+	let expanded = $state(false);
 	let messagesContainer = $state<HTMLDivElement | null>(null);
 
 	const ai = $derived(settings.value.ai);
@@ -95,16 +96,16 @@
 			aria-modal="false"
 			aria-label="GardenOS AI Copilot"
 			transition:fly={{ y: 18, duration: 200 }}
-			class="fixed right-3 bottom-20 z-50 flex h-[min(76vh,620px)] w-[calc(100vw-1.5rem)] max-w-[400px] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg)]/95 shadow-2xl backdrop-blur-xl sm:right-5 lg:right-6 lg:bottom-6"
+			class="border-app fixed right-3 bottom-20 z-50 flex h-[min(76vh,620px)] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border bg-[var(--bg)]/95 shadow-2xl backdrop-blur-xl transition-[max-width] duration-200 sm:right-5 lg:right-6 lg:bottom-6 {expanded
+				? 'max-w-[560px]'
+				: 'max-w-[400px]'}"
 		>
 				<!-- Header -->
-				<div class="border-b border-[var(--border)] px-4 py-3.5">
+				<div class="border-app border-b px-4 py-3">
 					<div class="flex items-center justify-between gap-2">
 						<div class="flex items-center gap-2.5">
-							<div
-								class="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-500/15 text-purple-400"
-							>
-								<Icon name="sparkles" size={16} />
+							<div class="icon-box flex h-8 w-8 items-center justify-center rounded-xl">
+								<Icon name="sparkles" size={16} class="text-accent" />
 							</div>
 							<div>
 								<h2 class="text-sm font-semibold text-[var(--fg)]">GardenOS AI Copilot</h2>
@@ -115,6 +116,14 @@
 						</div>
 
 						<div class="flex items-center gap-1">
+							<button
+								type="button"
+								onclick={() => (expanded = !expanded)}
+								title={expanded ? 'Compact panel' : 'Expand panel for charts & tables'}
+								class="text-muted hover:text-fg hidden rounded-lg p-1.5 transition hover:bg-[var(--surface-2)] sm:inline-flex"
+							>
+								<Icon name={expanded ? 'minimize-2' : 'maximize-2'} size={15} />
+							</button>
 							<a
 								href="/settings/ai"
 								onclick={() => aiAssistant.toggleDrawer(false)}

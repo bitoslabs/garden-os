@@ -33,6 +33,19 @@
 						: null;
 			case 'locale':
 				return LOCALE_NAMES[settings.state.locale.lang] ?? null;
+			case 'ai':
+				return !settings.value.ai.enabled
+					? 'Off'
+					: settings.value.ai.mode === 'bdgo'
+						? 'bdgo'
+						: 'BYOK';
+			case 'modules': {
+				const vals = Object.values(settings.value.features);
+				const enabledCount = vals.filter(Boolean).length;
+				return `${enabledCount}/${vals.length}`;
+			}
+			case 'appearance':
+				return settings.state.appearance.accentKey;
 			default:
 				return null;
 		}

@@ -1,6 +1,6 @@
 import { browser } from '$app/environment';
-import { finalizeEvent, type EventTemplate } from 'nostr-tools/pure';
-import { nip07SignEvent } from '$lib/utils/nostr';
+import type { EventTemplate } from 'nostr-tools/pure';
+import { auth } from './auth.svelte';
 import { settings } from './settings.svelte';
 
 const BDGO_SESSION_KEY = 'gardenos:bdgo-session';
@@ -119,19 +119,18 @@ class BdgoAiClient {
 	private canSignNostr(): boolean {
 		const id = settings.value.identity;
 		if (id.method === 'nip07' && id.pubkey) return true;
+		if (id.method === 'nip46' && id.pubkey) return true;
 		if (id.method === 'nsec' && id.pubkey && id.secretKey) return true;
 		return false;
 	}
 
 	private async signTemplate(template: EventTemplate) {
-		const id = settings.value.identity;
-		if (id.method === 'nip07') {
-			return await nip07SignEvent(template);
+		if (!this.canSignNostr()) {
+			throw new Error(
+				'No Nostr signing key available (connect NIP-07, NIP-46, or unlocked nsec in Settings → Account).'
+			);
 		}
-		if (id.method === 'nsec' && id.secretKey) {
-			return finalizeEvent(template, hexToBytes(id.secretKey));
-		}
-		throw new Error('No unlocked Nostr signing key (connect NIP-07 or nsec in Settings → Account).');
+		return await auth.signEvent(template);
 	}
 
 	private headers(token?: string, hasBody = false): Record<string, string> {
@@ -236,7 +235,7 @@ class BdgoAiClient {
 		if (!this.canSignNostr()) {
 			this.status = 'auth-required';
 			this.lastError =
-				'Connect a Nostr identity (NIP-07 or unlocked nsec) in Settings → Account to use bdgo-ai-service.';
+				'Connect a Nostr identity (NIP-07, NIP-46, or unlocked nsec) in Settings → Account to use bdgo-ai-service.';
 			return false;
 		}
 

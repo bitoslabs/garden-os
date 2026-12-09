@@ -80,7 +80,7 @@
 							class="pulse-dot h-2.5 w-2.5 shrink-0 rounded-full"
 							style={`background: ${meta.dot}`}
 						></span>
-						<div class="min-w-0 basis-[55%] flex-1">
+						<div class="min-w-0 flex-1 basis-[55%]">
 							<div class="truncate font-mono text-[13px] sm:text-sm">{r.url}</div>
 							<div class="text-[11px]" style={`color: ${meta.dot}`}>{meta.label}</div>
 						</div>
@@ -136,7 +136,7 @@
 			</button>
 		</div>
 		<p class="text-muted-2 mt-3 flex items-center gap-1.5 text-[11px]">
-			<Icon name="info" size={10} /> relay.damus.io · nos.lol · relay.nostr.band · offchain.pub
+			<Icon name="info" size={10} /> nostr-01.yakihonne.com · nos.lol · relay.bitos.space · offchain.pub
 		</p>
 	</GlassCard>
 </SettingsSection>

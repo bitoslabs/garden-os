@@ -4,6 +4,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import Toggle from '$lib/components/ui/Toggle.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import SettingsSection from '$lib/components/settings/SettingsSection.svelte';
 	import {
 		settings,
 		type AiDomainWritePermissions,
@@ -21,6 +22,7 @@
 	import { aiAssistant, type ConnectionTestResult } from '$lib/stores/ai-assistant.svelte';
 	import { bdgoAi } from '$lib/stores/bdgo-ai-client.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
+	import { t } from '$lib/utils/i18n.svelte';
 
 	let showKey = $state(false);
 	let testing = $state(false);
@@ -246,7 +248,12 @@
 	];
 </script>
 
-<div class="space-y-5">
+<SettingsSection
+	icon="sparkles"
+	title={t('settings.ai')}
+	description="Zero-retention GardenOS AI or your own BYOK key, with privacy scopes & approval gates."
+>
+<div class="space-y-4">
 	<!-- Master Toggle + Privacy Status Strip -->
 	<GlassCard class="space-y-4 p-5">
 		<div class="flex flex-wrap items-start justify-between gap-4">
@@ -1071,3 +1078,4 @@
 		</div>
 	</GlassCard>
 </div>
+</SettingsSection>

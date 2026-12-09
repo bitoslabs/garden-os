@@ -10,6 +10,7 @@
 	import AppHeader from '$lib/components/app/AppHeader.svelte';
 	import AppMobileNav from '$lib/components/app/AppMobileNav.svelte';
 	import AppCommandPalette from '$lib/components/app/AppCommandPalette.svelte';
+	import QuickSettings from '$lib/components/app/QuickSettings.svelte';
 	import AiCopilotDrawer from '$lib/components/ai/AiCopilotDrawer.svelte';
 	import Toaster from '$lib/components/app/Toaster.svelte';
 	import { aiSecrets } from '$lib/stores/ai-secrets.svelte';
@@ -53,12 +54,12 @@
 <svelte:window on:keydown={onKeydown} />
 
 {#if isAuthRoute}
-	<div class="flex min-h-screen flex-col">
+	<div class="relative flex min-h-screen flex-col">
+		<div class="absolute top-4 right-4 z-20">
+			<QuickSettings />
+		</div>
 		<div class="flex flex-1 flex-col items-center justify-center px-4 py-10">
 			{@render children()}
-			<div class="text-muted-2 mt-6 max-w-sm text-center text-xs">
-				GardenOS is decentralized — your keys never leave your device.
-			</div>
 		</div>
 	</div>
 {:else}
@@ -67,9 +68,7 @@
 		<AppHeader />
 		<div class="flex min-h-0 flex-1 overflow-hidden">
 			<AppSidebar />
-			<main
-				class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-2 pb-3 sm:px-5 md:px-6 lg:px-8"
-			>
+			<main class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-2 pb-3 sm:px-5 md:px-6 lg:px-8">
 				<div class="mx-auto w-full max-w-[1360px]">
 					{@render children()}
 				</div>

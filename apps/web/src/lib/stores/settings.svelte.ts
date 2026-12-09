@@ -244,10 +244,17 @@ export interface Settings {
 const STORAGE_KEY = 'gardenos:settings';
 
 export const DEFAULT_RELAYS: Relay[] = [
-	{ url: 'wss://relay.damus.io', read: true, write: true, enabled: true },
+	{ url: 'wss://nostr-01.yakihonne.com', read: true, write: true, enabled: true },
 	{ url: 'wss://nos.lol', read: true, write: true, enabled: true },
-	{ url: 'wss://relay.nostr.band', read: true, write: false, enabled: true }
+	{ url: 'wss://relay.bitos.space', read: true, write: true, enabled: true }
 ];
+
+/** Legacy defaults that were replaced because they are frequently unreachable. */
+const LEGACY_DEFAULT_RELAY_URLS = new Set([
+	'wss://relay.damus.io',
+	'wss://nos.lol',
+	'wss://relay.nostr.band'
+]);
 
 const DEFAULTS: Settings = {
 	appearance: { accentKey: 'lime', fontScale: 'base', density: 'comfortable', radius: 'normal' },
@@ -659,7 +666,16 @@ class SettingsStore {
 			const raw = localStorage.getItem(STORAGE_KEY);
 			if (!raw) return;
 			const saved = JSON.parse(raw) as Partial<Settings>;
-			this.state = deepMerge(structuredClone(DEFAULTS), saved);
+			const merged = deepMerge(structuredClone(DEFAULTS), saved);
+			// Migrate devices still on the old default relay set.
+			const relays = merged.relays ?? [];
+			if (
+				relays.length === LEGACY_DEFAULT_RELAY_URLS.size &&
+				relays.every((relay) => LEGACY_DEFAULT_RELAY_URLS.has(relay.url))
+			) {
+				merged.relays = structuredClone(DEFAULT_RELAYS);
+			}
+			this.state = merged;
 			if (this.state.ai?.bdgo?.baseUrl === 'https://ai.bitdigo.example') {
 				this.state.ai.bdgo.baseUrl = 'https://ai.bitdigo.com';
 			}
