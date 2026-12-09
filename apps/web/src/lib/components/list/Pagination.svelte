@@ -1,11 +1,14 @@
 <script lang="ts">
+	import { browser } from '$app/environment';
 	import Icon from '$lib/components/Icon.svelte';
 	import { cn } from '$lib/utils';
 	import { t } from '$lib/utils/i18n.svelte';
 	import type { ListControls } from '$lib/utils/list.svelte';
 
 	/**
-	 * Floating Bento pagination footer shared by every list/data-table page.
+	 * Floating Bento pagination pill shared by every list/data-table page.
+	 * Hidden when all items fit on a single page (0 or 1 page at min page size).
+	 * Reveals when scrolling down / near bottom, hides when scrolling back up.
 	 */
 	let {
 		controls,
@@ -14,6 +17,50 @@
 		controls: ListControls<any>;
 		class?: string;
 	} = $props();
+
+	const minPageSize = $derived(controls.pageSizeOptions[0] ?? 10);
+	const shouldRender = $derived(
+		controls.total > 0 && (controls.totalPages > 1 || controls.total > minPageSize)
+	);
+
+	let rootEl = $state<HTMLDivElement | null>(null);
+	let hidden = $state(false);
+
+	$effect(() => {
+		if (!browser || !rootEl || !shouldRender) {
+			hidden = false;
+			return;
+		}
+		const scroller = rootEl.closest('main') ?? window;
+		let lastY = scroller === window ? window.scrollY : (scroller as HTMLElement).scrollTop;
+
+		const onScroll = () => {
+			const curY = scroller === window ? window.scrollY : (scroller as HTMLElement).scrollTop;
+			const maxY =
+				scroller === window
+					? document.documentElement.scrollHeight - window.innerHeight
+					: (scroller as HTMLElement).scrollHeight - (scroller as HTMLElement).clientHeight;
+
+			if (maxY <= 40) {
+				hidden = false;
+				return;
+			}
+
+			const nearBottom = maxY - curY < 100;
+			const delta = curY - lastY;
+
+			// Show when scrolling down toward next page or near bottom; hide when scrolling back up
+			if (nearBottom || delta > 8) {
+				hidden = false;
+			} else if (delta < -12 && curY > 32) {
+				hidden = true;
+			}
+			lastY = curY;
+		};
+
+		scroller.addEventListener('scroll', onScroll, { passive: true });
+		return () => scroller.removeEventListener('scroll', onScroll);
+	});
 
 	const pageNumbers = $derived.by(() => {
 		const total = controls.totalPages;
@@ -34,7 +81,15 @@
 	});
 </script>
 
-<div class={cn('list-pagination bento-card fade-up', className)}>
+{#if shouldRender}
+<div
+	bind:this={rootEl}
+	class={cn(
+		'list-pagination bento-card fade-up transition-all duration-200',
+		hidden && 'pointer-events-none translate-y-16 opacity-0',
+		className
+	)}
+>
 	<div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
 		<!-- rows-per-page + range summary -->
 		<div class="text-muted flex flex-wrap items-center gap-3 text-xs">
@@ -120,3 +175,4 @@
 		</div>
 	</div>
 </div>
+{/if}
