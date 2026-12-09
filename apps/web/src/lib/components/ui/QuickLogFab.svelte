@@ -6,6 +6,7 @@
 	import { settings } from '$lib/stores/settings.svelte';
 	import { aiAssistant } from '$lib/stores/ai-assistant.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
+	import { t } from '$lib/utils/i18n.svelte';
 
 	type QuickAction = 'watering' | 'harvest' | 'task';
 
@@ -89,20 +90,16 @@
 		activeModal = null;
 	}
 
-	const aiVisible = $derived(settings.value.ai.enabled && !aiAssistant.open);
+	const aiEnabled = $derived(settings.value.ai.enabled);
 </script>
 
-<!-- Floating Quick-Log Trigger (sits cleanly beside Ask AI pill) -->
+<!-- Unified Floating Liquid Glass Dock: [ + | ✦ Ask AI ] -->
 {#if !aiAssistant.open}
-	<div
-		class="fixed bottom-20 z-40 flex flex-col items-end gap-2 lg:bottom-6 {aiVisible
-			? 'right-28 lg:right-32'
-			: 'right-4 lg:right-6'}"
-	>
+	<div class="fixed right-4 bottom-20 z-40 flex flex-col items-end gap-2 lg:right-6 lg:bottom-6">
 		{#if menuOpen}
 			<div
 				transition:fly={{ y: 10, duration: 150 }}
-				class="border-app flex w-48 flex-col gap-1 rounded-2xl border bg-[var(--bg)]/95 p-1.5 shadow-xl backdrop-blur-xl"
+				class="bento-card flex w-48 flex-col gap-1 rounded-2xl p-1.5"
 			>
 				<button
 					type="button"
@@ -142,15 +139,33 @@
 			</div>
 		{/if}
 
-		<button
-			type="button"
-			onclick={() => (menuOpen = !menuOpen)}
-			aria-label="Quick field log"
-			title="Quick Field Log"
-			class="border-app flex h-10 w-10 items-center justify-center rounded-full border bg-[var(--surface)]/95 text-[var(--fg)] shadow-lg backdrop-blur-xl transition hover:scale-105 hover:border-[var(--accent)] hover:text-[var(--accent)]"
-		>
-			<Icon name={menuOpen ? 'x' : 'plus'} size={18} />
-		</button>
+		<div class="bento-card flex h-11 items-center gap-0.5 rounded-full p-1">
+			<button
+				type="button"
+				onclick={() => (menuOpen = !menuOpen)}
+				aria-label="Quick field log"
+				title="Quick Field Log"
+				class="flex h-9 w-9 items-center justify-center rounded-full text-[var(--fg)] transition hover:bg-[var(--surface-2)] hover:text-[var(--accent)]"
+			>
+				<Icon name={menuOpen ? 'x' : 'plus'} size={17} />
+			</button>
+
+			{#if aiEnabled}
+				<span class="mx-0.5 h-5 w-px bg-[var(--border)]"></span>
+				<button
+					type="button"
+					onclick={() => {
+						menuOpen = false;
+						aiAssistant.toggleDrawer(true);
+					}}
+					aria-label={t('ai.copilotTitle')}
+					class="flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[var(--fg)] transition hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)]"
+				>
+					<Icon name="sparkles" size={14} class="text-accent" />
+					<span>{t('ai.askAi')}</span>
+				</button>
+			{/if}
+		</div>
 	</div>
 {/if}
 

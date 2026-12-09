@@ -92,31 +92,17 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-{#if ai.enabled}
-	<!-- Floating unobtrusive Ask AI trigger -->
-	{#if !aiAssistant.open}
-		<button
-			type="button"
-			onclick={() => aiAssistant.toggleDrawer(true)}
-			aria-label="Open GardenOS AI Copilot"
-			class="fixed right-4 bottom-20 z-40 inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/40 bg-[var(--surface)]/90 px-4 py-2.5 text-xs font-semibold text-[var(--fg)] shadow-lg backdrop-blur-xl transition hover:scale-[1.02] hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] lg:right-6 lg:bottom-6"
-		>
-			<Icon name="sparkles" size={15} />
-			<span>{t('ai.askAi')}</span>
-		</button>
-	{/if}
-
+{#if ai.enabled && aiAssistant.open}
 	<!-- Floating Non-Blocking Panel (no drawer overlay) -->
-	{#if aiAssistant.open}
-		<div
-			role="dialog"
-			aria-modal="false"
-			aria-label="GardenOS AI Copilot"
-			transition:fly={{ y: 18, duration: 200 }}
-			class="border-app fixed right-3 bottom-20 z-50 flex h-[min(76vh,620px)] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border bg-[var(--bg)]/95 shadow-2xl backdrop-blur-xl transition-[max-width] duration-200 sm:right-5 lg:right-6 lg:bottom-6 {expanded
-				? 'max-w-[560px]'
-				: 'max-w-[400px]'}"
-		>
+	<div
+		role="dialog"
+		aria-modal="false"
+		aria-label="GardenOS AI Copilot"
+		transition:fly={{ y: 18, duration: 200 }}
+		class="bento-card fixed right-3 bottom-20 z-50 flex h-[min(76vh,620px)] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl transition-[max-width] duration-200 sm:right-5 lg:right-6 lg:bottom-6 {expanded
+			? 'max-w-[560px]'
+			: 'max-w-[400px]'}"
+	>
 				<!-- Header -->
 				<div class="border-app border-b px-4 py-3">
 					<div class="flex items-center justify-between gap-2">
@@ -521,5 +507,4 @@
 					</div>
 				</div>
 			</div>
-	{/if}
 {/if}
