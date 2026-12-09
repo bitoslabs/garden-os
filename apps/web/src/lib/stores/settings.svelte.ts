@@ -29,7 +29,7 @@ export interface Relay {
 }
 
 export interface Identity {
-	method: 'none' | 'nip07' | 'nsec' | 'npub';
+	method: 'none' | 'nip07' | 'nsec' | 'nip46' | 'npub';
 	pubkey?: string;
 	npub?: string;
 	secretKey?: string;
@@ -102,19 +102,34 @@ export const GARDEN_DEFAULT_FEATURES: FeatureFlags = {
 export type AiMode = 'bdgo' | 'custom';
 export type BdgoTier = 'fast' | 'balanced' | 'reasoning';
 export type CustomAiProvider =
-	| 'openai'
-	| 'anthropic'
-	| 'gemini'
-	| 'openrouter'
-	| 'ollama'
-	| 'custom_openai';
+	'openai' | 'anthropic' | 'gemini' | 'openrouter' | 'ollama' | 'custom_openai';
 
 export interface AiPrivacyScopes {
 	sharePlotsAndCrops: boolean;
 	shareHarvests: boolean;
+	shareAgronomy: boolean;
 	shareLivestock: boolean;
 	shareFinance: boolean;
 	shareSalesCustomers: boolean;
+	shareCrewCompliance: boolean;
+}
+
+export type AiPolicyPreset = 'read_only' | 'copilot_approved' | 'full_access_approved' | 'custom';
+
+export interface AiDomainWritePermissions {
+	tasksAndPlanning: boolean;
+	agronomyAndPests: boolean;
+	harvestAndInventory: boolean;
+	livestockAndPlf: boolean;
+	financeAndSales: boolean;
+	crewAndCompliance: boolean;
+}
+
+export interface AiPolicySettings {
+	preset: AiPolicyPreset;
+	allowNavigation: boolean;
+	domainWritePermissions: AiDomainWritePermissions;
+	customRulesText: string;
 }
 
 export interface AiSafetySettings {
@@ -143,6 +158,7 @@ export interface AiSettings {
 		storagePolicy: 'local' | 'session';
 	};
 	privacy: AiPrivacyScopes;
+	policy: AiPolicySettings;
 	safety: AiSafetySettings;
 }
 
@@ -150,7 +166,7 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
 	enabled: true,
 	mode: 'bdgo',
 	bdgo: {
-		baseUrl: 'https://ai.bitdigo.example',
+		baseUrl: 'https://ai.bitdigo.com',
 		tier: 'fast',
 		zeroRetention: true
 	},
@@ -165,9 +181,24 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
 	privacy: {
 		sharePlotsAndCrops: true,
 		shareHarvests: true,
+		shareAgronomy: true,
 		shareLivestock: false,
 		shareFinance: false,
-		shareSalesCustomers: false
+		shareSalesCustomers: false,
+		shareCrewCompliance: false
+	},
+	policy: {
+		preset: 'copilot_approved',
+		allowNavigation: true,
+		domainWritePermissions: {
+			tasksAndPlanning: true,
+			agronomyAndPests: true,
+			harvestAndInventory: true,
+			livestockAndPlf: false,
+			financeAndSales: true,
+			crewAndCompliance: false
+		},
+		customRulesText: ''
 	},
 	safety: {
 		allowLocalReadTools: true,
@@ -360,6 +391,12 @@ class SettingsStore {
 		}
 	}
 
+	/** Commit an externally-resolved identity (e.g. NIP-46 remote signer). */
+	setIdentity(identity: Identity) {
+		this.state.identity = identity;
+		this.saveToStorage();
+	}
+
 	generateNewIdentity() {
 		const kp = generateKeyPair();
 		this.state.identity = {
@@ -475,8 +512,131 @@ class SettingsStore {
 	setAiPrivacy(patch: Partial<AiPrivacyScopes>) {
 		this.state.ai = {
 			...this.state.ai,
-			privacy: { ...this.state.ai.privacy, ...patch }
+			privacy: { ...this.state.ai.privacy, ...patch },
+			policy: { ...this.state.ai.policy, preset: 'custom' }
 		};
+		this.saveToStorage();
+	}
+	setAiPolicy(patch: Partial<AiPolicySettings>) {
+		this.state.ai = {
+			...this.state.ai,
+			policy: { ...this.state.ai.policy, ...patch }
+		};
+		this.saveToStorage();
+	}
+	setAiDomainPermissions(patch: Partial<AiDomainWritePermissions>) {
+		this.state.ai = {
+			...this.state.ai,
+			policy: {
+				...this.state.ai.policy,
+				preset: 'custom',
+				domainWritePermissions: {
+					...this.state.ai.policy.domainWritePermissions,
+					...patch
+				}
+			}
+		};
+		this.saveToStorage();
+	}
+	applyAiPolicyPreset(preset: Exclude<AiPolicyPreset, 'custom'>) {
+		if (preset === 'read_only') {
+			this.state.ai = {
+				...this.state.ai,
+				privacy: {
+					sharePlotsAndCrops: true,
+					shareHarvests: true,
+					shareAgronomy: true,
+					shareLivestock: false,
+					shareFinance: false,
+					shareSalesCustomers: false,
+					shareCrewCompliance: false
+				},
+				policy: {
+					...this.state.ai.policy,
+					preset: 'read_only',
+					allowNavigation: true,
+					domainWritePermissions: {
+						tasksAndPlanning: false,
+						agronomyAndPests: false,
+						harvestAndInventory: false,
+						livestockAndPlf: false,
+						financeAndSales: false,
+						crewAndCompliance: false
+					}
+				},
+				safety: {
+					...this.state.ai.safety,
+					allowLocalReadTools: true,
+					allowProposeWriteTools: false,
+					requireApprovalForWrites: true
+				}
+			};
+		} else if (preset === 'copilot_approved') {
+			this.state.ai = {
+				...this.state.ai,
+				privacy: {
+					sharePlotsAndCrops: true,
+					shareHarvests: true,
+					shareAgronomy: true,
+					shareLivestock: false,
+					shareFinance: false,
+					shareSalesCustomers: false,
+					shareCrewCompliance: false
+				},
+				policy: {
+					...this.state.ai.policy,
+					preset: 'copilot_approved',
+					allowNavigation: true,
+					domainWritePermissions: {
+						tasksAndPlanning: true,
+						agronomyAndPests: true,
+						harvestAndInventory: true,
+						livestockAndPlf: false,
+						financeAndSales: true,
+						crewAndCompliance: false
+					}
+				},
+				safety: {
+					...this.state.ai.safety,
+					allowLocalReadTools: true,
+					allowProposeWriteTools: true,
+					requireApprovalForWrites: true
+				}
+			};
+		} else {
+			// full_access_approved
+			this.state.ai = {
+				...this.state.ai,
+				privacy: {
+					sharePlotsAndCrops: true,
+					shareHarvests: true,
+					shareAgronomy: true,
+					shareLivestock: true,
+					shareFinance: true,
+					shareSalesCustomers: true,
+					shareCrewCompliance: true
+				},
+				policy: {
+					...this.state.ai.policy,
+					preset: 'full_access_approved',
+					allowNavigation: true,
+					domainWritePermissions: {
+						tasksAndPlanning: true,
+						agronomyAndPests: true,
+						harvestAndInventory: true,
+						livestockAndPlf: true,
+						financeAndSales: true,
+						crewAndCompliance: true
+					}
+				},
+				safety: {
+					...this.state.ai.safety,
+					allowLocalReadTools: true,
+					allowProposeWriteTools: true,
+					requireApprovalForWrites: true
+				}
+			};
+		}
 		this.saveToStorage();
 	}
 	setAiSafety(patch: Partial<AiSafetySettings>) {
@@ -500,6 +660,9 @@ class SettingsStore {
 			if (!raw) return;
 			const saved = JSON.parse(raw) as Partial<Settings>;
 			this.state = deepMerge(structuredClone(DEFAULTS), saved);
+			if (this.state.ai?.bdgo?.baseUrl === 'https://ai.bitdigo.example') {
+				this.state.ai.bdgo.baseUrl = 'https://ai.bitdigo.com';
+			}
 		} catch {
 			/* ignore corrupt storage */
 		}

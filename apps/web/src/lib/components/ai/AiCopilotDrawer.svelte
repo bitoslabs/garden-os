@@ -1,14 +1,26 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import Icon from '$lib/components/Icon.svelte';
+	import AiMessageRenderer from './AiMessageRenderer.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { CUSTOM_PROVIDER_PRESETS } from '$lib/stores/ai-secrets.svelte';
 	import { aiAssistant } from '$lib/stores/ai-assistant.svelte';
+	import { bdgoAi } from '$lib/stores/bdgo-ai-client.svelte';
 
 	let promptInput = $state('');
 	let messagesContainer = $state<HTMLDivElement | null>(null);
 
 	const ai = $derived(settings.value.ai);
+
+	$effect(() => {
+		const enabled = ai.enabled;
+		const mode = ai.mode;
+		const loggedIn = settings.isLoggedIn;
+		if (enabled && mode === 'bdgo' && loggedIn) {
+			untrack(() => void bdgoAi.autoConnect());
+		}
+	});
 
 	const activeScopeCount = $derived(
 		Object.values(ai.privacy).filter(Boolean).length
@@ -23,8 +35,11 @@
 		return `BYOK (${preset.label}) • ${toolsLabel}`;
 	});
 
+	const totalScopeCount = $derived(Object.keys(ai.privacy).length);
+
 	const quickPrompts = [
 		{ label: 'Summarize my farm', icon: 'bar-chart-3' },
+		{ label: 'Open POS', icon: 'store' },
 		{ label: 'Draft a watering task', icon: 'droplets' },
 		{ label: 'Log a harvest', icon: 'shopping-basket' },
 		{ label: 'Record an expense', icon: 'banknote' }
@@ -93,7 +108,9 @@
 							</div>
 							<div>
 								<h2 class="text-sm font-semibold text-[var(--fg)]">GardenOS AI Copilot</h2>
-								<div class="text-muted text-[11px]">{activeScopeCount}/5 farm scopes shared</div>
+								<div class="text-muted text-[11px]">
+									{activeScopeCount}/{totalScopeCount} scopes · {ai.policy.preset.replace(/_/g, ' ')}
+								</div>
 							</div>
 						</div>
 
@@ -141,6 +158,34 @@
 							<Icon name="lock" size={11} />
 							Approval Required
 						</span>
+						{#if ai.mode === 'bdgo'}
+							<button
+								type="button"
+								onclick={() => void bdgoAi.autoConnect(true)}
+								title="Click to connect / reconnect bdgo-ai-service"
+								class="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] transition hover:border-[var(--accent)] {bdgoAi.status ===
+								'connected'
+									? 'text-emerald-400'
+									: bdgoAi.status === 'connecting'
+										? 'text-amber-400'
+										: 'text-[var(--muted)]'}"
+							>
+								<span
+									class="h-1.5 w-1.5 rounded-full {bdgoAi.status === 'connected'
+										? 'bg-emerald-400'
+										: bdgoAi.status === 'connecting'
+											? 'animate-pulse bg-amber-400'
+											: 'bg-[var(--muted)]'}"
+								></span>
+								{bdgoAi.status === 'connected'
+									? 'bdgo Live'
+									: bdgoAi.status === 'connecting'
+										? 'Connecting…'
+										: bdgoAi.status === 'auth-required'
+											? 'Connect Nostr'
+											: 'Connect bdgo'}
+							</button>
+						{/if}
 					</div>
 				</div>
 
@@ -177,14 +222,19 @@
 					{:else}
 						{#each aiAssistant.messages as msg (msg.id)}
 							<div class="flex flex-col {msg.role === 'user' ? 'items-end' : 'items-start'}">
-								<div
-									class="max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap {msg.role ===
-									'user'
-										? 'bg-[var(--accent)] font-medium text-[var(--accent-contrast)]'
-										: 'border border-[var(--border)] bg-[var(--surface)] text-[var(--fg)]'}"
-								>
-									{msg.content}
-								</div>
+								{#if msg.role === 'user'}
+									<div
+										class="max-w-[92%] rounded-2xl bg-[var(--accent)] px-3.5 py-2.5 text-xs leading-relaxed font-medium whitespace-pre-wrap text-[var(--accent-contrast)]"
+									>
+										{msg.content}
+									</div>
+								{:else}
+									<div
+										class="max-w-[96%] rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[var(--fg)]"
+									>
+										<AiMessageRenderer content={msg.content} />
+									</div>
+								{/if}
 
 								<!-- Optional Tool Call Details -->
 								{#if msg.role === 'assistant' && ai.safety.showToolCallDetails && msg.toolTraces?.length}
@@ -253,7 +303,7 @@
 															class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--accent-contrast)] transition hover:opacity-90"
 														>
 															<Icon name="check" size={14} />
-															Approve &amp; Apply
+															{prop.tool === 'propose_navigate' ? 'Approve & Open' : 'Approve & Apply'}
 														</button>
 														<button
 															type="button"

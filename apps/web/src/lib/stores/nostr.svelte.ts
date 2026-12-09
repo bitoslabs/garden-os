@@ -1,4 +1,5 @@
 import { settings } from './settings.svelte';
+import { auth } from './auth.svelte';
 import type { EventTemplate } from '$lib/utils/event-builders';
 import { idbGetAll, idbSet, idbDel, cacheEvent } from '$lib/utils/db';
 
@@ -72,7 +73,9 @@ class NostrStore {
 
 	get canSign(): boolean {
 		const id = settings.state.identity;
-		return (id.method === 'nsec' && !!id.secretKey) || id.method === 'nip07';
+		return (
+			(id.method === 'nsec' && !!id.secretKey) || id.method === 'nip07' || id.method === 'nip46'
+		);
 	}
 
 	get outboxCount(): number {
@@ -88,6 +91,9 @@ class NostrStore {
 
 	private async signEvent(template: EventTemplate) {
 		const id = settings.state.identity;
+		if (id.method === 'nip46') {
+			return await auth.signEvent({ ...template, pubkey: id.pubkey! } as any);
+		}
 		const pubkey = id.pubkey!;
 		const unsigned = {
 			kind: template.kind,

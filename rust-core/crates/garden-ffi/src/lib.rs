@@ -14,7 +14,10 @@ use garden_contract::*;
 use garden_domain::{
     FarmMetrics, apply_command, compute_crop_economics, group_tasks_by_day, trace_harvest_lot,
 };
-use garden_nostr::{IdentityInfo, NostrSigner, RelayConfig, RelayPool, build_d_tag};
+use garden_nostr::{
+    IdentityInfo, NostrSigner, RelayConfig, RelayPool, auth_snapshot_read_only,
+    auth_snapshot_remote, build_d_tag,
+};
 use garden_sim::{run_monte_carlo, simulate_crop};
 use garden_storage::{
     InMemoryStoreRepository, SqliteStoreRepository, StorageError, StoreRepository, StoredOutboxItem,
@@ -128,6 +131,22 @@ pub enum CoreRequest {
         secret: String,
     },
     GetIdentity,
+    /// Load a local `nsec`/hex secret and return the canonical auth snapshot.
+    LoginWithSecret {
+        secret: String,
+    },
+    /// Adopt a public key for read-only browsing (no signing).
+    LoginWithPublicKey {
+        pubkey: String,
+    },
+    /// Adopt a NIP-07 extension public key (signing stays in the extension).
+    LoginWithExtension {
+        pubkey: String,
+    },
+    /// Current canonical auth snapshot, if any.
+    GetAuthSnapshot,
+    /// Clear the in-memory identity and return the signed-out snapshot.
+    Logout,
     SyncPush {
         owner: String,
         relays: Vec<String>,
@@ -306,6 +325,54 @@ impl GardenCore {
                     .and_then(|g| g.as_ref().and_then(|s| s.identity_info().ok()));
                 serialize_ok(info)
             }
+            CoreRequest::LoginWithSecret { secret } => {
+                match NostrSigner::from_secret(&secret) {
+                    Ok(signer) => match signer.auth_snapshot() {
+                        Ok(snapshot) => {
+                            if let Ok(mut guard) = self.signer.write() {
+                                *guard = Some(signer);
+                            }
+                            serialize_ok(snapshot)
+                        }
+                        Err(e) => serialize_err(e.to_string()),
+                    },
+                    Err(e) => serialize_err(e.to_string()),
+                }
+            }
+            CoreRequest::LoginWithPublicKey { pubkey } => match auth_snapshot_read_only(&pubkey) {
+                Ok(snapshot) => {
+                    if let Ok(mut guard) = self.signer.write() {
+                        *guard = None;
+                    }
+                    serialize_ok(snapshot)
+                }
+                Err(e) => serialize_err(e.to_string()),
+            },
+            CoreRequest::LoginWithExtension { pubkey } => {
+                match auth_snapshot_remote(LoginMethod::Nip07, &pubkey) {
+                    Ok(snapshot) => {
+                        if let Ok(mut guard) = self.signer.write() {
+                            *guard = None;
+                        }
+                        serialize_ok(snapshot)
+                    }
+                    Err(e) => serialize_err(e.to_string()),
+                }
+            }
+            CoreRequest::GetAuthSnapshot => {
+                let snapshot: Option<AuthSnapshot> = self
+                    .signer
+                    .read()
+                    .ok()
+                    .and_then(|g| g.as_ref().and_then(|s| s.auth_snapshot().ok()));
+                serialize_ok(snapshot)
+            }
+            CoreRequest::Logout => {
+                if let Ok(mut guard) = self.signer.write() {
+                    *guard = None;
+                }
+                serialize_ok(AuthSnapshot::none())
+            }
             CoreRequest::SyncPush {
                 owner,
                 relays,
@@ -402,6 +469,69 @@ mod tests {
         );
         let count: FfiResponse<usize> = serde_json::from_str(&count_raw).unwrap();
         assert!(matches!(count, FfiResponse::Ok { data: 1 }));
+    }
+
+    #[test]
+    fn core_login_flows_return_auth_snapshots() {
+        let core = GardenCore::in_memory();
+
+        let gen_raw =
+            core.invoke_json(&serde_json::to_string(&CoreRequest::GenerateIdentity).unwrap());
+        let generated: FfiResponse<GeneratedIdentity> = serde_json::from_str(&gen_raw).unwrap();
+        let generated = match generated {
+            FfiResponse::Ok { data } => data,
+            FfiResponse::Err { error } => panic!("Unexpected error: {error}"),
+        };
+
+        // Secret login adopts a signing snapshot.
+        let secret_raw = core.invoke_json(
+            &serde_json::to_string(&CoreRequest::LoginWithSecret {
+                secret: generated.nsec.clone(),
+            })
+            .unwrap(),
+        );
+        let secret: FfiResponse<AuthSnapshot> = serde_json::from_str(&secret_raw).unwrap();
+        match secret {
+            FfiResponse::Ok { data } => {
+                assert_eq!(data.login_method, LoginMethod::Nsec);
+                assert!(data.can_sign);
+                assert_eq!(data.pubkey_hex.as_deref(), Some(generated.pubkey_hex.as_str()));
+            }
+            FfiResponse::Err { error } => panic!("Unexpected error: {error}"),
+        }
+
+        // Snapshot round-trips through GetAuthSnapshot.
+        let snap_raw =
+            core.invoke_json(&serde_json::to_string(&CoreRequest::GetAuthSnapshot).unwrap());
+        let snap: FfiResponse<Option<AuthSnapshot>> = serde_json::from_str(&snap_raw).unwrap();
+        assert!(matches!(snap, FfiResponse::Ok { data: Some(_) }));
+
+        // Read-only login cannot sign.
+        let ro_raw = core.invoke_json(
+            &serde_json::to_string(&CoreRequest::LoginWithPublicKey {
+                pubkey: generated.npub.clone(),
+            })
+            .unwrap(),
+        );
+        let ro: FfiResponse<AuthSnapshot> = serde_json::from_str(&ro_raw).unwrap();
+        match ro {
+            FfiResponse::Ok { data } => {
+                assert_eq!(data.login_method, LoginMethod::Npub);
+                assert!(!data.can_sign);
+            }
+            FfiResponse::Err { error } => panic!("Unexpected error: {error}"),
+        }
+
+        // Logout returns to the signed-out snapshot.
+        let out_raw = core.invoke_json(&serde_json::to_string(&CoreRequest::Logout).unwrap());
+        let out: FfiResponse<AuthSnapshot> = serde_json::from_str(&out_raw).unwrap();
+        match out {
+            FfiResponse::Ok { data } => {
+                assert_eq!(data.login_method, LoginMethod::None);
+                assert!(!data.is_authenticated());
+            }
+            FfiResponse::Err { error } => panic!("Unexpected error: {error}"),
+        }
     }
 
     #[test]

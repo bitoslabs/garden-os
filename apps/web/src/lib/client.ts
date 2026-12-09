@@ -1,9 +1,10 @@
 import { browser } from '$app/environment';
 import { garden } from '$lib/stores/garden.svelte';
 import { settings } from '$lib/stores/settings.svelte';
+import { auth } from '$lib/stores/auth.svelte';
 import { nostr } from '$lib/stores/nostr.svelte';
 import { loadSnapshotFor, saveSnapshotFor, loadCachedEvents } from '$lib/utils/db';
-import { mergeEvents, parseEvent } from '$lib/utils/event-parsers';
+import { mergeEvents } from '$lib/utils/event-parsers';
 import { emptyState } from '$lib/utils/emptyState';
 
 let initialized = false;
@@ -22,7 +23,10 @@ export async function initClient() {
 	// 1. Load persisted settings first
 	settings.loadFromStorage();
 
-	// 2. Appearance reactivity lives in the root Svelte layout. Runes cannot
+	// 2. Restore the auth session (including a persisted NIP-46 signer).
+	auth.load();
+
+	// 3. Appearance reactivity lives in the root Svelte layout. Runes cannot
 	// run inside this plain TypeScript module.
 	settings.applyAppearanceForMode();
 

@@ -3,7 +3,7 @@
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import AppLogo from '$lib/components/app/AppLogo.svelte';
-	import { settings } from '$lib/stores/settings.svelte';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
 	import { generateKeyPair } from '$lib/utils/nostr';
 	import { t } from '$lib/utils/i18n.svelte';
@@ -38,7 +38,7 @@
 
 	async function finish() {
 		if (!kp || !backedUp) return;
-		await settings.loginWithNsec(kp.nsec);
+		await auth.loginWithNsec(kp.nsec);
 		ui.success('Identity created');
 		goto('/');
 	}

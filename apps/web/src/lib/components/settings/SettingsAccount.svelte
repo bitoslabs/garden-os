@@ -2,6 +2,7 @@
 	import { isNip07Available, encodeNsec } from '$lib/utils/nostr';
 	import { browser } from '$app/environment';
 	import { settings } from '$lib/stores/settings.svelte';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
 	import { t } from '$lib/utils/i18n.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -60,10 +61,7 @@
 		URL.revokeObjectURL(url);
 	}
 
-	let nip07 = $state(false);
-	$effect(() => {
-		nip07 = isNip07Available();
-	});
+	let nip07 = $derived(isNip07Available());
 
 	let tab = $state<'extension' | 'nsec' | 'npub' | 'new'>('extension');
 	let nsecInput = $state('');
@@ -122,13 +120,18 @@
 		{ key: 'npub', label: t('auth.readOnly'), icon: 'eye', disabled: false },
 		{ key: 'new', label: t('auth.createNew'), icon: 'user-plus', disabled: false }
 	] as const);
-	const methodDesc = $derived(
-		settings.state.identity.method === 'nsec'
-			? t('sec.readWrite')
-			: settings.state.identity.method === 'nip07'
-				? t('sec.extManaged')
-				: t('sec.readOnlyMode')
-	);
+	const methodDesc = $derived.by(() => {
+		switch (settings.state.identity.method) {
+			case 'nsec':
+				return t('sec.readWrite');
+			case 'nip07':
+				return t('sec.extManaged');
+			case 'nip46':
+				return auth.remoteSignerLost ? 'Remote signer disconnected' : 'Remote signer (NIP-46)';
+			default:
+				return t('sec.readOnlyMode');
+		}
+	});
 </script>
 
 <SettingsSection icon="key-round" title={t('sec.accountTitle')} description={t('sec.accountDesc')}>
@@ -154,7 +157,7 @@
 							{settings.state.identity.name || t('account.anonymous')}
 						</div>
 						<button
-							class="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-muted hover:text-accent"
+							class="text-muted hover:text-accent mt-0.5 flex items-center gap-1.5 font-mono text-xs"
 							onclick={() => copy(settings.npub, 'npub')}
 						>
 							<Icon name={copied === 'npub' ? 'check' : 'copy'} size={10} />
@@ -178,7 +181,7 @@
 					</a>
 					<button
 						class="btn-ghost text-negative flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium sm:flex-none"
-						onclick={() => settings.logout()}
+						onclick={() => auth.logout()}
 					>
 						<Icon name="log-out" size={12} />{t('sec.signOut')}
 					</button>
@@ -186,7 +189,7 @@
 			</div>
 
 			<div class="border-app mt-6 space-y-4 border-t pt-6">
-				<div class="text-muted text-xs font-semibold uppercase tracking-wider">
+				<div class="text-muted text-xs font-semibold tracking-wider uppercase">
 					{t('sec.metaTitle')}
 				</div>
 				<label class="block">
@@ -212,8 +215,7 @@
 						rows="2"
 						class="input-glass w-full resize-none rounded-lg px-3 py-2"
 						value={settings.state.identity.about ?? ''}
-						oninput={(e) => settings.updateProfile({ about: e.currentTarget.value })}
-					></textarea>
+						oninput={(e) => settings.updateProfile({ about: e.currentTarget.value })}></textarea>
 				</label>
 			</div>
 
@@ -221,7 +223,7 @@
 				<div class="border-app mt-6 border-t pt-6">
 					<div class="mb-1 flex items-center gap-2">
 						<Icon name="shield-check" size={14} class="text-accent" />
-						<div class="text-muted text-xs font-semibold uppercase tracking-wider">
+						<div class="text-muted text-xs font-semibold tracking-wider uppercase">
 							{t('sec.security')}
 						</div>
 					</div>
@@ -256,7 +258,8 @@
 						<Icon name="download" size={12} />{t('auth.download')}
 					</button>
 					<p class="text-muted-2 mt-3 flex items-start gap-1.5 text-[11px]">
-						<Icon name="info" size={10} class="mt-0.5" /> {t('sec.neverShare')}
+						<Icon name="info" size={10} class="mt-0.5" />
+						{t('sec.neverShare')}
 					</p>
 				</div>
 			{/if}
@@ -265,7 +268,7 @@
 				<div class="border-app mt-6 border-t pt-6">
 					<div class="mb-1 flex items-center gap-2">
 						<Icon name="lock" size={14} class="text-accent" />
-						<div class="text-muted text-xs font-semibold uppercase tracking-wider">
+						<div class="text-muted text-xs font-semibold tracking-wider uppercase">
 							{t('sec.passphrase')}
 						</div>
 					</div>
@@ -294,7 +297,10 @@
 							<Icon name="shield-check" size={12} />{t('sec.enable')}
 						</button>
 					{:else if settings.locked}
-						<GlassCard class="mb-3 p-4" style="background: linear-gradient(135deg, var(--accent-dim), transparent)">
+						<GlassCard
+							class="mb-3 p-4"
+							style="background: linear-gradient(135deg, var(--accent-dim), transparent)"
+						>
 							<div class="flex items-center gap-2 text-sm">
 								<Icon name="lock" size={14} class="text-accent" />
 								<span>{t('sec.lockedMsg')}</span>
@@ -318,7 +324,9 @@
 						</button>
 					{:else}
 						<div class="flex flex-wrap items-center gap-2">
-							<span class="bg-accent-dim text-accent flex items-center gap-1 rounded-md px-2 py-1 text-[11px]">
+							<span
+								class="bg-accent-dim text-accent flex items-center gap-1 rounded-md px-2 py-1 text-[11px]"
+							>
 								<Icon name="shield-check" size={10} />{t('sec.protectedUnlocked')}
 							</span>
 							<button
@@ -345,7 +353,7 @@
 			{#each tabs as tb (tb.key)}
 				<button
 					disabled={tb.disabled}
-					class="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition {tab ===
+					class="flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium whitespace-nowrap transition {tab ===
 					tb.key
 						? 'bg-surface-2 text-fg'
 						: tb.disabled

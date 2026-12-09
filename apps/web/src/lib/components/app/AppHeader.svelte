@@ -5,6 +5,7 @@
 	import QuickSettings from './QuickSettings.svelte';
 	import { nav } from '$lib/stores/nav.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
+	import { auth } from '$lib/stores/auth.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
 	import { t } from '$lib/utils/i18n.svelte';
 	import { goto } from '$app/navigation';
@@ -177,7 +178,9 @@
 								class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
 								onclick={() => navigate(`/u/${settings.npub}`)}
 							>
-								<Icon name="external-link" size={14} class="text-muted" />{t('account.publicProfile')}
+								<Icon name="external-link" size={14} class="text-muted" />{t(
+									'account.publicProfile'
+								)}
 							</button>
 							<button
 								class="hover:bg-surface flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
@@ -213,7 +216,7 @@
 							<button
 								class="hover:bg-surface text-negative flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition"
 								onclick={() => {
-									settings.logout();
+									auth.logout();
 									menuOpen = false;
 								}}
 							>

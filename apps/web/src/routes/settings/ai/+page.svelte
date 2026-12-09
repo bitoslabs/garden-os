@@ -1,10 +1,13 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { browser } from '$app/environment';
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
 	import Toggle from '$lib/components/ui/Toggle.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import {
 		settings,
+		type AiDomainWritePermissions,
+		type AiPolicyPreset,
 		type AiPrivacyScopes,
 		type BdgoTier,
 		type CustomAiProvider
@@ -16,12 +19,14 @@
 		type SecretStoragePolicy
 	} from '$lib/stores/ai-secrets.svelte';
 	import { aiAssistant, type ConnectionTestResult } from '$lib/stores/ai-assistant.svelte';
+	import { bdgoAi } from '$lib/stores/bdgo-ai-client.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
 
 	let showKey = $state(false);
 	let testing = $state(false);
 	let testResult = $state<ConnectionTestResult | null>(null);
 	let auditOpen = $state(false);
+	let showBdgoAdvanced = $state(false);
 	let keyDraft = $state('');
 
 	const ai = $derived(settings.value.ai);
@@ -31,8 +36,17 @@
 	// Sync keyDraft from device-local aiSecrets whenever provider changes
 	$effect(() => {
 		if (!browser) return;
-		aiSecrets.load(ai.custom.storagePolicy);
-		aiAssistant.loadAuditLog();
+		const policy = ai.custom.storagePolicy;
+		const enabled = ai.enabled;
+		const mode = ai.mode;
+		const loggedIn = settings.isLoggedIn;
+		untrack(() => {
+			aiSecrets.load(policy);
+			aiAssistant.loadAuditLog();
+			if (enabled && mode === 'bdgo' && loggedIn) {
+				void bdgoAi.autoConnect();
+			}
+		});
 	});
 
 	$effect(() => {
@@ -53,9 +67,15 @@
 		},
 		{
 			key: 'shareHarvests',
-			label: 'Harvest Yields',
-			desc: 'Recorded harvest quantities, dates & quality grades',
+			label: 'Harvest Yields & Lots',
+			desc: 'Recorded harvest quantities, dates, grades & traceable lots',
 			icon: 'shopping-basket'
+		},
+		{
+			key: 'shareAgronomy',
+			label: 'Agronomy, Pests & Irrigation',
+			desc: 'Pest sightings, PHI/REI treatment locks, irrigation & soil tests',
+			icon: 'bug'
 		},
 		{
 			key: 'shareLivestock',
@@ -65,15 +85,91 @@
 		},
 		{
 			key: 'shareFinance',
-			label: 'Finance & P&L',
-			desc: 'Income, expense totals & net profit summaries',
+			label: 'Finance & Inventory',
+			desc: 'Income, expense totals, net profit & stock levels',
 			icon: 'banknote'
 		},
 		{
 			key: 'shareSalesCustomers',
-			label: 'Sales & Customers',
-			desc: 'Order summaries and buyer activity (never exports raw PII)',
+			label: 'Sales, POS & Customers',
+			desc: 'SKUs, orders, CSA plans, buyers & co-op members (no raw PII)',
 			icon: 'store'
+		},
+		{
+			key: 'shareCrewCompliance',
+			label: 'Crew, IoT & Compliance',
+			desc: 'Worker directory, labor logs, sensor readings & certifications',
+			icon: 'shield-check'
+		}
+	];
+
+	const domainWriteItems: {
+		key: keyof AiDomainWritePermissions;
+		label: string;
+		desc: string;
+		icon: string;
+	}[] = [
+		{
+			key: 'tasksAndPlanning',
+			label: 'Tasks, Plots & Crops',
+			desc: 'Draft tasks, create beds/plots & add crop varieties',
+			icon: 'list-todo'
+		},
+		{
+			key: 'agronomyAndPests',
+			label: 'Agronomy, Pests & Soil',
+			desc: 'Log pest sightings, PHI/REI treatments, watering & soil tests',
+			icon: 'bug'
+		},
+		{
+			key: 'harvestAndInventory',
+			label: 'Harvests & Inventory',
+			desc: 'Record harvests & add inventory stock items',
+			icon: 'shopping-basket'
+		},
+		{
+			key: 'livestockAndPlf',
+			label: 'Livestock & Health',
+			desc: 'Log vaccinations, vet treatments & herd health checks',
+			icon: 'egg'
+		},
+		{
+			key: 'financeAndSales',
+			label: 'Finance, Sales & CRM',
+			desc: 'Record income/expenses, add buyers & log market quotes',
+			icon: 'banknote'
+		},
+		{
+			key: 'crewAndCompliance',
+			label: 'Crew, IoT & Compliance',
+			desc: 'Log labor hours, sensor readings & GAP audit checks',
+			icon: 'shield-check'
+		}
+	];
+
+	const policyPresets: {
+		id: Exclude<AiPolicyPreset, 'custom'>;
+		label: string;
+		desc: string;
+		icon: string;
+	}[] = [
+		{
+			id: 'read_only',
+			label: 'Read-Only Advisor',
+			desc: 'Answers questions from enabled scopes; zero write proposals',
+			icon: 'eye'
+		},
+		{
+			id: 'copilot_approved',
+			label: 'Standard Copilot',
+			desc: 'Core garden/sales proposals with approval cards (Recommended)',
+			icon: 'sparkles'
+		},
+		{
+			id: 'full_access_approved',
+			label: 'Full App Access',
+			desc: 'All 7 read scopes + all 6 write domains + navigation (Approval-gated)',
+			icon: 'shield-check'
 		}
 	];
 
@@ -303,6 +399,80 @@
 		<!-- Active Mode Configuration Form -->
 		{#if ai.mode === 'bdgo'}
 			<div class="space-y-4 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-4">
+				<!-- Live Auto-Connect Status & Connect / Disconnect Buttons -->
+				<div
+					class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5"
+				>
+					<div class="flex min-w-0 items-center gap-2.5">
+						<span
+							class="h-2.5 w-2.5 shrink-0 rounded-full {bdgoAi.status === 'connected'
+								? 'bg-emerald-400'
+								: bdgoAi.status === 'connecting'
+									? 'animate-pulse bg-amber-400'
+									: bdgoAi.status === 'auth-required'
+										? 'bg-amber-400'
+										: 'bg-[var(--muted)]'}"
+						></span>
+						<div class="min-w-0 text-xs">
+							<div class="font-semibold text-[var(--fg)]">
+								{bdgoAi.status === 'connected'
+									? 'Connected to bdgo-ai-service'
+									: bdgoAi.status === 'connecting'
+										? 'Connecting to bdgo-ai-service…'
+										: bdgoAi.status === 'auth-required'
+											? 'Nostr Sign-In Required'
+											: 'Not Connected (Offline Assistant Active)'}
+							</div>
+							<div class="text-muted truncate text-[11px]">
+								{#if bdgoAi.status === 'connected'}
+									{bdgoAi.models.length} models available{bdgoAi.balanceUnits !== null
+										? ` · ${bdgoAi.balanceUnits} credits`
+										: ''}
+								{:else if bdgoAi.lastError}
+									{bdgoAi.lastError}
+								{:else}
+									Click Connect to authenticate with your Nostr key
+								{/if}
+							</div>
+						</div>
+					</div>
+
+					<div class="flex items-center gap-2">
+						<button
+							type="button"
+							disabled={bdgoAi.status === 'connecting'}
+							onclick={async () => {
+								const ok = await bdgoAi.autoConnect(true);
+								ui.toast({
+									title: ok
+										? 'Connected to bdgo-ai-service'
+										: (bdgoAi.lastError ?? 'Could not connect to bdgo-ai-service')
+								});
+							}}
+							class="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 py-1.5 text-xs font-semibold text-[var(--accent-contrast)] transition hover:opacity-90 disabled:opacity-50"
+						>
+							<Icon
+								name={bdgoAi.status === 'connecting' ? 'loader-2' : 'plug-zap'}
+								size={13}
+								class={bdgoAi.status === 'connecting' ? 'animate-spin' : ''}
+							/>
+							{bdgoAi.status === 'connected' ? 'Reconnect' : 'Connect'}
+						</button>
+						{#if bdgoAi.status === 'connected' || bdgoAi.session}
+							<button
+								type="button"
+								onclick={() => {
+									bdgoAi.disconnect();
+									ui.toast({ title: 'Disconnected from bdgo-ai-service' });
+								}}
+								class="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-xs font-medium text-[var(--muted)] transition hover:border-red-500/40 hover:text-red-400"
+							>
+								Disconnect
+							</button>
+						{/if}
+					</div>
+				</div>
+
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<div class="text-xs">
 						<span class="text-muted">Nostr Identity:</span>
@@ -354,31 +524,43 @@
 					/>
 				</div>
 
-				<!-- Service URL -->
-				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-					<label class="space-y-1">
-						<span class="text-xs font-medium text-[var(--fg)]">Service Base URL</span>
-						<input
-							type="url"
-							value={ai.bdgo.baseUrl}
-							oninput={(e) => settings.setAiBdgo({ baseUrl: e.currentTarget.value })}
-							placeholder="https://ai.bitdigo.example"
-							class="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
-						/>
-					</label>
-					<label class="space-y-1">
-						<span class="text-xs font-medium text-[var(--fg)]">
-							Workspace ID <span class="text-muted font-normal">(optional)</span>
-						</span>
-						<input
-							type="text"
-							value={ai.bdgo.workspaceId ?? ''}
-							oninput={(e) =>
-								settings.setAiBdgo({ workspaceId: e.currentTarget.value || undefined })}
-							placeholder="Commercial / Enterprise farm ID"
-							class="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
-						/>
-					</label>
+				<!-- Collapsible Advanced: Service URL & Workspace ID -->
+				<div class="rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+					<button
+						type="button"
+						onclick={() => (showBdgoAdvanced = !showBdgoAdvanced)}
+						class="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-[var(--muted)] hover:text-[var(--fg)]"
+					>
+						<span>Advanced (Service Base URL &amp; Workspace ID)</span>
+						<Icon name={showBdgoAdvanced ? 'chevron-up' : 'chevron-down'} size={14} />
+					</button>
+					{#if showBdgoAdvanced}
+						<div class="grid grid-cols-1 gap-3 border-t border-[var(--border)] p-3 sm:grid-cols-2">
+							<label class="space-y-1">
+								<span class="text-xs font-medium text-[var(--fg)]">Service Base URL</span>
+								<input
+									type="url"
+									value={ai.bdgo.baseUrl}
+									oninput={(e) => settings.setAiBdgo({ baseUrl: e.currentTarget.value })}
+									placeholder="https://ai.bitdigo.com"
+									class="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+								/>
+							</label>
+							<label class="space-y-1">
+								<span class="text-xs font-medium text-[var(--fg)]">
+									Workspace ID <span class="text-muted font-normal">(optional)</span>
+								</span>
+								<input
+									type="text"
+									value={ai.bdgo.workspaceId ?? ''}
+									oninput={(e) =>
+										settings.setAiBdgo({ workspaceId: e.currentTarget.value || undefined })}
+									placeholder="Commercial / Enterprise farm ID"
+									class="w-full rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+								/>
+							</label>
+						</div>
+					{/if}
 				</div>
 			</div>
 		{:else}
@@ -565,39 +747,69 @@
 			</div>
 		{/if}
 
-		<!-- Test Connection Bar -->
-		<div class="flex flex-wrap items-center gap-3">
-			<button
-				type="button"
-				onclick={runTestConnection}
-				disabled={testing}
-				class="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 text-xs font-semibold text-[var(--fg)] transition hover:border-[var(--accent)] disabled:opacity-50"
-			>
-				<Icon name={testing ? 'loader-2' : 'plug-zap'} size={14} class={testing ? 'animate-spin' : ''} />
-				{testing ? 'Testing connection…' : 'Test Connection'}
-			</button>
-
-			{#if testResult}
-				<div
-					class="flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs {testResult.ok
-						? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-						: 'border-red-500/30 bg-red-500/10 text-red-400'}"
+		<!-- Test Connection Bar (Custom BYOK only; bdgo uses Connect/Reconnect above) -->
+		{#if ai.mode === 'custom'}
+			<div class="flex flex-wrap items-center gap-3">
+				<button
+					type="button"
+					onclick={runTestConnection}
+					disabled={testing}
+					class="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] px-3.5 py-2 text-xs font-semibold text-[var(--fg)] transition hover:border-[var(--accent)] disabled:opacity-50"
 				>
-					<Icon name={testResult.ok ? 'check-circle-2' : 'alert-circle'} size={14} />
-					<span>{testResult.message}</span>
-				</div>
-			{/if}
-		</div>
+					<Icon name={testing ? 'loader-2' : 'plug-zap'} size={14} class={testing ? 'animate-spin' : ''} />
+					{testing ? 'Testing connection…' : 'Test Connection'}
+				</button>
+
+				{#if testResult}
+					<div
+						class="flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs {testResult.ok
+							? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+							: 'border-red-500/30 bg-red-500/10 text-red-400'}"
+					>
+						<Icon name={testResult.ok ? 'check-circle-2' : 'alert-circle'} size={14} />
+						<span>{testResult.message}</span>
+					</div>
+				{/if}
+			</div>
+		{/if}
 	</GlassCard>
 
 	<!-- Data Privacy Scope Toggles -->
-	<GlassCard class="space-y-3.5 p-5">
-		<div>
-			<h3 class="text-sm font-semibold text-[var(--fg)]">2. Farm Data Privacy Scopes</h3>
-			<p class="text-muted text-xs">
-				Choose exactly which farm sections the AI is allowed to read. Disabled sections are never
-				included in prompts.
-			</p>
+	<GlassCard class="space-y-4 p-5">
+		<div class="flex flex-wrap items-start justify-between gap-3">
+			<div>
+				<h3 class="text-sm font-semibold text-[var(--fg)]">2. Farm Data Privacy &amp; Policy Presets</h3>
+				<p class="text-muted text-xs">
+					Pick a quick access preset or customize exactly which farm sections the AI can read.
+				</p>
+			</div>
+			<span
+				class="rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted)]"
+			>
+				Policy: {ai.policy.preset.replace(/_/g, ' ')}
+			</span>
+		</div>
+
+		<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+			{#each policyPresets as p (p.id)}
+				{@const active = ai.policy.preset === p.id}
+				<button
+					type="button"
+					onclick={() => {
+						settings.applyAiPolicyPreset(p.id);
+						ui.toast({ title: `Applied AI Policy: ${p.label}` });
+					}}
+					class="rounded-2xl border p-3 text-left transition {active
+						? 'border-[var(--accent)] bg-[var(--accent-dim)]'
+						: 'border-[var(--border)] bg-[var(--surface)] hover:border-[var(--accent)]/40'}"
+				>
+					<div class="flex items-center gap-2">
+						<Icon name={p.icon} size={14} class={active ? 'text-accent' : 'text-muted'} />
+						<span class="text-xs font-semibold text-[var(--fg)]">{p.label}</span>
+					</div>
+					<p class="text-muted mt-1 text-[11px] leading-snug">{p.desc}</p>
+				</button>
+			{/each}
 		</div>
 
 		<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -631,10 +843,90 @@
 		</div>
 	</GlassCard>
 
+	<!-- App Control & Domain Write Policies -->
+	<GlassCard class="space-y-4 p-5">
+		<div>
+			<h3 class="text-sm font-semibold text-[var(--fg)]">3. App Control &amp; Domain Write Policies</h3>
+			<p class="text-muted text-xs">
+				Control which modules the AI can open or propose changes for. Disabled domains are blocked
+				automatically even if requested.
+			</p>
+		</div>
+
+		<div
+			class="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3"
+		>
+			<div class="flex items-center gap-3">
+				<div
+					class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl {ai.policy.allowNavigation
+						? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+						: 'bg-[var(--surface-2)] text-[var(--muted)]'}"
+				>
+					<Icon name="compass" size={15} />
+				</div>
+				<div>
+					<div class="text-xs font-semibold text-[var(--fg)]">Allow Page Navigation</div>
+					<div class="text-muted text-[11px]">
+						Let AI propose opening pages (e.g. "Open POS", "Go to Pests") with an Approve button.
+					</div>
+				</div>
+			</div>
+			<Toggle
+				checked={ai.policy.allowNavigation}
+				ariaLabel="Allow Page Navigation"
+				onToggle={(next) => settings.setAiPolicy({ allowNavigation: next, preset: 'custom' })}
+			/>
+		</div>
+
+		<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+			{#each domainWriteItems as item (item.key)}
+				{@const allowed = ai.policy.domainWritePermissions[item.key]}
+				<div
+					class="flex items-center justify-between gap-3 rounded-2xl border p-3 transition {allowed
+						? 'border-[var(--accent)]/40 bg-[var(--accent-dim)]/30'
+						: 'border-[var(--border)] bg-[var(--surface)]'}"
+				>
+					<div class="flex min-w-0 items-center gap-3">
+						<div
+							class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl {allowed
+								? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
+								: 'bg-[var(--surface-2)] text-[var(--muted)]'}"
+						>
+							<Icon name={item.icon} size={15} />
+						</div>
+						<div class="min-w-0">
+							<div class="truncate text-xs font-semibold text-[var(--fg)]">{item.label}</div>
+							<div class="text-muted truncate text-[11px]">{item.desc}</div>
+						</div>
+					</div>
+					<Toggle
+						checked={allowed}
+						ariaLabel={`Allow AI write proposals for ${item.label}`}
+						onToggle={(next) => settings.setAiDomainPermissions({ [item.key]: next })}
+					/>
+				</div>
+			{/each}
+		</div>
+
+		<label class="block space-y-1.5">
+			<span class="text-xs font-semibold text-[var(--fg)]">Custom AI Policy &amp; Guardrail Rules</span>
+			<textarea
+				rows="2"
+				value={ai.policy.customRulesText}
+				oninput={(e) => settings.setAiPolicy({ customRulesText: e.currentTarget.value })}
+				placeholder="e.g. Never suggest synthetic pesticides for Plot 1; keep all prices in LAK; always remind me about PHI before harvest."
+				class="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
+			></textarea>
+			<span class="text-muted block text-[11px]">
+				Injected into AI context on every prompt so the assistant obeys your farm's rules.
+			</span>
+		</label>
+	</GlassCard>
+
 	<!-- Approval & Safety Controls -->
 	<GlassCard class="space-y-4 p-5">
 		<div>
-			<h3 class="text-sm font-semibold text-[var(--fg)]">3. Approval &amp; Safety Controls</h3>
+			<h3 class="text-sm font-semibold text-[var(--fg)]">4. Approval &amp; Safety Controls</h3>
 			<p class="text-muted text-xs">
 				All farm calculations run locally. AI can only draft proposals — you always decide before
 				anything is saved.

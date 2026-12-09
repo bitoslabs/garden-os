@@ -8,9 +8,9 @@ pub use relay::{
     RelayFailure, RelayPool, DEFAULT_RELAY_TIMEOUT_MS,
 };
 
-use garden_contract::{EntityRef, GardenKind};
+use garden_contract::{AuthSnapshot, EntityRef, GardenKind, LoginMethod};
 use nostr::event::{Event, EventBuilder, FinalizeEvent, Kind, Tag};
-use nostr::key::Keys;
+use nostr::key::{Keys, PublicKey};
 use nostr::nips::nip19::ToBech32;
 use nostr::nips::nip44::{self, Version as Nip44Version};
 use serde::{Deserialize, Serialize};
@@ -38,6 +38,49 @@ pub enum CryptoError {
 pub struct IdentityInfo {
     pub pubkey_hex: String,
     pub npub: String,
+}
+
+/// Normalize an `npub`/hex public key to its canonical lowercase hex form.
+pub fn normalize_public_key(input: &str) -> Result<String, CryptoError> {
+    let pubkey = PublicKey::parse(input.trim())
+        .map_err(|e| CryptoError::InvalidKey(e.to_string()))?;
+    Ok(pubkey.to_hex())
+}
+
+/// Encode an `npub` (or accept an already-encoded one) from a hex public key.
+pub fn public_key_to_npub(pubkey_hex_or_npub: &str) -> Result<String, CryptoError> {
+    let pubkey = PublicKey::parse(pubkey_hex_or_npub.trim())
+        .map_err(|e| CryptoError::InvalidKey(e.to_string()))?;
+    Ok(pubkey.to_bech32().unwrap_or_else(|e| match e {}))
+}
+
+/// Build a public-key-only (read-only) auth snapshot from `npub` or hex.
+pub fn auth_snapshot_read_only(pubkey_hex_or_npub: &str) -> Result<AuthSnapshot, CryptoError> {
+    let pubkey_hex = normalize_public_key(pubkey_hex_or_npub)?;
+    let npub = public_key_to_npub(&pubkey_hex)?;
+    Ok(AuthSnapshot::read_only(pubkey_hex, npub))
+}
+
+/// Build a signing auth snapshot from a secret key (`nsec` or hex), without retaining it.
+pub fn auth_snapshot_from_secret(secret: &str) -> Result<AuthSnapshot, CryptoError> {
+    let signer = NostrSigner::from_secret(secret)?;
+    signer.auth_snapshot()
+}
+
+/// Build a signing auth snapshot for a remote signer (NIP-07/NIP-46) that only
+/// exposed its public key, without any local secret.
+pub fn auth_snapshot_remote(
+    login_method: LoginMethod,
+    pubkey_hex_or_npub: &str,
+) -> Result<AuthSnapshot, CryptoError> {
+    if !matches!(login_method, LoginMethod::Nip07 | LoginMethod::Nip46) {
+        return Err(CryptoError::InvalidKey(
+            "remote auth snapshot requires nip07 or nip46".into(),
+        ));
+    }
+    let pubkey_hex = normalize_public_key(pubkey_hex_or_npub)?;
+    let npub = public_key_to_npub(&pubkey_hex)?;
+    Ok(AuthSnapshot::signing(login_method, pubkey_hex, npub))
 }
 
 /// Unsigned NIP-33 event template ready for remote (NIP-07/NIP-46) or local signing.
@@ -95,6 +138,15 @@ impl NostrSigner {
             pubkey_hex: self.pubkey_hex(),
             npub: self.npub()?,
         })
+    }
+
+    /// Public auth snapshot for a locally-loaded secret (`nsec` login method).
+    pub fn auth_snapshot(&self) -> Result<AuthSnapshot, CryptoError> {
+        Ok(AuthSnapshot::signing(
+            LoginMethod::Nsec,
+            self.pubkey_hex(),
+            self.npub()?,
+        ))
     }
 
     /// Encrypt private farm data (finances, yields, payroll) to self using NIP-44 v2.
@@ -200,6 +252,30 @@ mod tests {
             .unwrap();
         assert_eq!(tpl.kind, 32001);
         assert_eq!(tpl.tags[0], vec!["d", "garden:32001:plot_1"]);
+    }
+
+    #[test]
+    fn normalizes_keys_and_builds_auth_snapshots() {
+        let signer = NostrSigner::generate();
+        let npub = signer.npub().unwrap();
+        let pubkey_hex = signer.pubkey_hex();
+
+        assert_eq!(normalize_public_key(&npub).unwrap(), pubkey_hex);
+        assert_eq!(public_key_to_npub(&pubkey_hex).unwrap(), npub);
+
+        let read_only = auth_snapshot_read_only(&npub).unwrap();
+        assert_eq!(read_only.login_method, LoginMethod::Npub);
+        assert!(!read_only.can_sign);
+        assert_eq!(read_only.pubkey_hex.as_deref(), Some(pubkey_hex.as_str()));
+
+        let local = auth_snapshot_from_secret(&signer.nsec().unwrap()).unwrap();
+        assert_eq!(local.login_method, LoginMethod::Nsec);
+        assert!(local.can_sign);
+
+        let remote = auth_snapshot_remote(LoginMethod::Nip46, &npub).unwrap();
+        assert_eq!(remote.login_method, LoginMethod::Nip46);
+        assert!(remote.can_sign);
+        assert!(auth_snapshot_remote(LoginMethod::Nsec, &npub).is_err());
     }
 
     #[test]

@@ -1,51 +1,67 @@
 import { browser } from '$app/environment';
-import { settings } from './settings.svelte';
+import { goto } from '$app/navigation';
+import { settings, type AiDomainWritePermissions } from './settings.svelte';
 import { aiSecrets, CUSTOM_PROVIDER_PRESETS } from './ai-secrets.svelte';
+import { bdgoAi } from './bdgo-ai-client.svelte';
 import { garden } from './garden.svelte';
+import { agronomy } from './agronomy.svelte';
+import { sales } from './sales.svelte';
+import { enterprise } from './enterprise.svelte';
 import { ui } from './ui.svelte';
-import type { Task, FinanceRecord, Harvest } from '$lib/types/garden';
+import type {
+	Task,
+	FinanceRecord,
+	Harvest,
+	Plot,
+	CropVariety,
+	PlantingActivity,
+	InventoryItem,
+	LivestockHealthLog
+} from '$lib/types/garden';
+import type { PestSighting } from '$lib/core/generated/PestSighting';
+import type { TreatmentRecord } from '$lib/core/generated/TreatmentRecord';
+import type { SoilTest } from '$lib/core/generated/SoilTest';
+import type { Customer } from '$lib/core/generated/Customer';
+import type { PriceQuote } from '$lib/core/generated/PriceQuote';
+import type { SensorReading } from '$lib/core/generated/SensorReading';
+import type { LaborLog } from '$lib/core/generated/LaborLog';
+import type { ComplianceLog } from '$lib/core/generated/ComplianceLog';
 
 const AUDIT_STORAGE_KEY = 'gardenos:ai-audit-log';
 const MAX_AUDIT_ENTRIES = 50;
-const PLACEHOLDER_BDGO_URL = 'https://ai.bitdigo.example';
 
-export type AiProposalTool = 'propose_add_task' | 'propose_record_finance' | 'propose_log_harvest';
+export type AiProposalTool =
+	| 'propose_navigate'
+	| 'propose_add_task'
+	| 'propose_add_plot'
+	| 'propose_add_crop'
+	| 'propose_log_activity'
+	| 'propose_log_pest_sighting'
+	| 'propose_log_treatment'
+	| 'propose_log_soil_test'
+	| 'propose_log_harvest'
+	| 'propose_add_inventory'
+	| 'propose_log_livestock_health'
+	| 'propose_record_finance'
+	| 'propose_upsert_customer'
+	| 'propose_log_price_quote'
+	| 'propose_log_sensor'
+	| 'propose_log_labor'
+	| 'propose_log_compliance';
+
 export type AiProposalStatus = 'pending' | 'approved' | 'rejected';
 
-export interface AiTaskProposal {
+export interface AiProposal {
 	id: string;
-	tool: 'propose_add_task';
-	command: 'AddTask';
+	tool: AiProposalTool;
+	command: string;
+	domain: keyof AiDomainWritePermissions | 'navigation';
 	title: string;
 	summary: string;
-	payload: Omit<Task, 'id'>;
+	payload: Record<string, unknown>;
 	status: AiProposalStatus;
 	decidedAt?: string;
 }
-
-export interface AiFinanceProposal {
-	id: string;
-	tool: 'propose_record_finance';
-	command: 'AddFinance';
-	title: string;
-	summary: string;
-	payload: Omit<FinanceRecord, 'id'>;
-	status: AiProposalStatus;
-	decidedAt?: string;
-}
-
-export interface AiHarvestProposal {
-	id: string;
-	tool: 'propose_log_harvest';
-	command: 'AddHarvest';
-	title: string;
-	summary: string;
-	payload: Omit<Harvest, 'id'>;
-	status: AiProposalStatus;
-	decidedAt?: string;
-}
-
-export type AiProposal = AiTaskProposal | AiFinanceProposal | AiHarvestProposal;
 
 export interface AiToolTrace {
 	tool: string;
@@ -100,7 +116,13 @@ function tomorrowIso(): string {
 	return d.toISOString().slice(0, 10);
 }
 
-/** Build a compact, strictly privacy-scoped summary of local farm state. */
+function addDaysIso(days: number): string {
+	const d = new Date();
+	d.setDate(d.getDate() + days);
+	return d.toISOString().slice(0, 10);
+}
+
+/** Build a compact, strictly privacy-scoped summary of local farm state across all modules. */
 export function buildScopedFarmContext(): {
 	contextText: string;
 	traces: AiToolTrace[];
@@ -110,13 +132,18 @@ export function buildScopedFarmContext(): {
 		plantings: number;
 		harvests: number;
 		tasksOpen: number;
+		pestSightings: number;
+		activePhiLocks: number;
 		livestockCount: number;
 		financeIncome: number;
 		financeExpense: number;
+		ordersCount: number;
+		workersCount: number;
 	};
 } {
 	const ai = settings.value.ai;
 	const privacy = ai.privacy;
+	const policy = ai.policy;
 	const traces: AiToolTrace[] = [];
 	const lines: string[] = [];
 
@@ -126,14 +153,22 @@ export function buildScopedFarmContext(): {
 		plantings: 0,
 		harvests: 0,
 		tasksOpen: 0,
+		pestSightings: 0,
+		activePhiLocks: 0,
 		livestockCount: 0,
 		financeIncome: 0,
-		financeExpense: 0
+		financeExpense: 0,
+		ordersCount: 0,
+		workersCount: 0
 	};
 
 	lines.push(
 		`Farm: ${garden.state.farm.name || 'My Garden'} (${settings.value.locale.unitSystem}, ${settings.value.locale.currency}, locale=${settings.value.locale.lang})`
 	);
+
+	if (policy.customRulesText.trim()) {
+		lines.push(`User Custom Policy Rules: ${policy.customRulesText.trim()}`);
+	}
 
 	if (!ai.safety.allowLocalReadTools) {
 		lines.push('Local farm read tools are disabled by user safety settings.');
@@ -182,15 +217,30 @@ export function buildScopedFarmContext(): {
 			.filter((h) => h.unit === 'kg')
 			.reduce((sum, h) => sum + h.quantity, 0);
 		lines.push(
-			`Harvests: ${counts.harvests} harvest logs (${totalKg.toFixed(1)} kg recorded in kg).`
+			`Harvests & Lots: ${counts.harvests} harvest logs (${totalKg.toFixed(1)} kg), ${sales.state.harvestLots.length} traceable lots.`
 		);
 		traces.push({
 			tool: 'read_harvests',
 			scope: 'shareHarvests',
-			summary: `${counts.harvests} harvest entries (${totalKg.toFixed(1)} kg)`
+			summary: `${counts.harvests} harvests (${totalKg.toFixed(1)} kg), ${sales.state.harvestLots.length} lots`
 		});
 	} else {
 		lines.push('Harvests: hidden by privacy scope.');
+	}
+
+	if (privacy.shareAgronomy) {
+		counts.pestSightings = agronomy.state.pestSightings.length;
+		counts.activePhiLocks = agronomy.activePhiCount;
+		lines.push(
+			`Agronomy: ${counts.pestSightings} pest sightings, ${agronomy.state.treatments.length} treatments (${counts.activePhiLocks} active PHI locks), ${agronomy.state.irrigationSchedules.length} irrigation schedules, ${agronomy.state.soilTests.length} soil tests.`
+		);
+		traces.push({
+			tool: 'read_agronomy',
+			scope: 'shareAgronomy',
+			summary: `${counts.pestSightings} sightings, ${counts.activePhiLocks} active PHI locks, ${agronomy.state.soilTests.length} soil tests`
+		});
+	} else {
+		lines.push('Agronomy (Pests/Irrigation/Soil): hidden by privacy scope.');
 	}
 
 	if (privacy.shareLivestock) {
@@ -217,46 +267,374 @@ export function buildScopedFarmContext(): {
 			.reduce((sum, f) => sum + f.amount, 0);
 		const net = counts.financeIncome - counts.financeExpense;
 		lines.push(
-			`Finance: Income ${counts.financeIncome.toFixed(2)} ${settings.value.locale.currency}, Expenses ${counts.financeExpense.toFixed(2)} ${settings.value.locale.currency}, Net ${net.toFixed(2)} ${settings.value.locale.currency}.`
+			`Finance & Inventory: Income ${counts.financeIncome.toFixed(2)} ${settings.value.locale.currency}, Expenses ${counts.financeExpense.toFixed(2)} ${settings.value.locale.currency}, Net ${net.toFixed(2)} ${settings.value.locale.currency}; ${garden.state.inventory.length} inventory items.`
 		);
 		traces.push({
 			tool: 'read_finance',
 			scope: 'shareFinance',
-			summary: `Income ${counts.financeIncome.toFixed(2)}, Expense ${counts.financeExpense.toFixed(2)}`
+			summary: `Income ${counts.financeIncome.toFixed(2)}, Expense ${counts.financeExpense.toFixed(2)}, ${garden.state.inventory.length} stock items`
 		});
 	} else {
-		lines.push('Finance: hidden by privacy scope.');
+		lines.push('Finance & Inventory: hidden by privacy scope.');
 	}
 
 	if (privacy.shareSalesCustomers) {
-		lines.push('Sales & Customers scope enabled (compact summary mode).');
+		counts.ordersCount = sales.state.saleOrders.length;
+		lines.push(
+			`Sales & Customers: ${sales.state.productSkus.length} SKUs, ${counts.ordersCount} orders, ${sales.state.customers.length} buyers, ${sales.state.csaSubscriptions.length} CSA plans, ${sales.state.outgrowers.length} co-op members.`
+		);
 		traces.push({
-			tool: 'read_sales_scope',
+			tool: 'read_sales_customers',
 			scope: 'shareSalesCustomers',
-			summary: 'Sales/customer scope allowed'
+			summary: `${sales.state.productSkus.length} SKUs, ${counts.ordersCount} orders, ${sales.state.customers.length} customers`
 		});
 	} else {
 		lines.push('Sales & Customers: hidden by privacy scope.');
 	}
 
+	if (privacy.shareCrewCompliance) {
+		counts.workersCount = enterprise.state.workers.length;
+		lines.push(
+			`Crew, IoT & Compliance: ${counts.workersCount} workers, ${enterprise.state.laborLogs.length} labor logs, ${enterprise.state.sensorReadings.length} sensor readings, ${enterprise.state.certifications.length} certifications.`
+		);
+		traces.push({
+			tool: 'read_crew_compliance',
+			scope: 'shareCrewCompliance',
+			summary: `${counts.workersCount} workers, ${enterprise.state.sensorReadings.length} sensors, ${enterprise.state.certifications.length} certs`
+		});
+	} else {
+		lines.push('Crew, IoT & Compliance: hidden by privacy scope.');
+	}
+
 	return { contextText: lines.join('\n'), traces, counts };
 }
 
-/** Detect write intents and build safe, human-approved GardenCommand proposals. */
-function detectWriteProposal(prompt: string): AiProposal | null {
-	if (!settings.value.ai.safety.allowProposeWriteTools) return null;
-	const lower = prompt.toLowerCase();
+const ROUTE_TARGETS: { keywords: RegExp; route: string; label: string }[] = [
+	{ keywords: /\b(pos|marketplace|market|shop|sales|csa|co-?op|outgrower)\b/, route: '/marketplace', label: 'Marketplace & POS' },
+	{ keywords: /\b(pest|disease|phi|rei|spray)\b/, route: '/pests', label: 'Pests & PHI Safety' },
+	{ keywords: /\b(irrigat|weather|soil|iot|sensor|hydroponic)\b/, route: '/irrigation', label: 'Irrigation, Weather & IoT' },
+	{ keywords: /\b(livestock|chicken|cow|pig|duck|fish|fcr|herd)\b/, route: '/livestock', label: 'Livestock & PLF' },
+	{ keywords: /\b(report|economics|margin|profit|gap|certif|compliance)\b/, route: '/reports', label: 'Reports & Compliance' },
+	{ keywords: /\b(land|plot|bed|planner|succession)\b/, route: '/land', label: 'Land & 2D Bed Planner' },
+	{ keywords: /\b(task|crew|worker|labor|kanban)\b/, route: '/tasks', label: 'Tasks & Crew' },
+	{ keywords: /\b(harvest|yield)\b/, route: '/harvest', label: 'Harvests' },
+	{ keywords: /\b(finance|money|ledger|invoice)\b/, route: '/finance', label: 'Finance' },
+	{ keywords: /\b(inventory|stock|seed|fertilizer)\b/, route: '/inventory', label: 'Inventory' },
+	{ keywords: /\b(simulator|twin|monte carlo)\b/, route: '/simulator', label: 'Farm Simulator' },
+	{ keywords: /\b(ai settings|privacy|policy)\b/, route: '/settings/ai', label: 'AI & Privacy Settings' },
+	{ keywords: /\b(settings|modules)\b/, route: '/settings/modules', label: 'Settings & Modules' },
+	{ keywords: /\b(dashboard|home)\b/, route: '/', label: 'Dashboard' }
+];
 
-	// 1. Expense / Income / Finance intent
+function checkPolicyGate(
+	domain: keyof AiDomainWritePermissions | 'navigation'
+): string | null {
+	const ai = settings.value.ai;
+	if (domain === 'navigation') {
+		if (!ai.policy.allowNavigation) {
+			return 'Page Navigation is turned OFF in your AI Policy (Settings → AI Assistant).';
+		}
+		return null;
+	}
+	if (!ai.safety.allowProposeWriteTools) {
+		return 'Propose Write Tools are turned OFF in your AI Safety Settings (Settings → AI Assistant).';
+	}
+	if (!ai.policy.domainWritePermissions[domain]) {
+		const labels: Record<keyof AiDomainWritePermissions, string> = {
+			tasksAndPlanning: 'Tasks, Plots & Crops',
+			agronomyAndPests: 'Agronomy, Pests & Irrigation',
+			harvestAndInventory: 'Harvests & Inventory',
+			livestockAndPlf: 'Livestock & PLF',
+			financeAndSales: 'Finance, Sales & CRM',
+			crewAndCompliance: 'Crew, IoT & Compliance'
+		};
+		return `Write access for "${labels[domain]}" is disabled in your AI Policy (Settings → AI Assistant).`;
+	}
+	return null;
+}
+
+/** Detect app navigation or write intents across all GardenOS modules, gated by user Policy. */
+function detectAppProposal(prompt: string): {
+	proposal: AiProposal | null;
+	blockedReason?: string;
+} {
+	const lower = prompt.toLowerCase();
+	const firstPlot = garden.state.plots[0];
+	const firstCrop = garden.state.crops[0];
+	const currency = settings.value.locale.currency || 'USD';
+
+	// 1. App Navigation intent ("open POS", "go to pests", "show reports")
+	if (/^(open|go to|navigate to|show|switch to|view)\b/.test(lower)) {
+		const target = ROUTE_TARGETS.find((r) => r.keywords.test(lower));
+		if (target) {
+			const blocked = checkPolicyGate('navigation');
+			if (blocked) return { proposal: null, blockedReason: blocked };
+			return {
+				proposal: {
+					id: makeId('prop'),
+					tool: 'propose_navigate',
+					command: `Navigate(${target.route})`,
+					domain: 'navigation',
+					title: `Open ${target.label}`,
+					summary: `Navigate to ${target.route}`,
+					payload: { route: target.route, label: target.label },
+					status: 'pending'
+				}
+			};
+		}
+	}
+
+	// 2. Pest Sighting / Chemical Treatment (Agronomy)
+	if (/\b(pest sighting|spotted pest|aphid|thrip|fungus|mildew|blight|caterpillar)\b/.test(lower)) {
+		const blocked = checkPolicyGate('agronomyAndPests');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		return {
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_log_pest_sighting',
+				command: 'LogPestSighting',
+				domain: 'agronomyAndPests',
+				title: 'Log Pest Sighting',
+				summary: `${firstPlot?.name ?? 'Plot 1'} · Medium severity · ${todayIso()}`,
+				payload: {
+					plotId: firstPlot?.id ?? 'plot_1',
+					plantingId: null,
+					pestName: prompt.trim().slice(0, 48),
+					category: /\b(fung|mildew|blight|rust)\b/.test(lower) ? 'fungal' : 'insect',
+					severity: /\b(high|severe|heavy)\b/.test(lower) ? 'high' : 'medium',
+					affectedPct: 15,
+					observedAt: todayIso(),
+					photoRef: null,
+					notes: prompt.trim()
+				} satisfies Omit<PestSighting, 'id'>,
+				status: 'pending'
+			}
+		};
+	}
+
+	if (/\b(spray|treatment|pesticide|fungicide|neem|phi|rei)\b/.test(lower)) {
+		const blocked = checkPolicyGate('agronomyAndPests');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		const phiMatch = prompt.match(/(\d+)\s*d(?:ay|ays)?\s*phi|phi\s*(\d+)/i);
+		const phiDays = phiMatch ? Number(phiMatch[1] ?? phiMatch[2]) : 3;
+		return {
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_log_treatment',
+				command: 'LogTreatment',
+				domain: 'agronomyAndPests',
+				title: 'Log Crop Treatment (PHI/REI)',
+				summary: `${firstPlot?.name ?? 'Plot 1'} · PHI ${phiDays}d (safe ${addDaysIso(phiDays)})`,
+				payload: {
+					plotId: firstPlot?.id ?? 'plot_1',
+					plantingId: null,
+					sightingId: null,
+					inputId: null,
+					productName: 'Organic / Crop Treatment',
+					dosage: 1.0,
+					unit: 'liter',
+					appliedAt: todayIso(),
+					phiDays,
+					reiHours: 12,
+					safeHarvestAt: addDaysIso(phiDays),
+					safeReentryAt: addDaysIso(1),
+					applicator: garden.state.farm.owner || 'Farmer',
+					notes: prompt.trim()
+				} satisfies Omit<TreatmentRecord, 'id'>,
+				status: 'pending'
+			}
+		};
+	}
+
+	// 3. Soil Test
+	if (/\b(soil test|soil ph|npk|organic matter)\b/.test(lower)) {
+		const blocked = checkPolicyGate('agronomyAndPests');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		return {
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_log_soil_test',
+				command: 'LogSoilTest',
+				domain: 'agronomyAndPests',
+				title: 'Log Soil Lab Test',
+				summary: `${firstPlot?.name ?? 'Plot 1'} · pH 6.4 · ${todayIso()}`,
+				payload: {
+					plotId: firstPlot?.id ?? 'plot_1',
+					testedAt: todayIso(),
+					ph: 6.4,
+					ecMs: 1.2,
+					nPpm: 45,
+					pPpm: 30,
+					kPpm: 160,
+					organicMatterPct: 3.8,
+					labName: null,
+					notes: prompt.trim()
+				} satisfies Omit<SoilTest, 'id'>,
+				status: 'pending'
+			}
+		};
+	}
+
+	// 4. Watering / Care Activity
+	if (/\b(log watering|watered|fertilized|applied fertilizer|pruned|weeded)\b/.test(lower)) {
+		const blocked = checkPolicyGate('agronomyAndPests');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		const activePlanting =
+			garden.state.plantings.find((p) => p.stage !== 'harvested') ?? garden.state.plantings[0];
+		if (activePlanting) {
+			const actType: PlantingActivity['type'] = /\bfertil/.test(lower)
+				? 'fertilizing'
+				: /\bprun/.test(lower)
+					? 'pruning'
+					: /\bweed/.test(lower)
+						? 'weeding'
+						: 'watering';
+			return {
+				proposal: {
+					id: makeId('prop'),
+					tool: 'propose_log_activity',
+					command: 'LogPlantingActivity',
+					domain: 'agronomyAndPests',
+					title: `Log ${actType} activity`,
+					summary: `${actType} · ${todayIso()}`,
+					payload: {
+						plantingId: activePlanting.id,
+						type: actType,
+						date: todayIso(),
+						note: prompt.trim()
+					} satisfies Omit<PlantingActivity, 'id'>,
+					status: 'pending'
+				}
+			};
+		}
+	}
+
+	// 5. Add Plot / Crop
+	if (/\b(create plot|add plot|new plot|new bed|add bed)\b/.test(lower)) {
+		const blocked = checkPolicyGate('tasksAndPlanning');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		const areaMatch = prompt.match(/(\d+(?:\.\d+)?)/);
+		const area = areaMatch ? Math.max(1, Number(areaMatch[1])) : 20;
+		return {
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_add_plot',
+				command: 'UpsertPlot',
+				domain: 'tasksAndPlanning',
+				title: 'Create New Plot / Bed',
+				summary: `${area} m² · Full Sun`,
+				payload: {
+					name: `Bed ${garden.state.plots.length + 1}`,
+					type: 'bed',
+					area,
+					areaUnit: 'm²',
+					sunExposure: 'full',
+					notes: prompt.trim()
+				} satisfies Omit<Plot, 'id'>,
+				status: 'pending'
+			}
+		};
+	}
+
+	if (/\b(add crop|new crop|new variety)\b/.test(lower)) {
+		const blocked = checkPolicyGate('tasksAndPlanning');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		return {
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_add_crop',
+				command: 'UpsertCrop',
+				domain: 'tasksAndPlanning',
+				title: 'Add Crop Variety',
+				summary: `${prompt.trim().slice(0, 40)} · 60 days`,
+				payload: {
+					name: prompt.replace(/^(add crop|new crop|new variety)\s*/i, '').trim() || 'New Crop',
+					species: 'Custom',
+					family: 'Solanaceae',
+					daysToMaturity: 60,
+					spacingCm: 35,
+					season: ['wet', 'dry']
+				} satisfies Omit<CropVariety, 'id'>,
+				status: 'pending'
+			}
+		};
+	}
+
+	// 6. Customer / Price Quote / Finance
+	if (/\b(add customer|new customer|new buyer|add buyer)\b/.test(lower)) {
+		const blocked = checkPolicyGate('financeAndSales');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		const name =
+			prompt.replace(/^(add customer|new customer|new buyer|add buyer)\s*/i, '').trim() ||
+			'New Market Buyer';
+		return {
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_upsert_customer',
+				command: 'UpsertCustomer',
+				domain: 'financeAndSales',
+				title: 'Add Sales Customer',
+				summary: `${name} · Retail`,
+				payload: {
+					name,
+					customerType: /\brestaurant\b/.test(lower)
+						? 'restaurant'
+						: /\bwholesale\b/.test(lower)
+							? 'wholesale'
+							: 'retail',
+					phone: null,
+					email: null,
+					address: null,
+					deliveryZone: null,
+					priceTier: /\bwholesale|restaurant\b/.test(lower) ? 'wholesale' : 'retail',
+					paymentTermsDays: 0,
+					creditLimit: null,
+					notes: null
+				} satisfies Omit<Customer, 'id'>,
+				status: 'pending'
+			}
+		};
+	}
+
+	if (/\b(market price|price quote)\b/.test(lower)) {
+		const blocked = checkPolicyGate('financeAndSales');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		const priceMatch = prompt.match(/(\d+(?:\.\d{1,2})?)/);
+		const pricePerUnit = priceMatch ? Math.max(0.1, Number(priceMatch[1])) : 15;
+		return {
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_log_price_quote',
+				command: 'LogPriceQuote',
+				domain: 'financeAndSales',
+				title: 'Log Market Price Quote',
+				summary: `${firstCrop?.name ?? 'Produce'} · ${pricePerUnit} ${currency}/kg`,
+				payload: {
+					cropId: firstCrop?.id ?? 'crop_1',
+					marketName: 'Local Market',
+					grade: 'A',
+					pricePerUnit,
+					unit: 'kg',
+					currency,
+					observedAt: todayIso(),
+					source: 'ai_copilot',
+					notes: null
+				} satisfies Omit<PriceQuote, 'id'>,
+				status: 'pending'
+			}
+		};
+	}
+
 	if (
 		/\b(expense|spend|spent|cost|bought|purchase|income|revenue|finance|record an expense|log expense)\b/.test(
 			lower
 		)
 	) {
+		const blocked = checkPolicyGate('financeAndSales');
+		if (blocked) return { proposal: null, blockedReason: blocked };
 		const isIncome = /\b(income|sold|sale|revenue|earned)\b/.test(lower);
 		const amountMatch = prompt.match(/(\d+(?:\.\d{1,2})?)/);
 		const amount = amountMatch ? Math.max(0.01, Number(amountMatch[1])) : 25;
-		const currency = settings.value.locale.currency || 'USD';
 		const category = isIncome
 			? 'harvestSale'
 			: lower.includes('seed')
@@ -271,26 +649,174 @@ function detectWriteProposal(prompt: string): AiProposal | null {
 		const desc = prompt.trim().length > 6 ? prompt.trim() : 'Farm supply expense';
 
 		return {
-			id: makeId('prop'),
-			tool: 'propose_record_finance',
-			command: 'AddFinance',
-			title: isIncome ? 'Record Farm Income' : 'Record Farm Expense',
-			summary: `${isIncome ? 'Income' : 'Expense'}: ${amount} ${currency} (${category})`,
-			payload: {
-				type: isIncome ? 'income' : 'expense',
-				category,
-				amount,
-				currency,
-				date: todayIso(),
-				description: desc,
-				sourceType: 'ai_copilot'
-			},
-			status: 'pending'
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_record_finance',
+				command: 'AddFinance',
+				domain: 'financeAndSales',
+				title: isIncome ? 'Record Farm Income' : 'Record Farm Expense',
+				summary: `${isIncome ? 'Income' : 'Expense'}: ${amount} ${currency} (${category})`,
+				payload: {
+					type: isIncome ? 'income' : 'expense',
+					category,
+					amount,
+					currency,
+					date: todayIso(),
+					description: desc,
+					sourceType: 'ai_copilot'
+				} satisfies Omit<FinanceRecord, 'id'>,
+				status: 'pending'
+			}
 		};
 	}
 
-	// 2. Harvest intent
+	// 7. Livestock Health / Withdrawal
+	if (/\b(vaccinat|antibiotic|vet|deworm|livestock health)\b/.test(lower)) {
+		const blocked = checkPolicyGate('livestockAndPlf');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		const animal = garden.state.livestock[0];
+		if (animal) {
+			return {
+				proposal: {
+					id: makeId('prop'),
+					tool: 'propose_log_livestock_health',
+					command: 'LogLivestockHealth',
+					domain: 'livestockAndPlf',
+					title: `Log Health Check (${animal.name})`,
+					summary: `${animal.name} · ${todayIso()}`,
+					payload: {
+						animalId: animal.id,
+						type: /\bvaccin/.test(lower) ? 'vaccination' : 'treatment',
+						description: prompt.trim(),
+						severity: 'low',
+						date: todayIso()
+					} satisfies Omit<LivestockHealthLog, 'id'>,
+					status: 'pending'
+				}
+			};
+		}
+	}
+
+	// 8. IoT Sensor / Crew Labor / Compliance
+	if (/\b(sensor|vpd|hydroponic|ec |ph reading|dissolved oxygen)\b/.test(lower)) {
+		const blocked = checkPolicyGate('crewAndCompliance');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		const valMatch = prompt.match(/(\d+(?:\.\d+)?)/);
+		const value = valMatch ? Number(valMatch[1]) : 26.5;
+		return {
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_log_sensor',
+				command: 'LogSensorReading',
+				domain: 'crewAndCompliance',
+				title: 'Log IoT / CEA Sensor Reading',
+				summary: `Reading: ${value} · ${todayIso()}`,
+				payload: {
+					deviceId: 'sensor_ai_1',
+					plotId: firstPlot?.id ?? null,
+					metric: /\bph\b/.test(lower) ? 'ph' : /\bec\b/.test(lower) ? 'ec_ms' : 'temp_c',
+					value,
+					recordedAt: new Date().toISOString(),
+					notes: null
+				} satisfies Omit<SensorReading, 'id'>,
+				status: 'pending'
+			}
+		};
+	}
+
+	if (/\b(labor|clock in|worked|hours worked)\b/.test(lower)) {
+		const blocked = checkPolicyGate('crewAndCompliance');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		const worker = enterprise.state.workers[0];
+		if (worker) {
+			const hrsMatch = prompt.match(/(\d+(?:\.\d+)?)/);
+			const hours = hrsMatch ? Number(hrsMatch[1]) : 4;
+			const rate = worker.hourlyRate ?? 0;
+			return {
+				proposal: {
+					id: makeId('prop'),
+					tool: 'propose_log_labor',
+					command: 'LogLabor',
+					domain: 'crewAndCompliance',
+					title: `Log Crew Labor (${worker.name})`,
+					summary: `${hours} hrs · ${(hours * rate).toFixed(2)} ${worker.currency}`,
+					payload: {
+						workerId: worker.id,
+						taskId: null,
+						plotId: firstPlot?.id ?? null,
+						cropId: null,
+						date: todayIso(),
+						hours,
+						pieceQty: null,
+						totalCost: hours * rate,
+						currency: worker.currency,
+						financeId: null,
+						notes: prompt.trim()
+					} satisfies Omit<LaborLog, 'id'>,
+					status: 'pending'
+				}
+			};
+		}
+	}
+
+	if (/\b(audit|compliance check|gap check)\b/.test(lower)) {
+		const blocked = checkPolicyGate('crewAndCompliance');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		const cert = enterprise.state.certifications[0];
+		if (cert) {
+			return {
+				proposal: {
+					id: makeId('prop'),
+					tool: 'propose_log_compliance',
+					command: 'LogCompliance',
+					domain: 'crewAndCompliance',
+					title: 'Log Compliance Audit Check',
+					summary: `${cert.standard} · Pass`,
+					payload: {
+						certificationId: cert.id,
+						clause: 'Field Hygiene & Traceability',
+						status: 'pass',
+						checkedAt: todayIso(),
+						evidenceRef: null,
+						notes: prompt.trim()
+					} satisfies Omit<ComplianceLog, 'id'>,
+					status: 'pending'
+				}
+			};
+		}
+	}
+
+	// 9. Inventory / Harvest
+	if (/\b(add inventory|add stock|restock)\b/.test(lower)) {
+		const blocked = checkPolicyGate('harvestAndInventory');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+		const qtyMatch = prompt.match(/(\d+(?:\.\d+)?)/);
+		const stock = qtyMatch ? Number(qtyMatch[1]) : 10;
+		return {
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_add_inventory',
+				command: 'UpsertInventoryItem',
+				domain: 'harvestAndInventory',
+				title: 'Add Inventory Stock',
+				summary: `${stock} kg · Supplies`,
+				payload: {
+					name: prompt.replace(/^(add inventory|add stock|restock)\s*/i, '').trim() || 'Farm Input',
+					category: 'fertilizer',
+					unit: 'kg',
+					stock,
+					reorderLevel: 5,
+					costPerUnit: 5,
+					currency
+				} satisfies Omit<InventoryItem, 'id'>,
+				status: 'pending'
+			}
+		};
+	}
+
 	if (/\b(harvest|picked|yield|log a harvest|record harvest)\b/.test(lower)) {
+		const blocked = checkPolicyGate('harvestAndInventory');
+		if (blocked) return { proposal: null, blockedReason: blocked };
 		const qtyMatch = prompt.match(/(\d+(?:\.\d{1,2})?)/);
 		const quantity = qtyMatch ? Math.max(0.1, Number(qtyMatch[1])) : 5;
 		const activePlanting =
@@ -300,54 +826,40 @@ function detectWriteProposal(prompt: string): AiProposal | null {
 			const cropName =
 				garden.state.crops.find((c) => c.id === activePlanting.cropId)?.name ?? 'Active crop';
 			return {
-				id: makeId('prop'),
-				tool: 'propose_log_harvest',
-				command: 'AddHarvest',
-				title: `Log Harvest (${cropName})`,
-				summary: `${quantity} kg · Grade A · ${cropName}`,
-				payload: {
-					plantingId: activePlanting.id,
-					cropId: activePlanting.cropId,
-					plotId: activePlanting.plotId,
-					quantity,
-					unit: 'kg',
-					quality: 'A',
-					harvestedAt: todayIso(),
-					notes: 'Drafted by GardenOS AI Copilot'
-				},
-				status: 'pending'
+				proposal: {
+					id: makeId('prop'),
+					tool: 'propose_log_harvest',
+					command: 'AddHarvest',
+					domain: 'harvestAndInventory',
+					title: `Log Harvest (${cropName})`,
+					summary: `${quantity} kg · Grade A · ${cropName}`,
+					payload: {
+						plantingId: activePlanting.id,
+						cropId: activePlanting.cropId,
+						plotId: activePlanting.plotId,
+						quantity,
+						unit: 'kg',
+						quality: 'A',
+						harvestedAt: todayIso(),
+						notes: 'Drafted by GardenOS AI Copilot'
+					} satisfies Omit<Harvest, 'id'>,
+					status: 'pending'
+				}
 			};
 		}
-
-		// No active planting yet -> propose a harvest prep task instead
-		return {
-			id: makeId('prop'),
-			tool: 'propose_add_task',
-			command: 'AddTask',
-			title: 'Create Harvest Preparation Task',
-			summary: 'Check mature beds & prepare harvest crates',
-			payload: {
-				title: 'Inspect beds and prepare for harvest',
-				description: 'No active planting was linked yet. Review ready crops and log yield.',
-				status: 'todo',
-				priority: 'medium',
-				dueAt: todayIso(),
-				category: 'harvest'
-			},
-			status: 'pending'
-		};
 	}
 
-	// 3. Task / Watering / Todo intent
+	// 10. Task / Watering / Todo intent
 	if (
-		/\b(task|todo|remind|water|watering|irrigate|fertilize|weed|prune|spray|draft a|schedule)\b/.test(
+		/\b(task|todo|remind|water|watering|irrigate|fertilize|weed|prune|draft a|schedule)\b/.test(
 			lower
 		)
 	) {
+		const blocked = checkPolicyGate('tasksAndPlanning');
+		if (blocked) return { proposal: null, blockedReason: blocked };
 		const isWater = /\b(water|watering|irrigate|irrigation)\b/.test(lower);
-		const isPest = /\b(pest|spray|bug|insect|disease)\b/.test(lower);
+		const isPest = /\b(pest|bug|insect|disease)\b/.test(lower);
 		const isPlant = /\b(plant|seed|sow|transplant)\b/.test(lower);
-		const firstPlot = garden.state.plots[0];
 
 		const category: Task['category'] = isWater
 			? 'irrigation'
@@ -364,25 +876,28 @@ function detectWriteProposal(prompt: string): AiProposal | null {
 				: prompt.trim().slice(0, 72);
 
 		return {
-			id: makeId('prop'),
-			tool: 'propose_add_task',
-			command: 'AddTask',
-			title: 'Create Farm Task',
-			summary: `${title} · Due ${tomorrowIso()}`,
-			payload: {
-				title,
-				description: `Drafted from prompt: "${prompt.trim()}"`,
-				status: 'todo',
-				priority: isWater || isPest ? 'high' : 'medium',
-				dueAt: tomorrowIso(),
-				plotId: firstPlot?.id,
-				category
-			},
-			status: 'pending'
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_add_task',
+				command: 'AddTask',
+				domain: 'tasksAndPlanning',
+				title: 'Create Farm Task',
+				summary: `${title} · Due ${tomorrowIso()}`,
+				payload: {
+					title,
+					description: `Drafted from prompt: "${prompt.trim()}"`,
+					status: 'todo',
+					priority: isWater || isPest ? 'high' : 'medium',
+					dueAt: tomorrowIso(),
+					plotId: firstPlot?.id,
+					category
+				} satisfies Omit<Task, 'id'>,
+				status: 'pending'
+			}
 		};
 	}
 
-	return null;
+	return { proposal: null };
 }
 
 /** Offline local-assistant response builder so Copilot works out of the box with zero setup. */
@@ -390,6 +905,7 @@ function buildLocalOfflineReply(
 	prompt: string,
 	scoped: ReturnType<typeof buildScopedFarmContext>,
 	proposal: AiProposal | null,
+	blockedReason?: string,
 	fallbackReason?: string
 ): string {
 	const parts: string[] = [];
@@ -399,52 +915,91 @@ function buildLocalOfflineReply(
 		parts.push(`*(Offline Local Assistant — ${fallbackReason})*`);
 	}
 
-	if (proposal) {
+	if (blockedReason) {
 		parts.push(
-			`I prepared a **${proposal.title}** proposal below. Nothing has been changed in your farm yet — review the exact command payload and click **Approve & Apply** or **Reject**.`
+			`⛔ **Blocked by your AI Policy:** ${blockedReason}\n\nYou can adjust this anytime in **Settings → AI Assistant**.`
 		);
 		return parts.join('\n\n');
 	}
 
-	if (/\b(summar|overview|status|farm|report|what'?s growing|hello|hi)\b/.test(lower)) {
+	if (proposal) {
+		const verb = proposal.tool === 'propose_navigate' ? 'Approve & Open' : 'Approve & Apply';
+		parts.push(
+			`I prepared a **${proposal.title}** proposal below. Nothing has been changed yet — review the payload and click **${verb}** or **Reject**.`
+		);
+		return parts.join('\n\n');
+	}
+
+	if (/\b(summar|overview|status|farm|report|chart|table|what'?s growing|hello|hi)\b/.test(lower)) {
 		const { counts } = scoped;
 		const p = settings.value.ai.privacy;
-		const bullets: string[] = [];
+		const rows: string[] = [];
+		const chartData: { label: string; value: number }[] = [];
 
 		if (p.sharePlotsAndCrops) {
-			bullets.push(
-				`• **Plots & Crops:** ${counts.plots} plots, ${counts.crops} crop varieties, ${counts.plantings} active plantings, ${counts.tasksOpen} open tasks.`
+			rows.push(`| Plots | ${counts.plots} | Shared |`);
+			rows.push(`| Crop Varieties | ${counts.crops} | Shared |`);
+			rows.push(`| Active Plantings | ${counts.plantings} | Shared |`);
+			rows.push(`| Open Tasks | ${counts.tasksOpen} | Shared |`);
+			chartData.push(
+				{ label: 'Plots', value: counts.plots },
+				{ label: 'Crops', value: counts.crops },
+				{ label: 'Plantings', value: counts.plantings },
+				{ label: 'Open Tasks', value: counts.tasksOpen }
 			);
-		} else {
-			bullets.push(`• **Plots & Crops:** Private (enable in Settings → AI Assistant to share).`);
 		}
-
 		if (p.shareHarvests) {
-			bullets.push(`• **Harvests:** ${counts.harvests} recorded harvest entries.`);
+			rows.push(`| Harvest Logs | ${counts.harvests} | Shared |`);
+			chartData.push({ label: 'Harvests', value: counts.harvests });
 		}
-
+		if (p.shareAgronomy) {
+			rows.push(`| Pest Sightings | ${counts.pestSightings} | Shared |`);
+			rows.push(`| Active PHI Locks | ${counts.activePhiLocks} | Shared |`);
+		}
 		if (p.shareLivestock) {
-			bullets.push(`• **Livestock:** ${counts.livestockCount} active animals/head.`);
+			rows.push(`| Livestock Head | ${counts.livestockCount} | Shared |`);
+			chartData.push({ label: 'Livestock', value: counts.livestockCount });
 		}
-
 		if (p.shareFinance) {
 			const net = counts.financeIncome - counts.financeExpense;
-			bullets.push(
-				`• **Finance:** Income ${counts.financeIncome.toFixed(2)} / Expense ${counts.financeExpense.toFixed(2)} / Net ${net.toFixed(2)} ${settings.value.locale.currency}.`
+			rows.push(
+				`| Net Finance (${settings.value.locale.currency}) | ${net.toFixed(2)} | Shared |`
+			);
+		}
+		if (p.shareSalesCustomers) {
+			rows.push(`| Sale Orders | ${counts.ordersCount} | Shared |`);
+			chartData.push({ label: 'Orders', value: counts.ordersCount });
+		}
+		if (p.shareCrewCompliance) {
+			rows.push(`| Crew Workers | ${counts.workersCount} | Shared |`);
+		}
+
+		parts.push(`## ${garden.state.farm.name || 'My Garden'} — Farm Overview`);
+
+		if (rows.length > 0) {
+			parts.push(`| Module / Metric | Value | Privacy |\n| :--- | ---: | :---: |\n${rows.join('\n')}`);
+		}
+
+		if (chartData.length > 0) {
+			parts.push(
+				'```chart\n' +
+					JSON.stringify({
+						type: 'bar',
+						title: 'Active Farm Snapshot',
+						data: chartData
+					}) +
+					'\n```'
 			);
 		}
 
 		parts.push(
-			`Here is your privacy-scoped farm summary for **${garden.state.farm.name || 'My Garden'}**:\n\n${bullets.join('\n')}`
-		);
-		parts.push(
-			`Ask me to *"Draft a watering task"*, *"Log a harvest"*, or *"Record an expense of 30 for seeds"* and I will prepare an approval card for you.`
+			`> Try *"Open POS"*, *"Draft a watering task"*, *"Log pest sighting"*, *"Log a harvest"*, or *"Record an expense of 30 for seeds"*.`
 		);
 		return parts.join('\n\n');
 	}
 
 	parts.push(
-		`I can summarize your farm using your enabled privacy scopes, or draft safe actions for your approval (like tasks, harvests, or expenses).`
+		`I respect your active Privacy Scopes & Domain Policies. Ask me to summarize your farm, open any page (*"Open Marketplace"*), or draft actions across tasks, plots, pests/PHI, harvests, livestock, finance, or sensors.`
 	);
 	parts.push(`Current scoped context:\n${scoped.contextText}`);
 	return parts.join('\n\n');
@@ -501,18 +1056,72 @@ class AiAssistantStore {
 		this.messages = [];
 	}
 
-	/** Explicit Human-in-the-Loop approval: ONLY path that dispatches AI proposals to garden store. */
+	/** Explicit Human-in-the-Loop approval: ONLY path that executes AI actions or app mutations. */
 	approveProposal(messageId: string, proposalId: string) {
 		const msg = this.messages.find((m) => m.id === messageId);
 		const prop = msg?.proposals?.find((p) => p.id === proposalId);
 		if (!msg || !prop || prop.status !== 'pending') return;
 
-		if (prop.tool === 'propose_add_task') {
-			garden.addTask(prop.payload);
-		} else if (prop.tool === 'propose_record_finance') {
-			garden.addFinance(prop.payload);
-		} else if (prop.tool === 'propose_log_harvest') {
-			garden.addHarvest(prop.payload);
+		// Re-verify policy at approval time
+		const blocked = checkPolicyGate(prop.domain);
+		if (blocked) {
+			ui.toast({ title: 'Blocked by AI Policy', description: blocked });
+			return;
+		}
+
+		const p = prop.payload as Record<string, unknown>;
+		switch (prop.tool) {
+			case 'propose_navigate':
+				if (typeof p.route === 'string') void goto(p.route);
+				break;
+			case 'propose_add_task':
+				garden.addTask(p as unknown as Omit<Task, 'id'>);
+				break;
+			case 'propose_add_plot':
+				garden.addPlot(p as unknown as Omit<Plot, 'id'>);
+				break;
+			case 'propose_add_crop':
+				garden.addCrop(p as unknown as Omit<CropVariety, 'id'>);
+				break;
+			case 'propose_log_activity':
+				garden.addActivity(p as unknown as Omit<PlantingActivity, 'id'>);
+				break;
+			case 'propose_log_pest_sighting':
+				agronomy.addPestSighting(p as unknown as Omit<PestSighting, 'id'>);
+				break;
+			case 'propose_log_treatment':
+				agronomy.addTreatment(p as unknown as Parameters<typeof agronomy.addTreatment>[0]);
+				break;
+			case 'propose_log_soil_test':
+				agronomy.addSoilTest(p as unknown as Omit<SoilTest, 'id'>);
+				break;
+			case 'propose_log_harvest':
+				garden.addHarvest(p as unknown as Omit<Harvest, 'id'>);
+				break;
+			case 'propose_add_inventory':
+				garden.addInventory(p as unknown as Omit<InventoryItem, 'id'>);
+				break;
+			case 'propose_log_livestock_health':
+				garden.addHealthLog(p as unknown as Omit<LivestockHealthLog, 'id'>);
+				break;
+			case 'propose_record_finance':
+				garden.addFinance(p as unknown as Omit<FinanceRecord, 'id'>);
+				break;
+			case 'propose_upsert_customer':
+				sales.upsertCustomer(p as unknown as Parameters<typeof sales.upsertCustomer>[0]);
+				break;
+			case 'propose_log_price_quote':
+				sales.addPriceQuote(p as unknown as Omit<PriceQuote, 'id'>);
+				break;
+			case 'propose_log_sensor':
+				enterprise.logSensorReading(p as unknown as Omit<SensorReading, 'id'>);
+				break;
+			case 'propose_log_labor':
+				enterprise.logLabor(p as unknown as Parameters<typeof enterprise.logLabor>[0], false);
+				break;
+			case 'propose_log_compliance':
+				enterprise.logCompliance(p as unknown as Omit<ComplianceLog, 'id'>);
+				break;
 		}
 
 		const now = new Date().toISOString();
@@ -579,26 +1188,25 @@ class AiAssistantStore {
 
 		try {
 			const scoped = buildScopedFarmContext();
-			const proposal = detectWriteProposal(prompt);
+			const { proposal, blockedReason } = detectAppProposal(prompt);
 			const proposals = proposal ? [proposal] : undefined;
 
 			const aiCfg = settings.value.ai;
 			let content = '';
 			let source: AiChatMessage['source'] = 'local-offline';
 
-			if (aiCfg.mode === 'bdgo') {
+			if (blockedReason) {
+				content = buildLocalOfflineReply(prompt, scoped, null, blockedReason);
+			} else if (aiCfg.mode === 'bdgo') {
 				const base = aiCfg.bdgo.baseUrl.trim().replace(/\/+$/, '');
-				if (base && base !== PLACEHOLDER_BDGO_URL) {
+				if (base) {
 					try {
-						content = await this.callBdgo(base, scoped.contextText);
+						content = await this.callBdgo(scoped.contextText);
 						source = 'bdgo';
-					} catch {
-						content = buildLocalOfflineReply(
-							prompt,
-							scoped,
-							proposal,
-							'bdgo-ai-service unreachable'
-						);
+					} catch (err) {
+						const reason =
+							err instanceof Error ? err.message : 'bdgo-ai-service unreachable';
+						content = buildLocalOfflineReply(prompt, scoped, proposal, undefined, reason);
 					}
 				} else {
 					content = buildLocalOfflineReply(prompt, scoped, proposal);
@@ -618,6 +1226,7 @@ class AiAssistantStore {
 							prompt,
 							scoped,
 							proposal,
+							undefined,
 							`${preset.label} unreachable or CORS-blocked`
 						);
 					}
@@ -626,6 +1235,7 @@ class AiAssistantStore {
 						prompt,
 						scoped,
 						proposal,
+						undefined,
 						preset.requiresKey && !apiKey ? `No ${preset.label} API key set` : undefined
 					);
 				}
@@ -646,41 +1256,16 @@ class AiAssistantStore {
 		}
 	}
 
-	private async callBdgo(baseUrl: string, contextText: string): Promise<string> {
-		const bdgo = settings.value.ai.bdgo;
-		const headers: Record<string, string> = {
-			'Content-Type': 'application/json',
-			'X-App-Id': 'gardenos'
-		};
-		if (bdgo.workspaceId?.trim()) {
-			headers['X-Workspace-Id'] = bdgo.workspaceId.trim();
-		}
-
+	private async callBdgo(contextText: string): Promise<string> {
 		// Standard rule: NEVER include role: 'system' in bdgo messages array.
 		const chatMessages = this.messages
 			.slice(-8)
 			.map((m) => ({ role: m.role, content: m.content }));
 
-		const res = await fetch(`${baseUrl}/v1/ai/chat`, {
-			method: 'POST',
-			headers,
-			body: JSON.stringify({
-				tier: bdgo.tier,
-				model: bdgo.modelOverride || undefined,
-				zeroRetention: bdgo.zeroRetention,
-				context: contextText.slice(0, 8000),
-				messages: chatMessages
-			})
+		return await bdgoAi.chat({
+			context: contextText,
+			messages: chatMessages
 		});
-
-		if (!res.ok) throw new Error(`HTTP ${res.status}`);
-		const data = await res.json();
-		return (
-			data?.reply ??
-			data?.content ??
-			data?.choices?.[0]?.message?.content ??
-			'Received response from GardenOS AI.'
-		);
 	}
 
 	private async callCustomProvider(
@@ -690,7 +1275,7 @@ class AiAssistantStore {
 	): Promise<string> {
 		const custom = settings.value.ai.custom;
 		const systemPrompt =
-			'You are GardenOS AI, a concise, practical farm & garden assistant. Never fabricate farm data outside the provided context. All farm mutations require explicit user confirmation.\n\n' +
+			'You are GardenOS AI, a concise, practical farm & garden assistant. Never fabricate farm data outside the provided context. Obey any User Custom Policy Rules strictly. All farm mutations require explicit user confirmation. Format answers cleanly using Markdown headings, tables, and optional ```chart JSON blocks ({"type":"bar"|"line"|"donut","title":"...","unit":"...","data":[{"label":"...","value":10}]}).\n\n' +
 			contextText;
 
 		const history = this.messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
@@ -741,45 +1326,31 @@ class AiAssistantStore {
 		const started = performance.now();
 
 		if (aiCfg.mode === 'bdgo') {
-			const base = aiCfg.bdgo.baseUrl.trim().replace(/\/+$/, '');
-			if (!base || base === PLACEHOLDER_BDGO_URL) {
+			const ok = await bdgoAi.autoConnect(true);
+			const latencyMs = Math.round(performance.now() - started);
+			if (ok) {
+				const modelSummary = bdgoAi.models.length
+					? ` · ${bdgoAi.models.length} models`
+					: '';
+				const balSummary =
+					bdgoAi.balanceUnits !== null ? ` · ${bdgoAi.balanceUnits} credits` : '';
 				return {
 					ok: true,
-					status: 'placeholder_url',
-					message:
-						'Using default demo URL — offline local assistant is ready now. Enter your live bdgo-ai-service URL to test cloud streaming.'
-				};
-			}
-			try {
-				const res = await fetch(`${base}/v1/ai/models`, {
-					method: 'GET',
-					headers: { 'X-App-Id': 'gardenos' }
-				});
-				const latencyMs = Math.round(performance.now() - started);
-				if (res.ok) {
-					return {
-						ok: true,
-						status: 'connected',
-						message: `Connected to bdgo-ai-service (${latencyMs} ms)`,
-						latencyMs
-					};
-				}
-				return {
-					ok: false,
-					status: res.status === 401 || res.status === 403 ? 'invalid_key' : 'unreachable',
-					message: `Server responded with HTTP ${res.status}`,
+					status: 'connected',
+					message: `Auto-connected to bdgo-ai-service (${latencyMs} ms${modelSummary}${balSummary})`,
 					latencyMs
 				};
-			} catch {
-				return {
-					ok: false,
-					status: 'unreachable',
-					message: 'Could not reach bdgo-ai-service (offline or CORS blocked).'
-				};
 			}
+			return {
+				ok: false,
+				status: bdgoAi.status === 'auth-required' ? 'invalid_key' : 'unreachable',
+				message:
+					bdgoAi.lastError ??
+					'Could not reach bdgo-ai-service (offline local assistant remains active).',
+				latencyMs
+			};
 		}
 
-		// Custom BYOK mode
 		const provider = aiCfg.custom.provider;
 		const preset = CUSTOM_PROVIDER_PRESETS[provider];
 		const apiKey = aiSecrets.getKey(provider);
