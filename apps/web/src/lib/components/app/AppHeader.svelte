@@ -36,12 +36,37 @@
 	);
 	const canLock = $derived(identity.method === 'nsec' && identity.encrypted && !settings.locked);
 
-	// Dynamic top pill tabs derived from enabled features (keeps center bar crisp & uncluttered)
-	const topTabs = $derived(
-		nav.allEnabledLinks
-			.filter((item) => item.to !== '/knowledge' && item.to !== '/settings')
-			.slice(0, 7)
-	);
+	// Curated 5-tab primary workflow pill (all other modules stay cleanly in Sidebar & ⌘K)
+	const topTabs = $derived.by(() => {
+		const enabled = nav.allEnabledLinks.filter(
+			(item) => item.to !== '/knowledge' && item.to !== '/settings'
+		);
+		const byRoute = new Map(enabled.map((item) => [item.to, item]));
+		const priorityRoutes =
+			nav.mode === 'farm'
+				? ['/', '/plantings', '/harvest', '/tasks', '/marketplace', '/irrigation', '/simulator']
+				: ['/', '/plantings', '/harvest', '/irrigation', '/simulator', '/land', '/crops'];
+
+		const picked: typeof enabled = [];
+		for (const route of priorityRoutes) {
+			const match = byRoute.get(route);
+			if (match && picked.length < 5) picked.push(match);
+		}
+		for (const item of enabled) {
+			if (picked.length >= 5) break;
+			if (!picked.some((p) => p.to === item.to)) picked.push(item);
+		}
+		return picked;
+	});
+
+	/** Crisp 1-word short label for top pill so header never overflows. */
+	function shortTabLabel(to: string, labelKey: string): string {
+		const full = t(labelKey);
+		if (to === '/irrigation') return full.split(/[&/]/)[0].trim();
+		if (to === '/land') return full.split(/[&/]/)[0].trim();
+		if (to === '/simulator') return full.replace(/^Farm\s+/i, '');
+		return full;
+	}
 
 	function isTabActive(to: string): boolean {
 		if (to === '/') return currentPath === '/';
@@ -81,11 +106,14 @@
 				{@const active = isTabActive(tab.to)}
 				<a
 					href={tab.to}
-					class="flex h-8 items-center rounded-full px-3.5 text-xs font-semibold whitespace-nowrap transition {active
+					class="flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold whitespace-nowrap transition {active
 						? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm'
 						: 'text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--fg)]'}"
 				>
-					{t(tab.label)}
+					{#if active}
+						<Icon name={tab.icon} size={13} />
+					{/if}
+					<span>{shortTabLabel(tab.to, tab.label)}</span>
 				</a>
 			{/each}
 		</nav>
