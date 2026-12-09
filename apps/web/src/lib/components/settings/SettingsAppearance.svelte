@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { mode, setMode } from 'mode-watcher';
-	import { settings } from '$lib/stores/settings.svelte';
+	import { settings, type SurfaceStyle } from '$lib/stores/settings.svelte';
 	import { ACCENTS } from '$lib/utils/accents';
 	import { t } from '$lib/utils/i18n.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -34,6 +34,40 @@
 		}
 	] as const;
 
+	const surfaceOptions: {
+		value: SurfaceStyle;
+		label: string;
+		desc: string;
+		badge?: string;
+		icon: string;
+	}[] = [
+		{
+			value: 'classic',
+			label: 'Classic',
+			desc: 'Clean minimal bento cards',
+			icon: 'layout-grid'
+		},
+		{
+			value: 'liquid-glass',
+			label: 'Liquid Glass',
+			desc: 'Refracting glass + specular rim glow',
+			badge: 'New',
+			icon: 'sparkles'
+		},
+		{
+			value: 'frosted',
+			label: 'Frosted',
+			desc: 'Soft matte translucent blur',
+			icon: 'layers'
+		},
+		{
+			value: 'high-contrast',
+			label: 'High Contrast',
+			desc: 'Crisp borders for outdoor sun',
+			icon: 'sun-medium'
+		}
+	];
+
 	const radiusOptions = [
 		{ value: 'sharp', label: t('theme.sharp'), preview: 'rounded-sm' },
 		{ value: 'normal', label: t('theme.normal'), preview: 'rounded-lg' },
@@ -52,8 +86,10 @@
 			<div class="mb-3 flex items-center justify-between gap-2">
 				<span class="text-muted text-xs font-semibold tracking-wider uppercase">Live Preview</span>
 				<span class="text-muted-2 text-[11px] capitalize">
-					{mode.current ?? 'dark'} · {settings.state.appearance.accentKey} · {settings.state
-						.appearance.density}
+					{mode.current ?? 'dark'} · {(settings.state.appearance.surfaceStyle ?? 'classic').replace(
+						'-',
+						' '
+					)} · {settings.state.appearance.accentKey}
 				</span>
 			</div>
 			<div
@@ -115,6 +151,50 @@
 						{#if mode.current === opt.value}
 							<Icon name="check" size={16} class="text-accent shrink-0" />
 						{/if}
+					</button>
+				{/each}
+			</div>
+		</GlassCard>
+
+		<!-- Surface / Theme Style (Classic | Liquid Glass | Frosted | High Contrast) -->
+		<GlassCard class="p-5">
+			<div class="mb-3 flex items-center justify-between gap-2">
+				<div class="text-muted text-xs font-semibold tracking-wider uppercase">Theme Style</div>
+				<span class="text-muted-2 text-xs font-medium capitalize">
+					{(settings.state.appearance.surfaceStyle ?? 'classic').replace('-', ' ')}
+				</span>
+			</div>
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+				{#each surfaceOptions as opt (opt.value)}
+					{@const active = (settings.state.appearance.surfaceStyle ?? 'classic') === opt.value}
+					<button
+						type="button"
+						onclick={() => settings.setSurfaceStyle(opt.value)}
+						class="flex flex-col gap-2 rounded-xl border p-3.5 text-left transition {active
+							? 'border-accent bg-accent-dim'
+							: 'border-app bg-surface hover:bg-surface-2'}"
+					>
+						<div class="flex items-center justify-between gap-2">
+							<div class="icon-box flex h-8 w-8 items-center justify-center rounded-lg">
+								<Icon name={opt.icon} size={15} class="text-accent" />
+							</div>
+							<div class="flex items-center gap-1.5">
+								{#if opt.badge}
+									<span
+										class="bg-accent text-[var(--accent-contrast)] rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase"
+									>
+										{opt.badge}
+									</span>
+								{/if}
+								{#if active}
+									<Icon name="check" size={15} class="text-accent" />
+								{/if}
+							</div>
+						</div>
+						<div>
+							<div class="text-sm font-semibold">{opt.label}</div>
+							<div class="text-muted mt-0.5 text-[11px] leading-snug">{opt.desc}</div>
+						</div>
 					</button>
 				{/each}
 			</div>

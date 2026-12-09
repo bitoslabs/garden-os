@@ -212,12 +212,15 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
 export type WeatherProvider = WeatherProviderKind;
 export type { WeatherSettings };
 
+export type SurfaceStyle = 'classic' | 'liquid-glass' | 'frosted' | 'high-contrast';
+
 export interface Settings {
 	appearance: {
 		accentKey: string;
 		fontScale: 'sm' | 'base' | 'lg' | 'xl';
 		density: 'comfortable' | 'compact';
 		radius: 'sharp' | 'normal' | 'soft';
+		surfaceStyle: SurfaceStyle;
 	};
 	identity: Identity;
 	relays: Relay[];
@@ -257,7 +260,13 @@ const LEGACY_DEFAULT_RELAY_URLS = new Set([
 ]);
 
 const DEFAULTS: Settings = {
-	appearance: { accentKey: 'lime', fontScale: 'base', density: 'comfortable', radius: 'normal' },
+	appearance: {
+		accentKey: 'lime',
+		fontScale: 'base',
+		density: 'comfortable',
+		radius: 'normal',
+		surfaceStyle: 'classic'
+	},
 	identity: { method: 'none' },
 	relays: DEFAULT_RELAYS,
 	locale: { lang: 'en', currency: 'USD', unitSystem: 'metric', dateFormat: 'dmy' },
@@ -339,6 +348,11 @@ class SettingsStore {
 	}
 	setRadius(radius: Settings['appearance']['radius']) {
 		this.state.appearance.radius = radius;
+		this.applyAppearanceForMode();
+		this.saveToStorage();
+	}
+	setSurfaceStyle(surfaceStyle: SurfaceStyle) {
+		this.state.appearance.surfaceStyle = surfaceStyle;
 		this.applyAppearanceForMode();
 		this.saveToStorage();
 	}
@@ -787,6 +801,7 @@ class SettingsStore {
 		document.documentElement.style.setProperty('--radius', radius);
 		document.documentElement.dataset.density = this.state.appearance.density;
 		document.documentElement.dataset.radius = this.state.appearance.radius;
+		document.documentElement.dataset.surface = this.state.appearance.surfaceStyle ?? 'classic';
 	}
 
 	/** Convenience: apply appearance based on the active mode-watcher state. */
