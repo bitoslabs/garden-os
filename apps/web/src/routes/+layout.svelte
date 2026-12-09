@@ -89,12 +89,12 @@
 		</div>
 	</div>
 {:else}
-	<!-- Full-width header + left floating icon rail + centered max-width content container -->
-	<div class="flex h-dvh flex-col overflow-hidden">
+	<!-- Native single-scroll on mobile (< md); fixed app-shell scroll on desktop (md+) -->
+	<div class="flex min-h-dvh flex-col md:h-dvh md:overflow-hidden">
 		<AppHeader />
-		<div class="flex min-h-0 flex-1 overflow-hidden">
+		<div class="flex flex-1 md:min-h-0 md:overflow-hidden">
 			<AppSidebar />
-			<main class="min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pt-2 pb-20 sm:px-5 sm:pb-16 md:px-6 lg:px-8">
+			<main class="min-w-0 flex-1 px-3 pt-2 pb-14 sm:px-5 md:min-h-0 md:overflow-y-auto md:px-6 md:pb-8 lg:px-8">
 				<div class="mx-auto w-full max-w-[1360px]">
 					{@render children()}
 				</div>

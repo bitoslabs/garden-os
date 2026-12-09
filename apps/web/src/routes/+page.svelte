@@ -108,7 +108,7 @@
 
 <svelte:head><title>Dashboard · GardenOS</title></svelte:head>
 
-<div class="space-y-5 pb-8 sm:space-y-6">
+<div class="space-y-5 pb-4 sm:space-y-6">
 	<!-- Local mode banner (dismissible) -->
 	{#if !settings.isLoggedIn && !bannerDismissed}
 		<div
