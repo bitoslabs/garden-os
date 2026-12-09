@@ -7,6 +7,7 @@
 	import { CUSTOM_PROVIDER_PRESETS } from '$lib/stores/ai-secrets.svelte';
 	import { aiAssistant } from '$lib/stores/ai-assistant.svelte';
 	import { bdgoAi } from '$lib/stores/bdgo-ai-client.svelte';
+	import { t } from '$lib/utils/i18n.svelte';
 
 	let promptInput = $state('');
 	let expanded = $state(false);
@@ -43,9 +44,9 @@
 	);
 
 	const modePrivacyPill = $derived.by(() => {
-		const toolsLabel = ai.safety.allowLocalReadTools ? 'Local Tools' : 'No Farm Reads';
+		const toolsLabel = ai.safety.allowLocalReadTools ? t('ai.localTools') : t('ai.noFarmReads');
 		if (ai.mode === 'bdgo') {
-			return `${ai.bdgo.zeroRetention ? 'Zero Retention' : 'Standard'} • ${toolsLabel}`;
+			return `${ai.bdgo.zeroRetention ? t('ai.zeroRetention') : t('ai.standardMode')} • ${toolsLabel}`;
 		}
 		const preset = CUSTOM_PROVIDER_PRESETS[ai.custom.provider];
 		return `BYOK (${preset.label}) • ${toolsLabel}`;
@@ -53,13 +54,14 @@
 
 	const totalScopeCount = $derived(Object.keys(ai.privacy).length);
 
-	const quickPrompts = [
-		{ label: 'Summarize my farm', icon: 'bar-chart-3' },
-		{ label: 'Open POS', icon: 'store' },
-		{ label: 'Draft a watering task', icon: 'droplets' },
-		{ label: 'Log a harvest', icon: 'shopping-basket' },
-		{ label: 'Record an expense', icon: 'banknote' }
-	];
+	const quickPrompts = $derived([
+		{ label: t('ai.promptInitGarden'), icon: 'sprout' },
+		{ label: t('ai.promptSummarize'), icon: 'bar-chart-3' },
+		{ label: t('ai.promptOpenPos'), icon: 'store' },
+		{ label: t('ai.promptWaterTask'), icon: 'droplets' },
+		{ label: t('ai.promptLogHarvest'), icon: 'shopping-basket' },
+		{ label: t('ai.promptExpense'), icon: 'banknote' }
+	]);
 
 	async function submitPrompt(text?: string) {
 		const value = (text ?? promptInput).trim();
@@ -100,7 +102,7 @@
 			class="fixed right-4 bottom-20 z-40 inline-flex items-center gap-2 rounded-full border border-[var(--accent)]/40 bg-[var(--surface)]/90 px-4 py-2.5 text-xs font-semibold text-[var(--fg)] shadow-lg backdrop-blur-xl transition hover:scale-[1.02] hover:border-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)] lg:right-6 lg:bottom-6"
 		>
 			<Icon name="sparkles" size={15} />
-			<span>Ask AI</span>
+			<span>{t('ai.askAi')}</span>
 		</button>
 	{/if}
 
@@ -123,9 +125,9 @@
 								<Icon name="sparkles" size={16} class="text-accent" />
 							</div>
 							<div>
-								<h2 class="text-sm font-semibold text-[var(--fg)]">GardenOS AI Copilot</h2>
+								<h2 class="text-sm font-semibold text-[var(--fg)]">{t('ai.copilotTitle')}</h2>
 								<div class="text-muted text-[11px]">
-									{activeScopeCount}/{totalScopeCount} scopes · {ai.policy.preset.replace(/_/g, ' ')}
+									{t('ai.scopesShared', { active: activeScopeCount, total: totalScopeCount })} · {ai.policy.preset.replace(/_/g, ' ')}
 								</div>
 							</div>
 						</div>
@@ -180,13 +182,13 @@
 							class="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] text-[var(--muted)]"
 						>
 							<Icon name="lock" size={11} />
-							Approval Required
+							{t('ai.approvalRequired')}
 						</span>
 						{#if ai.mode === 'bdgo'}
 							<button
 								type="button"
 								onclick={() => void bdgoAi.autoConnect(true)}
-								title="Click to connect / reconnect bdgo-ai-service"
+								title={t('ai.connectBdgo')}
 								class="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-[10px] transition hover:border-[var(--accent)] {bdgoAi.status ===
 								'connected'
 									? 'text-emerald-400'
@@ -202,12 +204,12 @@
 											: 'bg-[var(--muted)]'}"
 								></span>
 								{bdgoAi.status === 'connected'
-									? 'bdgo Live'
+									? t('ai.bdgoLive')
 									: bdgoAi.status === 'connecting'
-										? 'Connecting…'
+										? t('ai.connecting')
 										: bdgoAi.status === 'auth-required'
-											? 'Connect Nostr'
-											: 'Connect bdgo'}
+											? t('ai.connectNostr')
+											: t('ai.connectBdgo')}
 							</button>
 						{/if}
 					</div>
@@ -219,17 +221,13 @@
 						<div
 							class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs leading-relaxed"
 						>
-							<div class="font-semibold text-[var(--fg)]">How can I help on the farm today?</div>
-							<p class="text-muted mt-1">
-								I read only the farm sections you enabled in Settings. Any task, harvest, or expense
-								I suggest will appear as an approval card — nothing changes until you click
-								<strong>Approve &amp; Apply</strong>.
-							</p>
+							<div class="font-semibold text-[var(--fg)]">{t('ai.welcomeTitle')}</div>
+							<p class="text-muted mt-1">{t('ai.welcomeDesc')}</p>
 						</div>
 
 						<!-- Quick Prompt Chips -->
 						<div class="space-y-1.5">
-							<div class="text-muted text-[11px] font-medium">Quick prompts</div>
+							<div class="text-muted text-[11px] font-medium">{t('ai.quickPrompts')}</div>
 							<div class="flex flex-wrap gap-2">
 								{#each quickPrompts as chip (chip.label)}
 									<button
@@ -264,7 +262,7 @@
 												class="text-muted hover:text-fg inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition hover:bg-[var(--surface-2)]"
 											>
 												<Icon name={copiedMsgId === msg.id ? 'check' : 'copy'} size={11} class={copiedMsgId === msg.id ? 'text-emerald-400' : ''} />
-												{copiedMsgId === msg.id ? 'Copied' : 'Copy'}
+												{copiedMsgId === msg.id ? t('ai.copied') : t('ai.copy')}
 											</button>
 										</div>
 									</div>
@@ -423,7 +421,7 @@
 															class="text-accent inline-flex items-center gap-1 font-medium hover:underline"
 														>
 															<Icon name="pencil" size={11} />
-															{editingPropId === prop.id ? 'Done editing' : 'Edit values'}
+															{editingPropId === prop.id ? t('ai.doneEditing') : t('ai.editValues')}
 														</button>
 													{/if}
 													<button
@@ -457,7 +455,7 @@
 															class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--accent)] px-3 py-2 text-xs font-semibold text-[var(--accent-contrast)] transition hover:opacity-90"
 														>
 															<Icon name="check" size={14} />
-															{prop.tool === 'propose_navigate' ? 'Approve & Open' : 'Approve & Apply'}
+															{prop.tool === 'propose_navigate' ? t('ai.approveOpen') : t('ai.approveApply')}
 														</button>
 														<button
 															type="button"
@@ -465,7 +463,7 @@
 															class="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-medium text-[var(--fg)] transition hover:border-red-500/50 hover:text-red-400"
 														>
 															<Icon name="x" size={14} />
-															Reject
+															{t('ai.reject')}
 														</button>
 													</div>
 												{/if}
@@ -479,7 +477,7 @@
 						{#if aiAssistant.busy}
 							<div class="text-muted flex items-center gap-2 text-xs">
 								<Icon name="loader-2" size={14} class="animate-spin" />
-								Thinking with local farm context…
+								{t('ai.thinking')}
 							</div>
 						{/if}
 					{/if}
@@ -508,7 +506,7 @@
 							rows="2"
 							bind:value={promptInput}
 							onkeydown={handleInputKeydown}
-							placeholder="Ask about your farm, draft a task, or log an expense…"
+							placeholder={t('ai.inputPlaceholder')}
 							class="max-h-28 min-h-[42px] flex-1 resize-none rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--fg)] outline-none focus:border-[var(--accent)]"
 						></textarea>
 						<button

@@ -32,6 +32,7 @@ const MAX_AUDIT_ENTRIES = 50;
 
 export type AiProposalTool =
 	| 'propose_navigate'
+	| 'propose_init_garden'
 	| 'propose_add_task'
 	| 'propose_add_plot'
 	| 'propose_add_crop'
@@ -382,6 +383,71 @@ function detectAppProposal(prompt: string): {
 				}
 			};
 		}
+	}
+
+	// 1b. Plan & Init Garden batch intent (EN + LO)
+	if (
+		/\b(init garden|plan garden|plan my garden|setup garden|set up garden|start a garden|init farm|plan my farm|starter garden|plan & init)\b/.test(
+			lower
+		) ||
+		prompt.includes('ວາງແຜນສວນ') ||
+		prompt.includes('ສ້າງສວນ')
+	) {
+		const blocked = checkPolicyGate('tasksAndPlanning');
+		if (blocked) return { proposal: null, blockedReason: blocked };
+
+		const areaMatch = prompt.match(/(\d+(?:\.\d+)?)\s*(m2|m²|sqm|rai|ha|ໄລ່|ເຮັກຕາ)?/i);
+		const rawArea = areaMatch ? Math.max(4, Number(areaMatch[1])) : Math.max(24, garden.state.farm.totalArea || 48);
+		const rawUnit = (areaMatch?.[2] ?? '').toLowerCase();
+		const areaUnit: Plot['areaUnit'] =
+			rawUnit === 'ha' || rawUnit === 'ເຮັກຕາ' ? 'ha' : 'm²';
+		const totalM2 =
+			rawUnit === 'rai' || rawUnit === 'ໄລ່'
+				? rawArea * 1600
+				: areaUnit === 'ha'
+					? rawArea * 10000
+					: rawArea;
+		const displayArea = areaUnit === 'ha' ? Number((totalM2 / 10000).toFixed(2)) : Math.round(totalM2);
+		const bedArea = Number((displayArea / 4).toFixed(2));
+
+		const plots: Omit<Plot, 'id'>[] = [
+			{ name: 'Bed 1 · Leafy Greens', type: 'bed', area: bedArea, areaUnit, sunExposure: 'partial', notes: 'Quick-turn salads & greens' },
+			{ name: 'Bed 2 · Tomatoes & Chili', type: 'bed', area: bedArea, areaUnit, sunExposure: 'full', notes: 'Full-sun fruiting block' },
+			{ name: 'Bed 3 · Legumes (Soil Fixer)', type: 'bed', area: bedArea, areaUnit, sunExposure: 'full', notes: 'Nitrogen-fixing rotation bed' },
+			{ name: 'Bed 4 · Kitchen Herbs', type: 'bed', area: bedArea, areaUnit, sunExposure: 'full', notes: 'Basil, coriander & companion herbs' }
+		];
+
+		const crops: Omit<CropVariety, 'id'>[] = [
+			{ name: 'Butterhead Lettuce', species: 'Lactuca sativa', family: 'Asteraceae', daysToMaturity: 45, spacingCm: 25, season: ['dry', 'wet'] },
+			{ name: 'Roma Tomato', species: 'Solanum lycopersicum', family: 'Solanaceae', daysToMaturity: 75, spacingCm: 45, season: ['dry'] },
+			{ name: 'Yardlong Bean', species: 'Vigna unguiculata', family: 'Fabaceae', daysToMaturity: 60, spacingCm: 30, season: ['wet', 'dry'] },
+			{ name: 'Sweet Basil', species: 'Ocimum basilicum', family: 'Lamiaceae', daysToMaturity: 40, spacingCm: 20, season: ['wet', 'dry'] }
+		];
+
+		const tasks: Omit<Task, 'id'>[] = [
+			{ title: 'Prepare compost & level 4 starter beds', status: 'todo', priority: 'high', dueAt: todayIso(), category: 'planting' },
+			{ title: 'Set up morning watering cycle', status: 'todo', priority: 'medium', dueAt: tomorrowIso(), category: 'irrigation' },
+			{ title: 'Check germination & mulch seedlings', status: 'todo', priority: 'medium', dueAt: addDaysIso(7), category: 'maintenance' }
+		];
+
+		return {
+			proposal: {
+				id: makeId('prop'),
+				tool: 'propose_init_garden',
+				command: 'InitGardenPlan',
+				domain: 'tasksAndPlanning',
+				title: `Initialize ${displayArea} ${areaUnit} Starter Garden`,
+				summary: `4 Beds · 4 Starter Crops · 4 Plantings · 3 Care Tasks`,
+				payload: {
+					totalArea: displayArea,
+					areaUnit,
+					plots,
+					crops,
+					tasks
+				},
+				status: 'pending'
+			}
+		};
 	}
 
 	// 2. Pest Sighting / Chemical Treatment (Agronomy)
@@ -923,6 +989,40 @@ function buildLocalOfflineReply(
 	}
 
 	if (proposal) {
+		if (proposal.tool === 'propose_init_garden') {
+			const p = proposal.payload as {
+				totalArea?: number;
+				areaUnit?: string;
+				plots?: Omit<Plot, 'id'>[];
+				crops?: Omit<CropVariety, 'id'>[];
+				tasks?: Omit<Task, 'id'>[];
+			};
+			const plots = p.plots ?? [];
+			const crops = p.crops ?? [];
+			const rows = plots
+				.map((pl, idx) => {
+					const c = crops[idx];
+					return `| ${pl.name} | ${pl.area} ${pl.areaUnit} | ${c?.name ?? '-'} | ${c ? `${c.daysToMaturity}d` : '-'} |`;
+				})
+				.join('\n');
+
+			parts.push(`## Starter Garden Plan (${p.totalArea ?? 48} ${p.areaUnit ?? 'm²'})`);
+			parts.push(`| Bed / Plot | Area | Starter Crop | Harvest |\n| :--- | ---: | :--- | ---: |\n${rows}`);
+			parts.push(
+				'```chart\n' +
+					JSON.stringify({
+						type: 'bar',
+						title: `Bed Allocation (${p.areaUnit ?? 'm²'})`,
+						unit: p.areaUnit ?? 'm²',
+						data: plots.map((pl) => ({ label: pl.name.split('·')[0].trim(), value: pl.area }))
+					}) +
+					'\n```'
+			);
+			parts.push(
+				`Review the **${proposal.title}** card below and click **Approve & Apply** to create all 4 beds, 4 crops, 4 plantings, and 3 starter tasks in one step.`
+			);
+			return parts.join('\n\n');
+		}
 		const verb = proposal.tool === 'propose_navigate' ? 'Approve & Open' : 'Approve & Apply';
 		parts.push(
 			`I prepared a **${proposal.title}** proposal below. Nothing has been changed yet — review the payload and click **${verb}** or **Reject**.`
@@ -1082,6 +1182,35 @@ class AiAssistantStore {
 			case 'propose_navigate':
 				if (typeof p.route === 'string') void goto(p.route);
 				break;
+			case 'propose_init_garden': {
+				const plots = (p.plots as Omit<Plot, 'id'>[] | undefined) ?? [];
+				const crops = (p.crops as Omit<CropVariety, 'id'>[] | undefined) ?? [];
+				const tasks = (p.tasks as Omit<Task, 'id'>[] | undefined) ?? [];
+				const createdPlots = plots.map((pl) => garden.addPlot(pl));
+				const createdCrops = crops.map((cr) => garden.addCrop(cr));
+				const count = Math.min(createdPlots.length, createdCrops.length);
+				for (let i = 0; i < count; i++) {
+					const crop = createdCrops[i];
+					garden.addPlanting({
+						plotId: createdPlots[i].id,
+						cropId: crop.id,
+						method: 'seed',
+						stage: 'seeded',
+						quantity: Math.max(10, Math.round(createdPlots[i].area * 4)),
+						unit: 'piece',
+						plantedAt: todayIso(),
+						expectedHarvest: addDaysIso(crop.daysToMaturity),
+						notes: 'Initialized via GardenOS AI Starter Plan'
+					});
+				}
+				for (const tk of tasks) {
+					garden.addTask({
+						...tk,
+						plotId: tk.plotId ?? createdPlots[0]?.id
+					});
+				}
+				break;
+			}
 			case 'propose_add_task':
 				garden.addTask(p as unknown as Omit<Task, 'id'>);
 				break;
