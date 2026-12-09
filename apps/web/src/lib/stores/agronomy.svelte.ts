@@ -431,6 +431,15 @@ function loadCachedWeather(): WeatherForecast | null {
 	}
 }
 
+function isHttpUrl(value: string): boolean {
+	try {
+		const url = new URL(value);
+		return url.protocol === 'http:' || url.protocol === 'https:';
+	} catch {
+		return false;
+	}
+}
+
 class AgronomyStore {
 	state = $state<AgronomyPersistedState>(loadPersisted());
 	nowMs = $state<number>(Date.now());
@@ -615,6 +624,14 @@ class AgronomyStore {
 			return false;
 		}
 
+		const endpoint = cfg.iotUrl.trim();
+		if (!isHttpUrl(endpoint)) {
+			// A bare value like `name@example.com` would be resolved relative to the
+			// dev server and produce a confusing 404 — reject it before fetching.
+			this.iotError = 'IoT gateway URL must start with http:// or https://';
+			return false;
+		}
+
 		if (!force && this.iotReading) {
 			const ageMs = Date.now() - Date.parse(this.iotReading.fetchedAt);
 			if (ageMs < 60_000) return true;
@@ -630,7 +647,7 @@ class AgronomyStore {
 			const timeoutId = setTimeout(() => controller.abort(), 8000);
 			let res: Response;
 			try {
-				res = await fetch(cfg.iotUrl.trim(), { headers, signal: controller.signal });
+				res = await fetch(endpoint, { headers, signal: controller.signal });
 			} finally {
 				clearTimeout(timeoutId);
 			}

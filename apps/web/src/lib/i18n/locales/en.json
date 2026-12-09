@@ -621,6 +621,7 @@
 		"iotEnableDesc": "Override live weather with readings from a local sensor gateway.",
 		"iotUrl": "IoT gateway URL",
 		"iotUrlHint": "An HTTP JSON endpoint returning temperature, humidity, wind and optional soil moisture.",
+		"iotUrlInvalid": "Enter a full URL starting with http:// or https://.",
 		"iotToken": "Gateway token (optional)",
 		"iotTokenHint": "Sent as the X-Api-Token header. Stored on this device only.",
 		"iotTestOk": "IoT gateway reachable",

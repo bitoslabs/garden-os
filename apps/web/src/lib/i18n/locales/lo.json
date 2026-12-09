@@ -621,6 +621,7 @@
 		"iotEnableDesc": "ໃຊ້ຄ່າອ່ານຈາກ gateway ເຊັນເຊີທ້ອງຖິ່ນແທນອາກາດສົດ.",
 		"iotUrl": "URL gateway IoT",
 		"iotUrlHint": "ປາຍທາງ HTTP JSON ທີ່ສົ່ງອຸນຫະພູມ, ຄວາມຊຸ່ມ, ລົມ ແລະ ຄວາມຊຸ່ມດິນ (ບໍ່ບັງຄັບ).",
+		"iotUrlInvalid": "ໃສ່ URL ເຕັມທີ່ເລີ່ມດ້ວຍ http:// ຫຼື https://.",
 		"iotToken": "Token gateway (ບໍ່ບັງຄັບ)",
 		"iotTokenHint": "ສົ່ງເປັນ X-Api-Token header. ເກັບໄວ້ໃນອຸປະກອນນີ້ເທົ່ານັ້ນ.",
 		"iotTestOk": "ເຂົ້າເຖິງ gateway IoT ໄດ້",

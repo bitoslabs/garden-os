@@ -1056,6 +1056,14 @@ class AiAssistantStore {
 		this.messages = [];
 	}
 
+	/** Allow the user to tweak proposal fields inline before clicking Approve & Apply. */
+	updateProposalPayload(messageId: string, proposalId: string, patch: Record<string, unknown>) {
+		const msg = this.messages.find((m) => m.id === messageId);
+		const prop = msg?.proposals?.find((p) => p.id === proposalId);
+		if (!msg || !prop || prop.status !== 'pending') return;
+		prop.payload = { ...prop.payload, ...patch };
+	}
+
 	/** Explicit Human-in-the-Loop approval: ONLY path that executes AI actions or app mutations. */
 	approveProposal(messageId: string, proposalId: string) {
 		const msg = this.messages.find((m) => m.id === messageId);

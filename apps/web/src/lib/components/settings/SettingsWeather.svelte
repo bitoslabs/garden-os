@@ -29,6 +29,17 @@
 	let testingWeather = $state(false);
 	let testingIot = $state(false);
 
+	const iotUrlValid = $derived.by(() => {
+		const value = settings.state.weather.iotUrl.trim();
+		if (!value) return true;
+		try {
+			const url = new URL(value);
+			return url.protocol === 'http:' || url.protocol === 'https:';
+		} catch {
+			return false;
+		}
+	});
+
 	function chooseProvider(value: WeatherProvider) {
 		settings.setWeather({ provider: value });
 	}
@@ -218,6 +229,11 @@
 							oninput={(e) => settings.setWeather({ iotUrl: e.currentTarget.value })}
 						/>
 						<p class="text-muted-2 mt-1.5 text-[11px]">{t('sec.iotUrlHint')}</p>
+						{#if !iotUrlValid}
+							<p class="text-negative mt-1.5 flex items-center gap-1.5 text-[11px]">
+								<Icon name="alert-circle" size={11} />{t('sec.iotUrlInvalid')}
+							</p>
+						{/if}
 					</div>
 
 					<div>
@@ -244,7 +260,7 @@
 						<button
 							type="button"
 							class="btn-ghost flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium"
-							disabled={testingIot}
+							disabled={testingIot || !iotUrlValid || !settings.state.weather.iotUrl.trim()}
 							onclick={testIot}
 						>
 							<Icon

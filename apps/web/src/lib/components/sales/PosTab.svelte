@@ -3,6 +3,8 @@
 	import EmptyState from '$lib/components/feedback/EmptyState.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import ReceiptModal from './ReceiptModal.svelte';
+	import { encodeQrMatrix } from './qr';
+	import { garden } from '$lib/stores/garden.svelte';
 	import {
 		sales,
 		type ProductSku,
@@ -41,6 +43,23 @@
 	let receiptOpen = $state(false);
 	let lastOrder = $state<SaleOrder | null>(null);
 	let lastCashTendered = $state<number | null>(null);
+	let showPaymentQr = $state(false);
+
+	const isQrPayment = $derived(
+		paymentMethod === 'lao_qr' || paymentMethod === 'promptpay' || paymentMethod === 'lightning'
+	);
+
+	const paymentQrMatrix = $derived.by(() => {
+		if (!showPaymentQr) return null;
+		const payload = JSON.stringify({
+			method: paymentMethod,
+			farm: garden.state.farm.name || 'GardenOS Farm',
+			amount: Number(total.toFixed(2)),
+			currency: activeCurrency,
+			items: cart.length
+		});
+		return encodeQrMatrix(payload);
+	});
 
 	const PAYMENT_METHODS: { id: PaymentMethod; label: string; icon: string }[] = [
 		{ id: 'cash', label: 'Cash', icon: 'banknote' },
@@ -412,18 +431,38 @@
 
 							<div class="mt-2 flex flex-wrap items-center justify-between gap-2">
 								{#if sku.sellByWeight}
-									<label class="flex items-center gap-1.5 text-xs">
+									<div class="flex flex-wrap items-center gap-1.5 text-xs">
 										<Icon name="scale" size={13} class="text-sky-400" />
-										<span class="text-muted">Scale ({sku.unit}):</span>
 										<input
 											type="number"
 											min="0.05"
 											step="0.05"
 											max={sku.availableStock}
 											bind:value={line.actualWeight}
-											class="input-glass w-20 rounded-lg px-2 py-1 text-right text-xs font-semibold tabular-nums"
+											aria-label="Scale weight"
+											class="input-glass w-18 rounded-lg px-2 py-1 text-right text-xs font-semibold tabular-nums"
 										/>
-									</label>
+										<button
+											type="button"
+											onclick={() =>
+												(line.actualWeight = Number(
+													Math.min(sku.availableStock, (line.actualWeight || 0) + 0.5).toFixed(2)
+												))}
+											class="bg-surface-3 hover:text-accent rounded-md px-1.5 py-1 text-[10px] font-bold"
+										>
+											+0.5
+										</button>
+										<button
+											type="button"
+											onclick={() =>
+												(line.actualWeight = Number(
+													Math.min(sku.availableStock, (line.actualWeight || 0) + 1).toFixed(2)
+												))}
+											class="bg-surface-3 hover:text-accent rounded-md px-1.5 py-1 text-[10px] font-bold"
+										>
+											+1
+										</button>
+									</div>
 								{:else}
 									<div class="flex items-center gap-1.5">
 										<button
@@ -475,6 +514,16 @@
 						</button>
 					{/each}
 				</div>
+				{#if isQrPayment && cart.length > 0}
+					<button
+						type="button"
+						onclick={() => (showPaymentQr = true)}
+						class="border-accent/40 bg-accent-dim/50 text-accent mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition hover:opacity-90"
+					>
+						<Icon name="qr-code" size={14} />
+						Show Customer Scan QR ({fmtMoney(total, activeCurrency)})
+					</button>
+				{/if}
 			</div>
 
 			<!-- Discount & Cash Change Calculator -->
@@ -553,3 +602,55 @@
 </div>
 
 <ReceiptModal bind:open={receiptOpen} order={lastOrder} cashTendered={lastCashTendered} />
+
+{#if showPaymentQr && paymentQrMatrix}
+	<div
+		class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+	>
+		<div
+			class="border-app w-full max-w-xs space-y-4 rounded-2xl border bg-[var(--bg)] p-6 text-center shadow-2xl"
+		>
+			<div class="flex items-center justify-between">
+				<span class="text-xs font-semibold tracking-wider text-[var(--accent)] uppercase">
+					{paymentMethod.replace('_', ' ')}
+				</span>
+				<button
+					type="button"
+					onclick={() => (showPaymentQr = false)}
+					class="text-muted hover:text-fg rounded-lg p-1"
+				>
+					<Icon name="x" size={16} />
+				</button>
+			</div>
+			<div>
+				<div class="text-sm font-semibold">{garden.state.farm.name || 'GardenOS Farm'}</div>
+				<div class="display-font mt-1 text-2xl font-bold text-[var(--accent)]">
+					{fmtMoney(total, activeCurrency)}
+				</div>
+			</div>
+			<div class="mx-auto inline-block rounded-2xl bg-white p-3 shadow-inner">
+				<svg
+					viewBox={`0 0 ${paymentQrMatrix.size} ${paymentQrMatrix.size}`}
+					class="h-48 w-48"
+					shape-rendering="crispEdges"
+				>
+					{#each paymentQrMatrix.modules as row, r (r)}
+						{#each row as dark, c (c)}
+							{#if dark}
+								<rect x={c} y={r} width="1" height="1" fill="#09090b" />
+							{/if}
+						{/each}
+					{/each}
+				</svg>
+			</div>
+			<p class="text-muted text-[11px]">Ask customer to scan QR, then tap Complete Sale.</p>
+			<button
+				type="button"
+				onclick={() => (showPaymentQr = false)}
+				class="btn-accent w-full rounded-xl py-2.5 text-sm font-semibold"
+			>
+				Done
+			</button>
+		</div>
+	</div>
+{/if}

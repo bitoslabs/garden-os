@@ -137,8 +137,8 @@
 <SettingsSection icon="key-round" title={t('sec.accountTitle')} description={t('sec.accountDesc')}>
 	{#if settings.isLoggedIn}
 		<GlassCard class="p-4 sm:p-6">
-			<div class="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
-				<div class="flex min-w-0 items-center gap-3 sm:gap-4">
+			<div class="flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+				<div class="flex min-w-0 items-center gap-3.5">
 					{#if settings.state.identity.picture}
 						<img
 							src={settings.state.identity.picture}
@@ -147,76 +147,110 @@
 						/>
 					{:else}
 						<div
-							class="avatar-grad flex h-14 w-14 shrink-0 items-center justify-center rounded-full font-bold text-[var(--bg)] ring-2 ring-[var(--accent)]"
+							class="avatar-grad flex h-14 w-14 shrink-0 items-center justify-center rounded-full text-lg font-bold text-[var(--bg)] ring-2 ring-[var(--accent)]"
 						>
 							{settings.state.identity.name?.[0]?.toUpperCase() ?? 'G'}
 						</div>
 					{/if}
 					<div class="min-w-0 flex-1">
-						<div class="text-lg font-semibold">
-							{settings.state.identity.name || t('account.anonymous')}
-						</div>
-						<button
-							class="text-muted hover:text-accent mt-0.5 flex items-center gap-1.5 font-mono text-xs"
-							onclick={() => copy(settings.npub, 'npub')}
-						>
-							<Icon name={copied === 'npub' ? 'check' : 'copy'} size={10} />
-							{settings.npub.slice(0, 20)}…{settings.npub.slice(-8)}
-						</button>
-						<div class="mt-1.5 flex flex-wrap items-center gap-2">
+						<div class="flex flex-wrap items-center gap-2">
+							<h3 class="truncate text-base font-semibold">
+								{settings.state.identity.name || t('account.anonymous')}
+							</h3>
 							<span
-								class="bg-accent-dim text-accent rounded-md px-2 py-0.5 text-[11px] font-semibold capitalize"
-								>{settings.state.identity.method}</span
+								class="bg-accent-dim text-accent rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase"
 							>
-							<span class="text-muted-2 text-[11px]">{methodDesc}</span>
+								{settings.state.identity.method === 'nip46'
+									? 'NIP-46'
+									: settings.state.identity.method === 'nip07'
+										? 'NIP-07'
+										: settings.state.identity.method}
+							</span>
+						</div>
+						<div class="mt-0.5 flex flex-wrap items-center gap-2">
+							<button
+								type="button"
+								class="text-muted hover:text-accent inline-flex items-center gap-1.5 font-mono text-xs transition"
+								onclick={() => copy(settings.npub, 'npub')}
+							>
+								<Icon name={copied === 'npub' ? 'check' : 'copy'} size={11} />
+								{settings.npub.slice(0, 18)}…{settings.npub.slice(-8)}
+							</button>
+							<span class="text-muted-2 text-[11px]">· {methodDesc}</span>
 						</div>
 					</div>
 				</div>
-				<div class="flex items-center gap-2 sm:ml-auto">
+				<div class="flex items-center gap-2">
 					<a
 						href="/u/{settings.npub}"
-						class="btn-ghost flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium sm:flex-none"
+						class="btn-ghost flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold sm:flex-none"
 					>
-						<Icon name="external-link" size={12} />{t('account.publicProfile')}
+						<Icon name="external-link" size={13} />{t('account.publicProfile')}
 					</a>
 					<button
-						class="btn-ghost text-negative flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium sm:flex-none"
+						type="button"
+						class="btn-ghost text-negative flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold sm:flex-none"
 						onclick={() => auth.logout()}
 					>
-						<Icon name="log-out" size={12} />{t('sec.signOut')}
+						<Icon name="log-out" size={13} />{t('sec.signOut')}
 					</button>
 				</div>
 			</div>
 
-			<div class="border-app mt-6 space-y-4 border-t pt-6">
-				<div class="text-muted text-xs font-semibold tracking-wider uppercase">
-					{t('sec.metaTitle')}
+			<div class="border-app mt-6 space-y-4 border-t pt-5">
+				<div class="flex items-center justify-between gap-2">
+					<div class="text-muted text-[11px] font-semibold tracking-wider uppercase">
+						{t('sec.metaTitle')}
+					</div>
+					<span
+						class="border-app bg-surface-2 text-muted rounded-full border px-2.5 py-0.5 font-mono text-[10px]"
+					>
+						kind 0
+					</span>
 				</div>
+
+				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+					<label class="block">
+						<span class="text-muted-2 mb-1.5 block text-xs font-medium">
+							{t('sec.displayName')}
+						</span>
+						<input
+							type="text"
+							class="input-glass w-full rounded-xl px-3.5 py-2.5 text-sm"
+							placeholder="e.g. Somchai Organic"
+							value={settings.state.identity.name ?? ''}
+							oninput={(e) => settings.updateProfile({ name: e.currentTarget.value })}
+						/>
+					</label>
+					<label class="block">
+						<span class="text-muted-2 mb-1.5 block text-xs font-medium">
+							{t('sec.avatarUrl')}
+						</span>
+						<input
+							type="url"
+							class="input-glass w-full rounded-xl px-3.5 py-2.5 text-sm"
+							placeholder="https://…"
+							value={settings.state.identity.picture ?? ''}
+							oninput={(e) => settings.updateProfile({ picture: e.currentTarget.value })}
+						/>
+					</label>
+				</div>
+
 				<label class="block">
-					<span class="text-muted-2 mb-1 block text-[11px]">{t('sec.displayName')}</span>
-					<input
-						class="input-glass w-full rounded-lg px-3 py-2"
-						value={settings.state.identity.name ?? ''}
-						oninput={(e) => settings.updateProfile({ name: e.currentTarget.value })}
-					/>
-				</label>
-				<label class="block">
-					<span class="text-muted-2 mb-1 block text-[11px]">{t('sec.avatarUrl')}</span>
-					<input
-						class="input-glass w-full rounded-lg px-3 py-2"
-						placeholder="https://…"
-						value={settings.state.identity.picture ?? ''}
-						oninput={(e) => settings.updateProfile({ picture: e.currentTarget.value })}
-					/>
-				</label>
-				<label class="block">
-					<span class="text-muted-2 mb-1 block text-[11px]">{t('sec.about')}</span>
+					<span class="text-muted-2 mb-1.5 block text-xs font-medium">{t('sec.about')}</span>
 					<textarea
 						rows="2"
-						class="input-glass w-full resize-none rounded-lg px-3 py-2"
+						class="input-glass w-full resize-none rounded-xl px-3.5 py-2.5 text-sm"
+						placeholder="Tell buyers and neighbors about your farm or garden…"
 						value={settings.state.identity.about ?? ''}
-						oninput={(e) => settings.updateProfile({ about: e.currentTarget.value })}></textarea>
+						oninput={(e) => settings.updateProfile({ about: e.currentTarget.value })}
+					></textarea>
 				</label>
+
+				<div class="text-muted flex items-center gap-1.5 text-xs">
+					<Icon name="check-circle-2" size={13} class="text-accent" />
+					<span>Changes save automatically and sync to your Nostr profile metadata.</span>
+				</div>
 			</div>
 
 			{#if settings.state.identity.method === 'nsec' && backedUpNsec}

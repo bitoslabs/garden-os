@@ -10,7 +10,22 @@
 
 	let promptInput = $state('');
 	let expanded = $state(false);
+	let editingPropId = $state<string | null>(null);
+	let jsonOpenPropId = $state<string | null>(null);
+	let copiedMsgId = $state<string | null>(null);
 	let messagesContainer = $state<HTMLDivElement | null>(null);
+
+	async function copyReply(id: string, text: string) {
+		try {
+			await navigator.clipboard.writeText(text);
+			copiedMsgId = id;
+			setTimeout(() => {
+				if (copiedMsgId === id) copiedMsgId = null;
+			}, 1800);
+		} catch {
+			/* ignore clipboard permission failure */
+		}
+	}
 
 	const ai = $derived(settings.value.ai);
 
@@ -242,6 +257,16 @@
 										class="max-w-[96%] rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[var(--fg)]"
 									>
 										<AiMessageRenderer content={msg.content} />
+										<div class="mt-2 flex items-center justify-end border-t border-[var(--border)]/50 pt-1.5">
+											<button
+												type="button"
+												onclick={() => void copyReply(msg.id, msg.content)}
+												class="text-muted hover:text-fg inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition hover:bg-[var(--surface-2)]"
+											>
+												<Icon name={copiedMsgId === msg.id ? 'check' : 'copy'} size={11} class={copiedMsgId === msg.id ? 'text-emerald-400' : ''} />
+												{copiedMsgId === msg.id ? 'Copied' : 'Copy'}
+											</button>
+										</div>
 									</div>
 								{/if}
 
@@ -296,13 +321,133 @@
 													{/if}
 												</div>
 
-												<!-- Exact Command Payload Preview -->
-												<pre
-													class="mt-2.5 max-h-36 overflow-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5 font-mono text-[10px] text-[var(--muted)]">{JSON.stringify(
-														prop.payload,
-														null,
-														2
-													)}</pre>
+												<!-- Inline Edit Fields (when editing) -->
+												{#if prop.status === 'pending' && editingPropId === prop.id}
+													<div class="mt-2.5 grid grid-cols-1 gap-2 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5">
+														{#if 'title' in prop.payload}
+															<label class="block">
+																<span class="text-muted text-[10px]">Title</span>
+																<input
+																	type="text"
+																	value={String(prop.payload.title ?? '')}
+																	oninput={(e) =>
+																		aiAssistant.updateProposalPayload(msg.id, prop.id, {
+																			title: e.currentTarget.value
+																		})}
+																	class="input-glass mt-0.5 w-full rounded-lg px-2 py-1 text-xs"
+																/>
+															</label>
+														{/if}
+														{#if 'amount' in prop.payload}
+															<label class="block">
+																<span class="text-muted text-[10px]">Amount</span>
+																<input
+																	type="number"
+																	step="0.01"
+																	value={Number(prop.payload.amount ?? 0)}
+																	oninput={(e) =>
+																		aiAssistant.updateProposalPayload(msg.id, prop.id, {
+																			amount: Number(e.currentTarget.value) || 0
+																		})}
+																	class="input-glass mt-0.5 w-full rounded-lg px-2 py-1 text-xs"
+																/>
+															</label>
+														{/if}
+														{#if 'quantity' in prop.payload}
+															<label class="block">
+																<span class="text-muted text-[10px]">Quantity</span>
+																<input
+																	type="number"
+																	step="0.1"
+																	value={Number(prop.payload.quantity ?? 0)}
+																	oninput={(e) =>
+																		aiAssistant.updateProposalPayload(msg.id, prop.id, {
+																			quantity: Number(e.currentTarget.value) || 0
+																		})}
+																	class="input-glass mt-0.5 w-full rounded-lg px-2 py-1 text-xs"
+																/>
+															</label>
+														{/if}
+														{#if 'dueAt' in prop.payload}
+															<label class="block">
+																<span class="text-muted text-[10px]">Due Date</span>
+																<input
+																	type="date"
+																	value={String(prop.payload.dueAt ?? '')}
+																	oninput={(e) =>
+																		aiAssistant.updateProposalPayload(msg.id, prop.id, {
+																			dueAt: e.currentTarget.value
+																		})}
+																	class="input-glass mt-0.5 w-full rounded-lg px-2 py-1 text-xs"
+																/>
+															</label>
+														{/if}
+														{#if 'description' in prop.payload}
+															<label class="block">
+																<span class="text-muted text-[10px]">Description</span>
+																<input
+																	type="text"
+																	value={String(prop.payload.description ?? '')}
+																	oninput={(e) =>
+																		aiAssistant.updateProposalPayload(msg.id, prop.id, {
+																			description: e.currentTarget.value
+																		})}
+																	class="input-glass mt-0.5 w-full rounded-lg px-2 py-1 text-xs"
+																/>
+															</label>
+														{/if}
+														{#if 'notes' in prop.payload}
+															<label class="block">
+																<span class="text-muted text-[10px]">Notes</span>
+																<input
+																	type="text"
+																	value={String(prop.payload.notes ?? '')}
+																	oninput={(e) =>
+																		aiAssistant.updateProposalPayload(msg.id, prop.id, {
+																			notes: e.currentTarget.value
+																		})}
+																	class="input-glass mt-0.5 w-full rounded-lg px-2 py-1 text-xs"
+																/>
+															</label>
+														{/if}
+													</div>
+												{/if}
+
+												<!-- Collapsible Raw JSON Preview -->
+												<div class="mt-2 flex items-center gap-3 text-[11px]">
+													{#if prop.status === 'pending' && prop.tool !== 'propose_navigate'}
+														<button
+															type="button"
+															onclick={() =>
+																(editingPropId = editingPropId === prop.id ? null : prop.id)}
+															class="text-accent inline-flex items-center gap-1 font-medium hover:underline"
+														>
+															<Icon name="pencil" size={11} />
+															{editingPropId === prop.id ? 'Done editing' : 'Edit values'}
+														</button>
+													{/if}
+													<button
+														type="button"
+														onclick={() =>
+															(jsonOpenPropId = jsonOpenPropId === prop.id ? null : prop.id)}
+														class="text-muted hover:text-fg inline-flex items-center gap-1"
+													>
+														<Icon
+															name={jsonOpenPropId === prop.id ? 'chevron-up' : 'chevron-down'}
+															size={11}
+														/>
+														JSON
+													</button>
+												</div>
+
+												{#if jsonOpenPropId === prop.id}
+													<pre
+														class="mt-2 max-h-36 overflow-auto rounded-xl border border-[var(--border)] bg-[var(--bg)] p-2.5 font-mono text-[10px] text-[var(--muted)]">{JSON.stringify(
+															prop.payload,
+															null,
+															2
+														)}</pre>
+												{/if}
 
 												{#if prop.status === 'pending'}
 													<div class="mt-3 flex items-center gap-2">

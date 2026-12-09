@@ -12,6 +12,7 @@
 	import AppCommandPalette from '$lib/components/app/AppCommandPalette.svelte';
 	import QuickSettings from '$lib/components/app/QuickSettings.svelte';
 	import AiCopilotDrawer from '$lib/components/ai/AiCopilotDrawer.svelte';
+	import QuickLogFab from '$lib/components/ui/QuickLogFab.svelte';
 	import Toaster from '$lib/components/app/Toaster.svelte';
 	import { aiSecrets } from '$lib/stores/ai-secrets.svelte';
 	import { aiAssistant } from '$lib/stores/ai-assistant.svelte';
@@ -76,6 +77,7 @@
 		</div>
 		<AppMobileNav />
 		<AppCommandPalette />
+		<QuickLogFab />
 		<AiCopilotDrawer />
 		<Toaster />
 	</div>
