@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { fly, fade } from 'svelte/transition';
+	import { fly } from 'svelte/transition';
 	import Icon from '$lib/components/Icon.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { CUSTOM_PROVIDER_PRESETS } from '$lib/stores/ai-secrets.svelte';
@@ -73,26 +73,15 @@
 		</button>
 	{/if}
 
-	<!-- Slide-over Drawer -->
+	<!-- Floating Non-Blocking Panel (no drawer overlay) -->
 	{#if aiAssistant.open}
-		<div class="fixed inset-0 z-50 flex justify-end">
-			<!-- Backdrop -->
-			<button
-				type="button"
-				aria-label="Close AI Copilot"
-				transition:fade={{ duration: 150 }}
-				onclick={() => aiAssistant.toggleDrawer(false)}
-				class="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
-			></button>
-
-			<!-- Drawer Panel -->
-			<div
-				role="dialog"
-				aria-modal="true"
-				aria-label="GardenOS AI Copilot"
-				transition:fly={{ x: 380, duration: 220 }}
-				class="relative z-10 flex h-full w-full max-w-md flex-col border-l border-[var(--border)] bg-[var(--bg)] shadow-2xl"
-			>
+		<div
+			role="dialog"
+			aria-modal="false"
+			aria-label="GardenOS AI Copilot"
+			transition:fly={{ y: 18, duration: 200 }}
+			class="fixed right-3 bottom-20 z-50 flex h-[min(76vh,620px)] w-[calc(100vw-1.5rem)] max-w-[400px] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg)]/95 shadow-2xl backdrop-blur-xl sm:right-5 lg:right-6 lg:bottom-6"
+		>
 				<!-- Header -->
 				<div class="border-b border-[var(--border)] px-4 py-3.5">
 					<div class="flex items-center justify-between gap-2">
@@ -330,6 +319,5 @@
 					</div>
 				</div>
 			</div>
-		</div>
 	{/if}
 {/if}
