@@ -95,7 +95,9 @@
 
 <!-- Unified Floating Liquid Glass Dock: [ + | ✦ Ask AI ] -->
 {#if !aiAssistant.open}
-	<div class="fixed right-4 bottom-20 z-40 flex flex-col items-end gap-2 lg:right-6 lg:bottom-6">
+	<div
+		class="fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex flex-col items-end gap-2 sm:right-5 lg:right-6 lg:bottom-6"
+	>
 		{#if menuOpen}
 			<div
 				transition:fly={{ y: 10, duration: 150 }}

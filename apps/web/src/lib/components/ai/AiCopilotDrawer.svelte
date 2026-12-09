@@ -275,7 +275,7 @@
 		aria-modal="false"
 		aria-label="GardenOS AI Copilot"
 		transition:fly={{ y: 18, duration: 200 }}
-		class="bento-card fixed right-3 bottom-20 z-50 flex h-[min(76vh,620px)] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl transition-[max-width] duration-200 sm:right-5 lg:right-6 lg:bottom-6 {expanded
+		class="bento-card fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex h-[min(78dvh,620px)] max-h-[calc(100dvh-5.5rem)] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl transition-[max-width] duration-200 sm:right-5 lg:right-6 lg:bottom-6 {expanded
 			? 'max-w-[560px]'
 			: 'max-w-[400px]'}"
 	>

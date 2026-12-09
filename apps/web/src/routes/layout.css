@@ -730,11 +730,17 @@ body {
 	max-width: 100%;
 	background: color-mix(in srgb, var(--panel) 94%, transparent);
 	border: 1px solid var(--border);
-	border-radius: 9999px;
+	border-radius: 1.25rem;
 	box-shadow: 0 6px 24px rgba(20, 24, 16, 0.06);
 	backdrop-filter: blur(var(--glass-blur));
 	-webkit-backdrop-filter: blur(var(--glass-blur));
 	padding: 0.45rem 0.85rem;
+}
+
+@media (min-width: 640px) {
+	.list-pagination {
+		border-radius: 9999px;
+	}
 }
 
 :root.dark .list-pagination {

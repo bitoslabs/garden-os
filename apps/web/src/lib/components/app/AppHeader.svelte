@@ -119,7 +119,7 @@
 		</nav>
 
 		<!-- Right: Uniform h-10 status pill + utility icon cluster + unified auth/profile pill -->
-		<div class="flex items-center gap-2">
+		<div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
 			<div class="hidden xl:flex"><AppSyncStatus /></div>
 
 			<!-- Utility icon pill (exact h-10 height matching all neighboring pills) -->
