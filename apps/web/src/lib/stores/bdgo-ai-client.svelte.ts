@@ -31,6 +31,15 @@ export interface BdgoModelInfo {
 	label: string;
 }
 
+export type BdgoContentPart =
+	| { type: 'text'; text: string }
+	| { type: 'image'; imageUrl: string; mimeType?: string };
+
+export interface BdgoChatMessage {
+	role: 'user' | 'assistant';
+	content: string | BdgoContentPart[];
+}
+
 function hexToBytes(hex: string): Uint8Array {
 	const clean = hex.startsWith('0x') ? hex.slice(2) : hex;
 	const bytes = new Uint8Array(clean.length / 2);
@@ -323,10 +332,38 @@ class BdgoAiClient {
 		this.lastError = null;
 	}
 
+	/** Call /v1/ai/transcribe for Lao/Thai/English voice-to-text. */
+	async transcribe(params: {
+		audioBase64: string;
+		mimeType: string;
+		fileName?: string;
+	}): Promise<string> {
+		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
+		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');
+		const sess = await this.ensureSession();
+		const lang = settings.value.locale.lang === 'lo' ? 'lo' : 'en';
+
+		const res = await fetch(`${baseUrl}/v1/ai/transcribe`, {
+			method: 'POST',
+			headers: this.headers(sess.accessToken, true),
+			body: JSON.stringify({
+				audioBase64: params.audioBase64,
+				mimeType: params.mimeType,
+				fileName: params.fileName ?? 'voice.webm',
+				lang
+			}),
+			credentials: 'omit',
+			cache: 'no-store'
+		});
+		if (!res.ok) throw new Error(`Transcribe failed (HTTP ${res.status})`);
+		const data = (await res.json()) as Record<string, unknown>;
+		return String(data?.text ?? data?.transcript ?? '').trim();
+	}
+
 	/** Call /v1/ai/chat with SSE stream parsing (and JSON fallback). */
 	async chat(params: {
 		context: string;
-		messages: { role: 'user' | 'assistant'; content: string }[];
+		messages: BdgoChatMessage[];
 	}): Promise<string> {
 		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
 		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');

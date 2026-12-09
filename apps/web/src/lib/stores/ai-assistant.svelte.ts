@@ -2,7 +2,7 @@ import { browser } from '$app/environment';
 import { goto } from '$app/navigation';
 import { settings, type AiDomainWritePermissions } from './settings.svelte';
 import { aiSecrets, CUSTOM_PROVIDER_PRESETS } from './ai-secrets.svelte';
-import { bdgoAi } from './bdgo-ai-client.svelte';
+import { bdgoAi, type BdgoChatMessage, type BdgoContentPart } from './bdgo-ai-client.svelte';
 import { garden } from './garden.svelte';
 import { agronomy } from './agronomy.svelte';
 import { sales } from './sales.svelte';
@@ -70,12 +70,23 @@ export interface AiToolTrace {
 	summary: string;
 }
 
+export interface AiAttachment {
+	id: string;
+	kind: 'image' | 'file';
+	name: string;
+	mimeType: string;
+	sizeBytes: number;
+	dataUrl?: string;
+	textPreview?: string;
+}
+
 export interface AiChatMessage {
 	id: string;
 	role: 'user' | 'assistant';
 	content: string;
 	createdAt: string;
 	source?: 'bdgo' | 'custom' | 'local-offline';
+	attachments?: AiAttachment[];
 	toolTraces?: AiToolTrace[];
 	proposals?: AiProposal[];
 }
@@ -1309,22 +1320,36 @@ class AiAssistantStore {
 		ui.toast({ title: `Rejected: ${prop.title}` });
 	}
 
-	/** Send a chat message using active provider mode, falling back cleanly to local offline assistant. */
-	async sendMessage(rawPrompt: string) {
-		const prompt = rawPrompt.trim();
-		if (!prompt || this.busy) return;
+	/** Send a chat message (with optional image/file attachments) using active provider mode. */
+	async sendMessage(rawPrompt: string, attachments: AiAttachment[] = []) {
+		const trimmed = rawPrompt.trim();
+		const hasAttachments = attachments.length > 0;
+		if ((!trimmed && !hasAttachments) || this.busy) return;
+
+		const prompt =
+			trimmed ||
+			(attachments.some((a) => a.kind === 'image')
+				? 'Analyze this farm photo and suggest next actions.'
+				: `Review attached file(s): ${attachments.map((a) => a.name).join(', ')}`);
 
 		const userMsg: AiChatMessage = {
 			id: makeId('msg'),
 			role: 'user',
 			content: prompt,
-			createdAt: new Date().toISOString()
+			createdAt: new Date().toISOString(),
+			attachments: hasAttachments ? attachments : undefined
 		};
 		this.messages = [...this.messages, userMsg];
 		this.busy = true;
 
 		try {
 			const scoped = buildScopedFarmContext();
+			const fileContext = attachments
+				.filter((a) => a.kind === 'file' && a.textPreview)
+				.map((a) => `[Attached file: ${a.name}]\n${a.textPreview!.slice(0, 2000)}`)
+				.join('\n\n');
+			const fullContext = fileContext ? `${scoped.contextText}\n\n${fileContext}` : scoped.contextText;
+
 			const { proposal, blockedReason } = detectAppProposal(prompt);
 			const proposals = proposal ? [proposal] : undefined;
 
@@ -1338,7 +1363,7 @@ class AiAssistantStore {
 				const base = aiCfg.bdgo.baseUrl.trim().replace(/\/+$/, '');
 				if (base) {
 					try {
-						content = await this.callBdgo(scoped.contextText);
+						content = await this.callBdgo(fullContext);
 						source = 'bdgo';
 					} catch (err) {
 						const reason =
@@ -1356,7 +1381,7 @@ class AiAssistantStore {
 
 				if (base && (!preset.requiresKey || apiKey)) {
 					try {
-						content = await this.callCustomProvider(base, apiKey, scoped.contextText);
+						content = await this.callCustomProvider(base, apiKey, fullContext);
 						source = 'custom';
 					} catch {
 						content = buildLocalOfflineReply(
@@ -1395,9 +1420,21 @@ class AiAssistantStore {
 
 	private async callBdgo(contextText: string): Promise<string> {
 		// Standard rule: NEVER include role: 'system' in bdgo messages array.
-		const chatMessages = this.messages
-			.slice(-8)
-			.map((m) => ({ role: m.role, content: m.content }));
+		const chatMessages: BdgoChatMessage[] = this.messages.slice(-8).map((m) => {
+			const images = (m.attachments ?? []).filter((a) => a.kind === 'image' && a.dataUrl);
+			if (m.role === 'user' && images.length > 0) {
+				const parts: BdgoContentPart[] = [
+					{ type: 'text', text: m.content },
+					...images.map((img) => ({
+						type: 'image' as const,
+						imageUrl: img.dataUrl!,
+						mimeType: img.mimeType
+					}))
+				];
+				return { role: 'user', content: parts };
+			}
+			return { role: m.role, content: m.content };
+		});
 
 		return await bdgoAi.chat({
 			context: contextText,
@@ -1415,9 +1452,30 @@ class AiAssistantStore {
 			'You are GardenOS AI, a concise, practical farm & garden assistant. Never fabricate farm data outside the provided context. Obey any User Custom Policy Rules strictly. All farm mutations require explicit user confirmation. Format answers cleanly using Markdown headings, tables, and optional ```chart JSON blocks ({"type":"bar"|"line"|"donut","title":"...","unit":"...","data":[{"label":"...","value":10}]}).\n\n' +
 			contextText;
 
-		const history = this.messages.slice(-8).map((m) => ({ role: m.role, content: m.content }));
+		const recent = this.messages.slice(-8);
 
 		if (custom.provider === 'anthropic') {
+			const anthropicMessages = recent.map((m) => {
+				const images = (m.attachments ?? []).filter((a) => a.kind === 'image' && a.dataUrl);
+				if (m.role === 'user' && images.length > 0) {
+					return {
+						role: 'user',
+						content: [
+							...images.map((img) => ({
+								type: 'image',
+								source: {
+									type: 'base64',
+									media_type: img.mimeType || 'image/jpeg',
+									data: img.dataUrl!.split(',')[1] ?? ''
+								}
+							})),
+							{ type: 'text', text: m.content }
+						]
+					};
+				}
+				return { role: m.role, content: m.content };
+			});
+
 			const res = await fetch(`${baseUrl}/messages`, {
 				method: 'POST',
 				headers: {
@@ -1431,13 +1489,30 @@ class AiAssistantStore {
 					max_tokens: custom.maxOutputTokens || 2048,
 					temperature: custom.temperature ?? 0.3,
 					system: systemPrompt,
-					messages: history
+					messages: anthropicMessages
 				})
 			});
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			const data = await res.json();
 			return data?.content?.[0]?.text ?? 'Received response from Claude.';
 		}
+
+		const openAiMessages = recent.map((m) => {
+			const images = (m.attachments ?? []).filter((a) => a.kind === 'image' && a.dataUrl);
+			if (m.role === 'user' && images.length > 0) {
+				return {
+					role: 'user',
+					content: [
+						{ type: 'text', text: m.content },
+						...images.map((img) => ({
+							type: 'image_url',
+							image_url: { url: img.dataUrl! }
+						}))
+					]
+				};
+			}
+			return { role: m.role, content: m.content };
+		});
 
 		const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 		if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
@@ -1449,7 +1524,7 @@ class AiAssistantStore {
 				model: custom.model,
 				temperature: custom.temperature ?? 0.3,
 				max_tokens: custom.maxOutputTokens || 2048,
-				messages: [{ role: 'system', content: systemPrompt }, ...history]
+				messages: [{ role: 'system', content: systemPrompt }, ...openAiMessages]
 			})
 		});
 		if (!res.ok) throw new Error(`HTTP ${res.status}`);
