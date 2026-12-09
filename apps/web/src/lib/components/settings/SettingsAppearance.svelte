@@ -13,10 +13,10 @@
 	] as const;
 
 	const fontOptions = [
-		{ value: 'sm', label: 'A', size: '14px', name: 'Small' },
-		{ value: 'base', label: 'A', size: '16px', name: 'Base' },
-		{ value: 'lg', label: 'A', size: '18px', name: 'Large' },
-		{ value: 'xl', label: 'A', size: '20px', name: 'Extra' }
+		{ value: 'sm', label: 'A', size: '14px', name: 'Small', px: '14px' },
+		{ value: 'base', label: 'A', size: '16px', name: 'Base', px: '16px' },
+		{ value: 'lg', label: 'A', size: '18px', name: 'Large', px: '18px' },
+		{ value: 'xl', label: 'A', size: '20px', name: 'Extra', px: '20px' }
 	] as const;
 
 	const densityOptions = [
@@ -156,7 +156,7 @@
 			</div>
 		</GlassCard>
 
-		<!-- Surface / Theme Style (Classic | Liquid Glass | Frosted | High Contrast) -->
+		<!-- Surface / Theme Style (Classic | Liquid Glass | Frosted | High Contrast) with mini visual previews -->
 		<GlassCard class="p-5">
 			<div class="mb-3 flex items-center justify-between gap-2">
 				<div class="text-muted text-xs font-semibold tracking-wider uppercase">Theme Style</div>
@@ -170,29 +170,50 @@
 					<button
 						type="button"
 						onclick={() => settings.setSurfaceStyle(opt.value)}
-						class="flex flex-col gap-2 rounded-xl border p-3.5 text-left transition {active
-							? 'border-accent bg-accent-dim'
+						class="flex flex-col gap-2.5 rounded-2xl border p-2.5 text-left transition {active
+							? 'border-accent bg-accent-dim/70 shadow-sm'
 							: 'border-app bg-surface hover:bg-surface-2'}"
 					>
-						<div class="flex items-center justify-between gap-2">
-							<div class="icon-box flex h-8 w-8 items-center justify-center rounded-lg">
-								<Icon name={opt.icon} size={15} class="text-accent" />
+						<!-- Mini visual thumbnail previewing the actual surface material -->
+						<div
+							class="relative flex h-14 w-full items-center justify-center overflow-hidden rounded-xl {opt.value ===
+							'liquid-glass'
+								? 'bg-gradient-to-br from-emerald-400/50 via-sky-400/40 to-amber-400/50'
+								: opt.value === 'frosted'
+									? 'bg-gradient-to-br from-emerald-500/20 via-slate-400/20 to-teal-500/20'
+									: opt.value === 'high-contrast'
+										? 'bg-[var(--bg)]'
+										: 'bg-[var(--bg-2)]'}"
+						>
+							<div
+								class="flex h-8 w-20 items-center justify-between rounded-lg px-2 {opt.value ===
+								'liquid-glass'
+									? 'border border-white/70 bg-white/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_4px_12px_rgba(0,0,0,0.12)] backdrop-blur-md'
+									: opt.value === 'frosted'
+										? 'border border-white/40 bg-white/60 backdrop-blur-sm dark:bg-black/40'
+										: opt.value === 'high-contrast'
+											? 'border-2 border-[var(--fg)] bg-[var(--panel)]'
+											: 'border border-[var(--border)] bg-[var(--panel)] shadow-xs'}"
+							>
+								<span class="h-2 w-7 rounded-full bg-[var(--fg)]/30"></span>
+								<span class="h-3 w-3 rounded-full bg-[var(--accent)]"></span>
 							</div>
-							<div class="flex items-center gap-1.5">
-								{#if opt.badge}
-									<span
-										class="bg-accent text-[var(--accent-contrast)] rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase"
-									>
-										{opt.badge}
-									</span>
-								{/if}
-								{#if active}
-									<Icon name="check" size={15} class="text-accent" />
-								{/if}
-							</div>
+							{#if opt.badge}
+								<span
+									class="bg-accent text-[var(--accent-contrast)] absolute top-1.5 right-1.5 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase shadow-xs"
+								>
+									{opt.badge}
+								</span>
+							{/if}
 						</div>
-						<div>
-							<div class="text-sm font-semibold">{opt.label}</div>
+
+						<div class="px-1 pb-0.5">
+							<div class="flex items-center justify-between gap-1">
+								<span class="text-xs font-semibold">{opt.label}</span>
+								{#if active}
+									<Icon name="check" size={14} class="text-accent shrink-0" />
+								{/if}
+							</div>
 							<div class="text-muted mt-0.5 text-[11px] leading-snug">{opt.desc}</div>
 						</div>
 					</button>
@@ -210,21 +231,21 @@
 					{settings.state.appearance.accentKey}
 				</span>
 			</div>
-			<div class="grid grid-cols-6 gap-2.5 sm:grid-cols-12">
+			<div class="flex flex-wrap items-center gap-2.5">
 				{#each ACCENTS as a (a.key)}
+					{@const active = settings.state.appearance.accentKey === a.key}
 					<button
 						type="button"
-						class="relative aspect-square rounded-xl border-2 transition {settings.state.appearance
-							.accentKey === a.key
-							? 'scale-105 border-[var(--fg)] shadow-sm'
-							: 'border-transparent hover:scale-105'}"
+						class="relative flex h-9 w-9 items-center justify-center rounded-full transition {active
+							? 'scale-110 ring-2 ring-[var(--fg)] ring-offset-2 ring-offset-[var(--panel)]'
+							: 'hover:scale-110'}"
 						style={`background: ${a.swatch}`}
 						title={a.label}
 						aria-label={`Select ${a.label} accent`}
 						onclick={() => settings.setAccent(a.key)}
 					>
-						{#if settings.state.appearance.accentKey === a.key}
-							<Icon name="check" size={14} class="absolute inset-0 m-auto text-[var(--bg)]" />
+						{#if active}
+							<Icon name="check" size={14} class="text-[var(--bg)]" />
 						{/if}
 					</button>
 				{/each}
@@ -243,15 +264,17 @@
 				{#each fontOptions as opt (opt.value)}
 					<button
 						type="button"
-						class="rounded-xl border p-3.5 text-center transition {settings.state.appearance
-							.fontScale === opt.value
+						class="flex flex-col items-center justify-center rounded-xl border p-3.5 text-center transition {settings
+							.state.appearance.fontScale === opt.value
 							? 'border-accent bg-accent-dim'
 							: 'border-app bg-surface hover:bg-surface-2'}"
 						onclick={() => settings.setFontScale(opt.value)}
 					>
-						<div class="mb-0.5 font-bold" style={`font-size: ${opt.size}`}>{opt.label}</div>
-						<div class="text-xs font-medium">{opt.name}</div>
-						<div class="text-muted text-[10px] uppercase">{opt.value}</div>
+						<div class="mb-1 flex h-7 items-center font-bold" style={`font-size: ${opt.size}`}>
+							{opt.label}
+						</div>
+						<div class="text-xs font-semibold">{opt.name}</div>
+						<div class="text-muted text-[10px] tabular-nums">{opt.px}</div>
 					</button>
 				{/each}
 			</div>
@@ -286,22 +309,24 @@
 				</div>
 			</GlassCard>
 
-			<GlassCard class="p-5">
+			<GlassCard class="flex flex-col p-5">
 				<div class="text-muted mb-3 text-xs font-semibold tracking-wider uppercase">
 					{t('theme.radius')}
 				</div>
-				<div class="grid grid-cols-3 gap-2.5">
+				<div class="grid flex-1 grid-cols-3 gap-2.5">
 					{#each radiusOptions as opt (opt.value)}
 						<button
 							type="button"
-							class="rounded-xl border p-3.5 text-center transition {settings.state.appearance
-								.radius === opt.value
+							class="flex flex-col items-center justify-center rounded-xl border p-3.5 text-center transition {settings
+								.state.appearance.radius === opt.value
 								? 'border-accent bg-accent-dim'
 								: 'border-app bg-surface hover:bg-surface-2'}"
 							onclick={() => settings.setRadius(opt.value)}
 						>
-							<div class="bg-surface-2 mb-2 h-8 border border-[var(--border)] {opt.preview}"></div>
-							<span class="text-xs font-medium">{opt.label}</span>
+							<div
+								class="bg-surface-2 mb-2.5 h-10 w-full border border-[var(--border)] {opt.preview}"
+							></div>
+							<span class="text-xs font-semibold">{opt.label}</span>
 						</button>
 					{/each}
 				</div>

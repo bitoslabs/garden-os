@@ -42,24 +42,25 @@
 </div>
 
 <div class="flex flex-col lg:flex-row lg:gap-6">
-	<!-- Desktop: original sticky vertical nav -->
-	<nav class="sticky -top-2 hidden w-60 shrink-0 self-start lg:block">
-		<div class="flex flex-col gap-1">
+	<!-- Desktop: sleek grouped sticky bento nav -->
+	<nav class="sticky top-2 hidden w-60 shrink-0 self-start lg:block">
+		<div class="bento-card flex flex-col gap-0.5 rounded-2xl p-2">
 			{#each allSettingsSections as s (s.key)}
+				{@const active = isActive(s.to)}
 				<a
 					href={s.to}
-					class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium whitespace-nowrap transition {isActive(
-						s.to
-					)
-						? 'bg-surface-2 text-fg'
-						: 'text-muted hover:bg-surface hover:text-fg'}"
+					class="flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium whitespace-nowrap transition {active
+						? 'bg-[var(--accent-dim)] font-semibold text-[var(--fg)]'
+						: 'text-muted hover:bg-surface-2 hover:text-fg'}"
 				>
-					<Icon
-						name={s.icon}
-						size={16}
-						class={'shrink-0 text-center ' + (isActive(s.to) ? 'text-accent' : 'text-muted')}
-					/>
-					<span>{t(s.labelKey)}</span>
+					<span
+						class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg transition {active
+							? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+							: 'bg-surface-2 text-muted'}"
+					>
+						<Icon name={s.icon} size={13} />
+					</span>
+					<span class="truncate">{t(s.labelKey)}</span>
 				</a>
 			{/each}
 		</div>
@@ -87,7 +88,7 @@
 			</div>
 		{/if}
 
-		<div class="mx-auto w-full max-w-2xl pt-4 pb-12 lg:max-w-none lg:pt-0 lg:pb-0">
+		<div class="mx-auto w-full max-w-2xl pt-4 pb-20 lg:max-w-none lg:pt-0 lg:pb-20">
 			{#key path}
 				<div in:fly={{ x: 16, duration: isDesktop ? 0 : 220, opacity: 0.6 }} class="min-w-0">
 					{@render children?.()}
