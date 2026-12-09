@@ -13,7 +13,6 @@
 	import UpcomingTasksSchedule from '$lib/components/tasks/UpcomingTasksSchedule.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
-	import { aiAssistant } from '$lib/stores/ai-assistant.svelte';
 	import { t, locale } from '$lib/utils/i18n.svelte';
 	import { currency, compactCurrency, number, todayLabel } from '$lib/utils/format';
 
@@ -27,10 +26,6 @@
 	let bannerDismissed = $state(false);
 	let activitySearch = $state('');
 	let activityFilter = $state<'all' | 'positive' | 'expense'>('all');
-
-	function openAiPlanner() {
-		aiAssistant.toggleDrawer(true);
-	}
 
 	const lang = $derived(locale());
 
@@ -176,7 +171,7 @@
 			</p>
 		</div>
 
-		<div class="grid grid-cols-3 gap-2 sm:flex sm:items-center">
+		<div class="grid grid-cols-2 gap-2 sm:flex sm:items-center">
 			<a
 				href="/simulator"
 				class="btn-ghost flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-semibold sm:text-sm"
@@ -184,14 +179,6 @@
 				<Icon name="flask-conical" size={14} class="text-accent" />
 				<span class="truncate">{t('nav.simulator')}</span>
 			</a>
-			<button
-				type="button"
-				class="btn-ghost flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-semibold sm:text-sm"
-				onclick={openAiPlanner}
-			>
-				<Icon name="sparkles" size={14} class="text-accent" />
-				<span class="truncate">{t('ai.askAi')}</span>
-			</button>
 			<a
 				href="/plantings"
 				class="btn-accent flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold sm:text-sm"
