@@ -217,10 +217,14 @@ html[data-surface='liquid-glass'] header {
 	-webkit-backdrop-filter: none !important;
 }
 
+html[data-surface='liquid-glass'] .glass:not(.fixed):not(.absolute),
+html[data-surface='liquid-glass'] .bento-card:not(.fixed):not(.absolute) {
+	position: relative;
+}
+
 /* Crystal-clear water-droplet lens + razor-thin hairline meniscus rim */
 html[data-surface='liquid-glass'] .glass,
 html[data-surface='liquid-glass'] .bento-card {
-	position: relative;
 	background: linear-gradient(
 		135deg,
 		rgba(255, 255, 255, 0.34) 0%,
@@ -248,7 +252,6 @@ html[data-surface='liquid-glass'] .bento-card {
 
 html.dark[data-surface='liquid-glass'] .glass,
 html.dark[data-surface='liquid-glass'] .bento-card {
-	position: relative;
 	background: linear-gradient(
 		135deg,
 		rgba(255, 255, 255, 0.11) 0%,

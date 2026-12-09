@@ -159,9 +159,9 @@
 						aiAssistant.toggleDrawer(true);
 					}}
 					aria-label={t('ai.copilotTitle')}
-					class="flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[var(--fg)] transition hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)]"
+					class="group flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[var(--fg)] transition hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)]"
 				>
-					<Icon name="sparkles" size={14} class="text-accent" />
+					<Icon name="sparkles" size={14} class="text-accent group-hover:text-[var(--accent-contrast)]" />
 					<span>{t('ai.askAi')}</span>
 				</button>
 			{/if}
