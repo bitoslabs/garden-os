@@ -1319,6 +1319,94 @@ pub fn apply_command(
             affected.push(entity_ref(GardenKind::ComplianceLog, &log.id));
             upsert_by_id(&mut state.compliance_logs, log, |c| &c.id);
         }
+
+        // --- Phase 5: Cooperative & Outgrower Settlement Hub ---
+        GardenCommand::UpsertOutgrower(member) => {
+            if member.name.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "Outgrower member name cannot be empty".into(),
+                });
+            }
+            if member.area < 0.0 || member.credit_balance < 0.0 {
+                return Err(DomainError::Validation {
+                    message: "Outgrower area and creditBalance must be non-negative".into(),
+                });
+            }
+            affected.push(entity_ref(GardenKind::OutgrowerMember, &member.id));
+            upsert_by_id(&mut state.outgrowers, member, |m| &m.id);
+        }
+
+        GardenCommand::RecordOutgrowerIntake {
+            mut intake,
+            generate_finance,
+        } => {
+            if intake.crop_name.trim().is_empty() {
+                return Err(DomainError::Validation {
+                    message: "OutgrowerIntake cropName cannot be empty".into(),
+                });
+            }
+            if intake.quantity <= 0.0
+                || intake.unit_price < 0.0
+                || intake.input_credit_deduction < 0.0
+                || intake.transport_fee < 0.0
+            {
+                return Err(DomainError::Validation {
+                    message: "OutgrowerIntake quantity must be positive and prices/fees non-negative".into(),
+                });
+            }
+
+            let member = state
+                .outgrowers
+                .iter_mut()
+                .find(|m| m.id == intake.member_id)
+                .ok_or_else(|| DomainError::NotFound {
+                    entity: "OutgrowerMember".into(),
+                    id: intake.member_id.clone(),
+                })?;
+
+            intake.gross_amount = intake.quantity * intake.unit_price;
+            intake.net_payout = (intake.gross_amount
+                - intake.input_credit_deduction
+                - intake.transport_fee)
+                .max(0.0);
+
+            let member_name = member.name.clone();
+            if intake.input_credit_deduction > 0.0 {
+                member.credit_balance =
+                    (member.credit_balance - intake.input_credit_deduction).max(0.0);
+                affected.push(entity_ref(GardenKind::OutgrowerMember, &member.id));
+            }
+
+            if generate_finance && intake.settled && intake.net_payout > 0.0 {
+                let fin_id = intake
+                    .finance_id
+                    .clone()
+                    .unwrap_or_else(|| format!("fin_{}", intake.id));
+                intake.finance_id = Some(fin_id.clone());
+                let record = FinanceRecord {
+                    id: fin_id.clone(),
+                    finance_type: FinanceType::Expense,
+                    category: "outgrower_payout".into(),
+                    amount: intake.net_payout,
+                    currency: intake.currency.clone(),
+                    date: intake.received_at.clone(),
+                    description: Some(format!(
+                        "Outgrower payout: {} ({} {:?} {})",
+                        member_name, intake.quantity, intake.unit, intake.crop_name
+                    )),
+                    plot_id: None,
+                    crop_id: intake.crop_id.clone(),
+                    planting_id: None,
+                    source_type: Some("outgrower_intake".into()),
+                    source_id: Some(intake.id.clone()),
+                };
+                affected.push(entity_ref(GardenKind::ExpenseRecord, &fin_id));
+                upsert_by_id(&mut state.finance, record, |f| &f.id);
+            }
+
+            affected.push(entity_ref(GardenKind::OutgrowerIntake, &intake.id));
+            upsert_by_id(&mut state.outgrower_intakes, intake, |i| &i.id);
+        }
     }
 
     Ok(CommandResult { affected, warnings })
@@ -3032,5 +3120,119 @@ mod tests {
         assert!(!flags.iot_cea);
         assert!(!flags.coop_outgrower);
         assert!(!flags.csa_subscriptions);
+    }
+
+    #[test]
+    fn outgrower_intake_computes_net_payout_deducts_credit_and_creates_finance() {
+        let mut state = GardenState::default();
+
+        apply_command(
+            &mut state,
+            GardenCommand::UpsertOutgrower(OutgrowerMember {
+                id: "og_1".into(),
+                name: "Bounmy Xayavong".into(),
+                village: Some("Ban Nakham".into()),
+                phone: Some("+8562099988877".into()),
+                area: 2.5,
+                area_unit: AreaUnit::Rai,
+                primary_crops: vec!["Chili".into(), "Sweet Corn".into()],
+                credit_balance: 500_000.0,
+                currency: "LAK".into(),
+                active: true,
+                notes: None,
+            }),
+        )
+        .unwrap();
+
+        // Settled intake: 200 kg * 10,000 = 2,000,000 gross - 400,000 credit - 100,000 transport = 1,500,000 net
+        let res = apply_command(
+            &mut state,
+            GardenCommand::RecordOutgrowerIntake {
+                intake: OutgrowerIntake {
+                    id: "int_1".into(),
+                    member_id: "og_1".into(),
+                    crop_id: Some("crop_chili".into()),
+                    crop_name: "Bird's Eye Chili".into(),
+                    quantity: 200.0,
+                    unit: Unit::Kilogram,
+                    quality: HarvestQuality::A,
+                    unit_price: 10_000.0,
+                    gross_amount: 0.0,
+                    input_credit_deduction: 400_000.0,
+                    transport_fee: 100_000.0,
+                    net_payout: 0.0,
+                    currency: "LAK".into(),
+                    received_at: "2026-08-10T09:00:00Z".into(),
+                    settled: true,
+                    finance_id: None,
+                    notes: None,
+                },
+                generate_finance: true,
+            },
+        )
+        .unwrap();
+
+        assert!((state.outgrower_intakes[0].gross_amount - 2_000_000.0).abs() < 1e-6);
+        assert!((state.outgrower_intakes[0].net_payout - 1_500_000.0).abs() < 1e-6);
+        assert!((state.outgrowers[0].credit_balance - 100_000.0).abs() < 1e-6);
+        assert_eq!(
+            state.outgrower_intakes[0].finance_id.as_deref(),
+            Some("fin_int_1")
+        );
+        assert_eq!(state.finance.len(), 1);
+        assert_eq!(state.finance[0].finance_type, FinanceType::Expense);
+        assert_eq!(state.finance[0].category, "outgrower_payout");
+        assert!((state.finance[0].amount - 1_500_000.0).abs() < 1e-6);
+        assert_eq!(res.affected.len(), 3);
+
+        // Unsettled intake with credit deduction > remaining balance floors credit_balance at 0.0 and creates no finance
+        apply_command(
+            &mut state,
+            GardenCommand::RecordOutgrowerIntake {
+                intake: OutgrowerIntake {
+                    id: "int_2".into(),
+                    member_id: "og_1".into(),
+                    crop_id: None,
+                    crop_name: "Sweet Corn".into(),
+                    quantity: 50.0,
+                    unit: Unit::Kilogram,
+                    quality: HarvestQuality::B,
+                    unit_price: 5_000.0,
+                    gross_amount: 0.0,
+                    input_credit_deduction: 200_000.0,
+                    transport_fee: 100_000.0,
+                    net_payout: 0.0,
+                    currency: "LAK".into(),
+                    received_at: "2026-08-11T09:00:00Z".into(),
+                    settled: false,
+                    finance_id: None,
+                    notes: None,
+                },
+                generate_finance: true,
+            },
+        )
+        .unwrap();
+
+        assert!((state.outgrower_intakes[1].net_payout - 0.0).abs() < 1e-6);
+        assert!((state.outgrowers[0].credit_balance - 0.0).abs() < 1e-6);
+        assert_eq!(state.finance.len(), 1);
+    }
+
+    #[test]
+    fn phase5_legacy_state_deserializes_empty_outgrowers() {
+        let legacy_json = r#"{
+            "farm": {
+                "id": "f_p5",
+                "name": "Co-op Test Farm",
+                "location": "Champasak",
+                "totalArea": 5.0,
+                "areaUnit": "ha",
+                "owner": "Owner",
+                "mode": "farm"
+            }
+        }"#;
+        let state: GardenState = serde_json::from_str(legacy_json).unwrap();
+        assert!(state.outgrowers.is_empty());
+        assert!(state.outgrower_intakes.is_empty());
     }
 }

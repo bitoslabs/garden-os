@@ -56,7 +56,16 @@ export type FeatureKey =
 	| 'finance'
 	| 'reports'
 	| 'marketplace'
-	| 'knowledge';
+	| 'knowledge'
+	| 'salesPos'
+	| 'packhouseTraceability'
+	| 'csaSubscriptions'
+	| 'crewLabor'
+	| 'iotCea'
+	| 'complianceGap'
+	| 'coopOutgrower';
+
+export type ScaleTierPreset = 'garden' | 'smallholder' | 'commercial' | 'enterprise';
 
 export type FeatureFlags = Record<FeatureKey, boolean>;
 
@@ -78,7 +87,94 @@ export const GARDEN_DEFAULT_FEATURES: FeatureFlags = {
 	assets: false,
 	finance: false,
 	reports: false,
-	marketplace: false
+	marketplace: false,
+	// Phase 1-4 Commercial & Enterprise modules — OFF by default
+	salesPos: false,
+	packhouseTraceability: false,
+	csaSubscriptions: false,
+	crewLabor: false,
+	iotCea: false,
+	complianceGap: false,
+	coopOutgrower: false
+};
+
+// ---- AI Assistant Settings (Zero Secrets — BYOK keys live ONLY in ai-secrets.svelte.ts) ----
+export type AiMode = 'bdgo' | 'custom';
+export type BdgoTier = 'fast' | 'balanced' | 'reasoning';
+export type CustomAiProvider =
+	| 'openai'
+	| 'anthropic'
+	| 'gemini'
+	| 'openrouter'
+	| 'ollama'
+	| 'custom_openai';
+
+export interface AiPrivacyScopes {
+	sharePlotsAndCrops: boolean;
+	shareHarvests: boolean;
+	shareLivestock: boolean;
+	shareFinance: boolean;
+	shareSalesCustomers: boolean;
+}
+
+export interface AiSafetySettings {
+	allowLocalReadTools: boolean;
+	allowProposeWriteTools: boolean;
+	requireApprovalForWrites: boolean;
+	showToolCallDetails: boolean;
+}
+
+export interface AiSettings {
+	enabled: boolean;
+	mode: AiMode;
+	bdgo: {
+		baseUrl: string;
+		tier: BdgoTier;
+		modelOverride?: string;
+		zeroRetention: boolean;
+		workspaceId?: string;
+	};
+	custom: {
+		provider: CustomAiProvider;
+		baseUrl: string;
+		model: string;
+		temperature: number;
+		maxOutputTokens: number;
+		storagePolicy: 'local' | 'session';
+	};
+	privacy: AiPrivacyScopes;
+	safety: AiSafetySettings;
+}
+
+export const DEFAULT_AI_SETTINGS: AiSettings = {
+	enabled: true,
+	mode: 'bdgo',
+	bdgo: {
+		baseUrl: 'https://ai.bitdigo.example',
+		tier: 'fast',
+		zeroRetention: true
+	},
+	custom: {
+		provider: 'openai',
+		baseUrl: 'https://api.openai.com/v1',
+		model: 'gpt-4o-mini',
+		temperature: 0.3,
+		maxOutputTokens: 2048,
+		storagePolicy: 'local'
+	},
+	privacy: {
+		sharePlotsAndCrops: true,
+		shareHarvests: true,
+		shareLivestock: false,
+		shareFinance: false,
+		shareSalesCustomers: false
+	},
+	safety: {
+		allowLocalReadTools: true,
+		allowProposeWriteTools: true,
+		requireApprovalForWrites: true,
+		showToolCallDetails: false
+	}
 };
 
 /** Canonical provider/configuration types are generated from `garden-contract`. */
@@ -111,6 +207,7 @@ export interface Settings {
 	};
 	weather: WeatherSettings;
 	features: FeatureFlags;
+	ai: AiSettings;
 }
 
 const STORAGE_KEY = 'gardenos:settings';
@@ -138,7 +235,8 @@ const DEFAULTS: Settings = {
 		iotUrl: '',
 		iotToken: ''
 	},
-	features: { ...GARDEN_DEFAULT_FEATURES }
+	features: { ...GARDEN_DEFAULT_FEATURES },
+	ai: structuredClone(DEFAULT_AI_SETTINGS)
 };
 
 function deepMerge<T>(base: T, override: any): T {
@@ -162,6 +260,11 @@ function deepMerge<T>(base: T, override: any): T {
 
 class SettingsStore {
 	state = $state<Settings>(structuredClone(DEFAULTS));
+
+	/** Alias for reactive settings access (`settings.value` / `settings.state`). */
+	get value(): Settings {
+		return this.state;
+	}
 
 	get isLoggedIn(): boolean {
 		return this.state.identity.method !== 'none' && !!this.state.identity.pubkey;
@@ -349,6 +452,46 @@ class SettingsStore {
 		this.saveToStorage();
 	}
 
+	// ---- AI Assistant (non-secret preferences only) ----
+	setAi(patch: Partial<AiSettings>) {
+		this.state.ai = { ...this.state.ai, ...patch };
+		this.state.ai.safety.requireApprovalForWrites = true;
+		this.saveToStorage();
+	}
+	setAiBdgo(patch: Partial<AiSettings['bdgo']>) {
+		this.state.ai = {
+			...this.state.ai,
+			bdgo: { ...this.state.ai.bdgo, ...patch }
+		};
+		this.saveToStorage();
+	}
+	setAiCustom(patch: Partial<AiSettings['custom']>) {
+		this.state.ai = {
+			...this.state.ai,
+			custom: { ...this.state.ai.custom, ...patch }
+		};
+		this.saveToStorage();
+	}
+	setAiPrivacy(patch: Partial<AiPrivacyScopes>) {
+		this.state.ai = {
+			...this.state.ai,
+			privacy: { ...this.state.ai.privacy, ...patch }
+		};
+		this.saveToStorage();
+	}
+	setAiSafety(patch: Partial<AiSafetySettings>) {
+		this.state.ai = {
+			...this.state.ai,
+			safety: {
+				...this.state.ai.safety,
+				...patch,
+				// Non-negotiable invariant: AI writes always require explicit user confirmation
+				requireApprovalForWrites: true
+			}
+		};
+		this.saveToStorage();
+	}
+
 	// ---- Persistence helpers ----
 	loadFromStorage() {
 		if (!browser) return;
@@ -388,7 +531,7 @@ class SettingsStore {
 		this.saveToStorage();
 	}
 
-	applyFeaturePreset(preset: 'garden' | 'smallholder' | 'commercial') {
+	applyFeaturePreset(preset: ScaleTierPreset) {
 		if (preset === 'garden') {
 			this.state.features = { ...GARDEN_DEFAULT_FEATURES };
 		} else if (preset === 'smallholder') {
@@ -399,7 +542,27 @@ class SettingsStore {
 				inventory: true,
 				livestock: true,
 				finance: true,
-				marketplace: true
+				marketplace: true,
+				salesPos: true
+			};
+		} else if (preset === 'commercial') {
+			this.state.features = {
+				...GARDEN_DEFAULT_FEATURES,
+				orchards: true,
+				tasks: true,
+				inventory: true,
+				livestock: true,
+				assets: true,
+				finance: true,
+				reports: true,
+				marketplace: true,
+				salesPos: true,
+				packhouseTraceability: true,
+				csaSubscriptions: true,
+				crewLabor: true,
+				iotCea: true,
+				complianceGap: true,
+				coopOutgrower: false
 			};
 		} else {
 			this.state.features = {
@@ -418,7 +581,14 @@ class SettingsStore {
 				finance: true,
 				reports: true,
 				marketplace: true,
-				knowledge: true
+				knowledge: true,
+				salesPos: true,
+				packhouseTraceability: true,
+				csaSubscriptions: true,
+				crewLabor: true,
+				iotCea: true,
+				complianceGap: true,
+				coopOutgrower: true
 			};
 		}
 		this.saveToStorage();

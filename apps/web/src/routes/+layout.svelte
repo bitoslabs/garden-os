@@ -10,7 +10,10 @@
 	import AppHeader from '$lib/components/app/AppHeader.svelte';
 	import AppMobileNav from '$lib/components/app/AppMobileNav.svelte';
 	import AppCommandPalette from '$lib/components/app/AppCommandPalette.svelte';
+	import AiCopilotDrawer from '$lib/components/ai/AiCopilotDrawer.svelte';
 	import Toaster from '$lib/components/app/Toaster.svelte';
+	import { aiSecrets } from '$lib/stores/ai-secrets.svelte';
+	import { aiAssistant } from '$lib/stores/ai-assistant.svelte';
 
 	let { children } = $props();
 
@@ -20,6 +23,8 @@
 
 	if (browser) {
 		settings.loadFromStorage();
+		aiSecrets.load(settings.value.ai.custom.storagePolicy);
+		aiAssistant.loadAuditLog();
 		initClient();
 	}
 
@@ -72,6 +77,7 @@
 		</div>
 		<AppMobileNav />
 		<AppCommandPalette />
+		<AiCopilotDrawer />
 		<Toaster />
 	</div>
 {/if}

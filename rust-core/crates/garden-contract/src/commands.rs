@@ -102,6 +102,14 @@ pub enum GardenCommand {
     LogColdChain(ColdChainLog),
     UpsertCertification(Certification),
     LogCompliance(ComplianceLog),
+    // --- Phase 5: Cooperative & Outgrower Settlement Hub ---
+    UpsertOutgrower(OutgrowerMember),
+    /// Records an outgrower harvest intake, auto-computes gross & net payout,
+    /// reduces the member's input credit balance, and optionally generates a linked Expense `FinanceRecord`.
+    RecordOutgrowerIntake {
+        intake: OutgrowerIntake,
+        generate_finance: bool,
+    },
 }
 
 /// Reference to an entity mutated by a command (drives Nostr outbox publishing).

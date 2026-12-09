@@ -1,4 +1,5 @@
 import { browser } from '$app/environment';
+import type { AreaUnit } from '$lib/core/generated/AreaUnit';
 import type { ColdChainLog } from '$lib/core/generated/ColdChainLog';
 import type { CsaFrequency } from '$lib/core/generated/CsaFrequency';
 import type { CsaStatus } from '$lib/core/generated/CsaStatus';
@@ -10,6 +11,8 @@ import type { Harvest } from '$lib/core/generated/Harvest';
 import type { HarvestLot } from '$lib/core/generated/HarvestLot';
 import type { HarvestQuality } from '$lib/core/generated/HarvestQuality';
 import type { LotTraceReport } from '$lib/core/generated/LotTraceReport';
+import type { OutgrowerIntake } from '$lib/core/generated/OutgrowerIntake';
+import type { OutgrowerMember } from '$lib/core/generated/OutgrowerMember';
 import type { PaymentMethod } from '$lib/core/generated/PaymentMethod';
 import type { PaymentStatus } from '$lib/core/generated/PaymentStatus';
 import type { PriceQuote } from '$lib/core/generated/PriceQuote';
@@ -25,6 +28,7 @@ import { garden } from './garden.svelte';
 import { settings } from './settings.svelte';
 
 export type {
+	AreaUnit,
 	ColdChainLog,
 	CsaFrequency,
 	CsaStatus,
@@ -35,6 +39,8 @@ export type {
 	HarvestLot,
 	HarvestQuality,
 	LotTraceReport,
+	OutgrowerIntake,
+	OutgrowerMember,
 	PaymentMethod,
 	PaymentStatus,
 	PriceQuote,
@@ -55,6 +61,8 @@ export interface SalesState {
 	priceQuotes: PriceQuote[];
 	csaSubscriptions: CsaSubscription[];
 	coldChainLogs: ColdChainLog[];
+	outgrowers: OutgrowerMember[];
+	outgrowerIntakes: OutgrowerIntake[];
 }
 
 export interface PickAndPackRow {
@@ -437,6 +445,82 @@ function defaultSeed(currencyCode: string): SalesState {
 		}
 	];
 
+	const outgrowers: OutgrowerMember[] = [
+		{
+			id: 'og_seed_1',
+			name: 'Somchai Phommavong',
+			village: 'Ban Naxay, Vientiane',
+			phone: '+856 20 5540 1182',
+			area: 4.5,
+			areaUnit: 'rai',
+			primaryCrops: ['Heirloom Tomato', 'Bird-Eye Chili'],
+			creditBalance: price(85),
+			currency: currencyCode,
+			active: true,
+			notes: 'Seed & drip-tape advance for dry season'
+		},
+		{
+			id: 'og_seed_2',
+			name: 'Khamla Vongsa',
+			village: 'Ban Phonhong',
+			phone: '+856 20 5592 7731',
+			area: 1.8,
+			areaUnit: 'ha',
+			primaryCrops: ['Butterhead Lettuce', 'Sweet Corn'],
+			creditBalance: price(40),
+			currency: currencyCode,
+			active: true,
+			notes: 'ASEAN GAP group member'
+		}
+	];
+
+	const outgrowerIntakes: OutgrowerIntake[] = [
+		{
+			id: 'ogi_seed_1',
+			memberId: 'og_seed_1',
+			cropId: firstCropId,
+			cropName: 'Heirloom Tomato',
+			quantity: 120,
+			unit: 'kg',
+			quality: 'A',
+			unitPrice: price(1.8),
+			grossAmount: Math.round(120 * price(1.8) * 100) / 100,
+			inputCreditDeduction: price(35),
+			transportFee: price(8),
+			netPayout: Math.max(
+				0,
+				Math.round((120 * price(1.8) - price(35) - price(8)) * 100) / 100
+			),
+			currency: currencyCode,
+			receivedAt: isoYesterday,
+			settled: true,
+			financeId: null,
+			notes: 'Collection center morning intake — Grade A crates'
+		},
+		{
+			id: 'ogi_seed_2',
+			memberId: 'og_seed_2',
+			cropId: secondCropId,
+			cropName: 'Butterhead Lettuce',
+			quantity: 65,
+			unit: 'kg',
+			quality: 'A',
+			unitPrice: price(1.5),
+			grossAmount: Math.round(65 * price(1.5) * 100) / 100,
+			inputCreditDeduction: price(15),
+			transportFee: price(5),
+			netPayout: Math.max(
+				0,
+				Math.round((65 * price(1.5) - price(15) - price(5)) * 100) / 100
+			),
+			currency: currencyCode,
+			receivedAt: isoToday,
+			settled: false,
+			financeId: null,
+			notes: 'Awaiting weekly cooperative settlement run'
+		}
+	];
+
 	return {
 		harvestLots: lots,
 		productSkus: skus,
@@ -444,7 +528,9 @@ function defaultSeed(currencyCode: string): SalesState {
 		customers,
 		priceQuotes,
 		csaSubscriptions,
-		coldChainLogs
+		coldChainLogs,
+		outgrowers,
+		outgrowerIntakes
 	};
 }
 
@@ -467,7 +553,13 @@ function loadInitialState(): SalesState {
 					: seed.csaSubscriptions,
 				coldChainLogs: Array.isArray(parsed.coldChainLogs)
 					? parsed.coldChainLogs
-					: seed.coldChainLogs
+					: seed.coldChainLogs,
+				outgrowers: Array.isArray(parsed.outgrowers)
+					? parsed.outgrowers
+					: seed.outgrowers,
+				outgrowerIntakes: Array.isArray(parsed.outgrowerIntakes)
+					? parsed.outgrowerIntakes
+					: seed.outgrowerIntakes
 			};
 		}
 	} catch {
@@ -1126,6 +1218,186 @@ class SalesStore {
 			customerNames,
 			totalSoldQty: Math.round(totalSoldQty * 1000) / 1000
 		};
+	}
+
+	// ---- Cooperative & Outgrower Hub ----
+	get outgrowerById(): Record<string, OutgrowerMember> {
+		return Object.fromEntries(this.state.outgrowers.map((m) => [m.id, m]));
+	}
+
+	get activeOutgrowerCount(): number {
+		return this.state.outgrowers.filter((m) => m.active).length;
+	}
+
+	get totalOutgrowerIntakeQty(): number {
+		return (
+			Math.round(this.state.outgrowerIntakes.reduce((sum, i) => sum + i.quantity, 0) * 100) / 100
+		);
+	}
+
+	get pendingOutgrowerPayouts(): number {
+		return (
+			Math.round(
+				this.state.outgrowerIntakes
+					.filter((i) => !i.settled)
+					.reduce((sum, i) => sum + i.netPayout, 0) * 100
+			) / 100
+		);
+	}
+
+	get settledOutgrowerPayouts(): number {
+		return (
+			Math.round(
+				this.state.outgrowerIntakes
+					.filter((i) => i.settled)
+					.reduce((sum, i) => sum + i.netPayout, 0) * 100
+			) / 100
+		);
+	}
+
+	upsertOutgrower(input: Omit<OutgrowerMember, 'id'> & { id?: string }): OutgrowerMember {
+		const id = input.id || newId('og');
+		const member: OutgrowerMember = {
+			...input,
+			id,
+			primaryCrops: input.primaryCrops ?? [],
+			creditBalance: Math.max(0, Number(input.creditBalance) || 0)
+		};
+		const idx = this.state.outgrowers.findIndex((m) => m.id === id);
+		if (idx !== -1) {
+			this.state.outgrowers[idx] = member;
+		} else {
+			this.state.outgrowers = [member, ...this.state.outgrowers];
+		}
+		this.persist();
+		return member;
+	}
+
+	toggleOutgrowerActive(id: string) {
+		const idx = this.state.outgrowers.findIndex((m) => m.id === id);
+		if (idx === -1) return;
+		this.state.outgrowers[idx] = {
+			...this.state.outgrowers[idx],
+			active: !this.state.outgrowers[idx].active
+		};
+		this.persist();
+	}
+
+	deleteOutgrower(id: string) {
+		this.state.outgrowers = this.state.outgrowers.filter((m) => m.id !== id);
+		this.persist();
+	}
+
+	recordOutgrowerIntake(params: {
+		memberId: string;
+		cropId: string | null;
+		cropName: string;
+		quantity: number;
+		unit: Unit;
+		quality: HarvestQuality;
+		unitPrice: number;
+		inputCreditDeduction: number;
+		transportFee: number;
+		currency: string;
+		settled: boolean;
+		generateFinance?: boolean;
+		notes?: string | null;
+	}): { ok: true; intake: OutgrowerIntake } | { ok: false; error: string } {
+		const memberIdx = this.state.outgrowers.findIndex((m) => m.id === params.memberId);
+		if (memberIdx === -1) return { ok: false, error: 'Outgrower member not found.' };
+		if (params.quantity <= 0 || params.unitPrice < 0) {
+			return { ok: false, error: 'Quantity must be positive and unit price non-negative.' };
+		}
+
+		const grossAmount = Math.round(params.quantity * params.unitPrice * 100) / 100;
+		const creditDeduct = Math.max(0, params.inputCreditDeduction || 0);
+		const transportFee = Math.max(0, params.transportFee || 0);
+		const netPayout = Math.max(
+			0,
+			Math.round((grossAmount - creditDeduct - transportFee) * 100) / 100
+		);
+		const receivedAt = new Date().toISOString();
+
+		// Deduct input credit advance from member balance (floored at 0)
+		const member = this.state.outgrowers[memberIdx];
+		if (creditDeduct > 0) {
+			this.state.outgrowers[memberIdx] = {
+				...member,
+				creditBalance: Math.max(0, Math.round((member.creditBalance - creditDeduct) * 100) / 100)
+			};
+		}
+
+		let financeId: string | null = null;
+		if ((params.generateFinance ?? true) && params.settled && netPayout > 0) {
+			const fin = garden.addFinance({
+				type: 'expense',
+				category: 'outgrower_payout',
+				amount: netPayout,
+				currency: params.currency,
+				date: receivedAt,
+				description: `Outgrower payout · ${member.name} (${params.quantity} ${params.unit} ${params.cropName})`,
+				cropId: params.cropId ?? undefined
+			});
+			financeId = fin.id;
+		}
+
+		const intake: OutgrowerIntake = {
+			id: newId('ogi'),
+			memberId: params.memberId,
+			cropId: params.cropId,
+			cropName: params.cropName.trim(),
+			quantity: params.quantity,
+			unit: params.unit,
+			quality: params.quality,
+			unitPrice: params.unitPrice,
+			grossAmount,
+			inputCreditDeduction: creditDeduct,
+			transportFee,
+			netPayout,
+			currency: params.currency,
+			receivedAt,
+			settled: params.settled,
+			financeId,
+			notes: params.notes?.trim() || null
+		};
+
+		this.state.outgrowerIntakes = [intake, ...this.state.outgrowerIntakes];
+		this.persist();
+		return { ok: true, intake };
+	}
+
+	markOutgrowerIntakeSettled(id: string) {
+		const idx = this.state.outgrowerIntakes.findIndex((i) => i.id === id);
+		if (idx === -1) return;
+		const current = this.state.outgrowerIntakes[idx];
+		if (current.settled) return;
+
+		let financeId = current.financeId;
+		if (!financeId && current.netPayout > 0) {
+			const memberName = this.outgrowerById[current.memberId]?.name ?? 'Outgrower';
+			const fin = garden.addFinance({
+				type: 'expense',
+				category: 'outgrower_payout',
+				amount: current.netPayout,
+				currency: current.currency,
+				date: new Date().toISOString(),
+				description: `Outgrower payout · ${memberName} (${current.quantity} ${current.unit} ${current.cropName})`,
+				cropId: current.cropId ?? undefined
+			});
+			financeId = fin.id;
+		}
+
+		this.state.outgrowerIntakes[idx] = {
+			...current,
+			settled: true,
+			financeId
+		};
+		this.persist();
+	}
+
+	deleteOutgrowerIntake(id: string) {
+		this.state.outgrowerIntakes = this.state.outgrowerIntakes.filter((i) => i.id !== id);
+		this.persist();
 	}
 }
 

@@ -64,6 +64,8 @@ pub mod garden_kinds {
     pub const PRICE_QUOTE: u16 = 32082;
     pub const CUSTOMER: u16 = 32083;
     pub const CSA_SUBSCRIPTION: u16 = 32084;
+    pub const OUTGROWER_MEMBER: u16 = 32085;
+    pub const OUTGROWER_INTAKE: u16 = 32086;
 
     // --- Financial & Compliance (32090–32097) ---
     pub const EXPENSE_RECORD: u16 = 32090;
@@ -124,6 +126,8 @@ pub enum GardenKind {
     PriceQuote,
     Customer,
     CsaSubscription,
+    OutgrowerMember,
+    OutgrowerIntake,
     ExpenseRecord,
     IncomeRecord,
     SeasonReport,
@@ -179,6 +183,8 @@ impl GardenKind {
             Self::PriceQuote => PRICE_QUOTE,
             Self::Customer => CUSTOMER,
             Self::CsaSubscription => CSA_SUBSCRIPTION,
+            Self::OutgrowerMember => OUTGROWER_MEMBER,
+            Self::OutgrowerIntake => OUTGROWER_INTAKE,
             Self::ExpenseRecord => EXPENSE_RECORD,
             Self::IncomeRecord => INCOME_RECORD,
             Self::SeasonReport => SEASON_REPORT,
@@ -234,6 +240,8 @@ impl GardenKind {
             PRICE_QUOTE => Some(Self::PriceQuote),
             CUSTOMER => Some(Self::Customer),
             CSA_SUBSCRIPTION => Some(Self::CsaSubscription),
+            OUTGROWER_MEMBER => Some(Self::OutgrowerMember),
+            OUTGROWER_INTAKE => Some(Self::OutgrowerIntake),
             EXPENSE_RECORD => Some(Self::ExpenseRecord),
             INCOME_RECORD => Some(Self::IncomeRecord),
             SEASON_REPORT => Some(Self::SeasonReport),

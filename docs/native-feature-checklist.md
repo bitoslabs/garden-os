@@ -35,6 +35,7 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 | Crew Directory, Time-Clock & Multi-Worker RBAC (`32052–32053`, `LogLabor`→finance) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
 | IoT & CEA Telemetry (`32023`, `SensorReading`) & Cold Chain (`32034`, `ColdChainBreak`) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
 | GAP / Organic / FSMA 204 Compliance (`32095–32096`) & 24h Traceability (`trace_harvest_lot`) | `garden-contract` + `garden-domain` + `garden-ffi` (`trace_harvest_lot`) | ✅ |
+| Cooperative & Outgrower Hub (`32085–32086`, intake grading & net payout settlements) | `garden-contract` + `garden-domain` → `dispatch` | ✅ |
 
 ---
 
@@ -46,7 +47,8 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 | **Design Tokens + Light/Dark + Primary Accent** | ✅ | ✅ (Dark Lime) | ⬜ | ⬜ | ⬜ |
 | **Chanthavong Lao Font + `en`/`lo` i18n** | ✅ | ✅ (Embedded TTF) | ⬜ | ⬜ | ⬜ |
 | **Display Density (Comfortable / Compact)** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
-| **Settings → Feature Modules (Garden Default ON)** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
+| **Settings → Feature Modules & Scale-Tier Presets** | ✅ (`/settings/modules`, 4 tiers) | ⬜ | ⬜ | ⬜ | ⬜ |
+| **AI Assistant, Dual-Mode Providers, Privacy & Approvals** | ✅ (`/settings/ai` + Copilot Drawer) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Bento Dashboard (Weather, Hero KPI, 7-Seg Crops)** | ✅ | 🚧 (Basic KPIs) | ⬜ | ⬜ | ⬜ |
 | **Farm & Tree Simulator (Lab + Live Digital Twin)** | ✅ | ✅ (`egui_plot`) | ⬜ | ⬜ | ⬜ |
 | **7-Archetype Living Plant Preview (`ຜັກກາດ`/`ຖົວ`/`ໝາກແຕງ`)** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
@@ -54,12 +56,14 @@ Legend: `✅ Done` · `🚧 Scaffold / Partial` · `⬜ Planned`
 | **Land, Crops, Plantings, Harvest, Irrigation, Pests** | ✅ | 🚧 (Plots) | ⬜ | ⬜ | ⬜ |
 | **2D Bed Designer, Companion Matrix & Succession Planner** | ✅ (`/land`) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Orchards (QR Trees), Inventory, Livestock, Assets, Finance** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
+| **Precision Livestock (PLF) Drug Withdrawal Guard & Feed/FCR** | ✅ (`/livestock`) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Crop Unit Economics & Profitability Reports** | ✅ (`/reports` + CSV) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **PHI/REI Pest Scouting & Live Weather/Irrigation** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
 | **IoT / CEA Sensor Telemetry & Cold Chain Monitor** | ✅ (`/irrigation` & `/marketplace`) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Harvest Lots, QR Passport & 24h FSMA 204/GAP Trace Export** | ✅ (Offline SVG QR, CSV/JSON) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Farmer Sales & Offline POS (Cash/LaoQR/PromptPay/Lightning)** | ✅ | ⬜ | ⬜ | ⬜ | ⬜ |
 | **CSA & Wholesale Orders** | ✅ (CSA Boxes + Wholesale Pick-and-Pack) | ⬜ | ⬜ | ⬜ | ⬜ |
+| **Cooperative & Outgrower Hub (Intake & Net Settlements)** | ✅ (`/marketplace` Tab 6 + CSV) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **Crew RBAC, Labor Logs & GAP/Organic Compliance Vault** | ✅ (`/tasks` & `/reports` + Audit CSV) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **OS Keychain / Keystore + Biometrics (`nsec`)** | N/A (NIP-07/Encrypted) | ⬜ | ⬜ | ⬜ | ⬜ |
 | **QR / NFC Field Scanner (Trees, Plots, Animals)** | ⬜ | ⬜ | N/A | ⬜ | ⬜ |

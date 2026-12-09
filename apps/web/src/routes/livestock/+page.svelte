@@ -19,6 +19,8 @@
 	import { currency, number, date as fmtDate, relTime } from '$lib/utils/format';
 	import { locale, t } from '$lib/utils/i18n.svelte';
 	import { goto } from '$app/navigation';
+	import { browser } from '$app/environment';
+	import type { LivestockFeedLog } from '$lib/core/generated/LivestockFeedLog';
 	import type {
 		LivestockProfile,
 		LivestockSpecies,
@@ -75,7 +77,183 @@
 	});
 
 	// ---- tabs ----
-	let tab = $state<'animals' | 'health' | 'production'>('animals');
+	let tab = $state<'animals' | 'health' | 'production' | 'feed'>('animals');
+
+	// ---- Precision Livestock (PLF): Offline-first Withdrawal & Feed/FCR persistence ----
+	const PLF_STORAGE_KEY = 'gardenos:livestock-plf:v1';
+
+	interface WithdrawalEntry {
+		withdrawalUntil: string;
+		withdrawalDays: number;
+		treatment: string;
+		appliedAt: string;
+	}
+
+	interface PlfState {
+		withdrawals: Record<string, WithdrawalEntry>;
+		feedLogs: LivestockFeedLog[];
+	}
+
+	function loadPlf(): PlfState {
+		if (!browser) return { withdrawals: {}, feedLogs: [] };
+		try {
+			const raw = localStorage.getItem(PLF_STORAGE_KEY);
+			if (!raw) return { withdrawals: {}, feedLogs: [] };
+			const parsed = JSON.parse(raw) as Partial<PlfState>;
+			return {
+				withdrawals: parsed.withdrawals && typeof parsed.withdrawals === 'object' ? parsed.withdrawals : {},
+				feedLogs: Array.isArray(parsed.feedLogs) ? parsed.feedLogs : []
+			};
+		} catch {
+			return { withdrawals: {}, feedLogs: [] };
+		}
+	}
+
+	let plf = $state<PlfState>(loadPlf());
+
+	function persistPlf() {
+		if (!browser) return;
+		try {
+			localStorage.setItem(PLF_STORAGE_KEY, JSON.stringify(plf));
+		} catch {
+			// Ignore quota errors
+		}
+	}
+
+	const activeWithdrawals = $derived.by(() => {
+		const nowMs = Date.now();
+		const list: {
+			animalId: string;
+			animalName: string;
+			species: string;
+			entry: WithdrawalEntry;
+			daysRemaining: number;
+		}[] = [];
+
+		for (const [animalId, entry] of Object.entries(plf.withdrawals)) {
+			const untilMs = Date.parse(entry.withdrawalUntil);
+			if (!Number.isNaN(untilMs) && untilMs >= nowMs) {
+				const animal = garden.state.livestock.find((a) => a.id === animalId);
+				list.push({
+					animalId,
+					animalName: animal?.name ?? animalId,
+					species: animal?.species ?? 'other',
+					entry,
+					daysRemaining: Math.max(1, Math.ceil((untilMs - nowMs) / 86_400_000))
+				});
+			}
+		}
+		return list.sort((a, b) => b.daysRemaining - a.daysRemaining);
+	});
+
+	function clearWithdrawal(animalId: string) {
+		const next = { ...plf.withdrawals };
+		delete next[animalId];
+		plf.withdrawals = next;
+		persistPlf();
+		ui.success('Withdrawal lock cleared');
+	}
+
+	// ---- Feed Ration & FCR ----
+	let feedOpen = $state(false);
+	let feedForm = $state({
+		animalId: '',
+		feedName: '',
+		quantityKg: 25,
+		weightGainKg: '',
+		cost: 0,
+		date: new Date().toISOString().slice(0, 10),
+		notes: ''
+	});
+
+	function openFeedModal(a?: LivestockProfile) {
+		feedForm = {
+			animalId: a?.id ?? garden.state.livestock[0]?.id ?? '',
+			feedName: '',
+			quantityKg: 25,
+			weightGainKg: '',
+			cost: 0,
+			date: new Date().toISOString().slice(0, 10),
+			notes: ''
+		};
+		feedOpen = true;
+	}
+
+	function saveFeedLog() {
+		if (!feedForm.animalId || !feedForm.feedName.trim() || Number(feedForm.quantityKg) <= 0) {
+			ui.warn('Select an animal/herd, feed name, and feed kg');
+			return;
+		}
+		const gainStr = String(feedForm.weightGainKg ?? '').trim();
+		const gainVal = gainStr ? Number(gainStr) : null;
+		const log: LivestockFeedLog = {
+			id: `feed_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`,
+			animalId: feedForm.animalId,
+			inputId: null,
+			feedName: feedForm.feedName.trim(),
+			quantityKg: Number(feedForm.quantityKg),
+			date: new Date(feedForm.date || Date.now()).toISOString(),
+			avgWeightKg: gainVal !== null && !Number.isNaN(gainVal) && gainVal > 0 ? gainVal : null,
+			cost: Number(feedForm.cost) > 0 ? Number(feedForm.cost) : null,
+			currency: settings.state.locale.currency || 'USD',
+			notes: feedForm.notes.trim() || null
+		};
+		plf.feedLogs = [log, ...plf.feedLogs];
+		persistPlf();
+		feedOpen = false;
+		ui.success('Feed ration logged');
+	}
+
+	function removeFeedLog(id: string) {
+		plf.feedLogs = plf.feedLogs.filter((f) => f.id !== id);
+		persistPlf();
+		ui.success(t('crud.deleted'));
+	}
+
+	function evaluateFcr(fcr: number | null): { label: string; badge: string } {
+		if (fcr === null) return { label: 'No gain data', badge: 'bg-surface-2 text-muted' };
+		if (fcr <= 2.0) {
+			return {
+				label: 'Excellent',
+				badge: 'bg-[rgba(74,222,128,0.14)] text-positive border-[rgba(74,222,128,0.3)]'
+			};
+		}
+		if (fcr <= 3.5) {
+			return {
+				label: 'Normal',
+				badge: 'bg-[rgba(251,191,36,0.14)] text-warning border-[rgba(251,191,36,0.3)]'
+			};
+		}
+		return {
+			label: 'High FCR',
+			badge: 'bg-[rgba(248,113,113,0.16)] text-negative border-[rgba(248,113,113,0.34)]'
+		};
+	}
+
+	const feedSummary = $derived.by(() => {
+		const totalFeedKg = plf.feedLogs.reduce((s, f) => s + f.quantityKg, 0);
+		const totalGainKg = plf.feedLogs.reduce((s, f) => s + (f.avgWeightKg ?? 0), 0);
+		const totalCost = plf.feedLogs.reduce((s, f) => s + (f.cost ?? 0), 0);
+		const overallFcr = totalGainKg > 0 ? totalFeedKg / totalGainKg : null;
+
+		const byAnimal = new Map<string, { feedKg: number; gainKg: number; cost: number; count: number }>();
+		for (const f of plf.feedLogs) {
+			const cur = byAnimal.get(f.animalId) ?? { feedKg: 0, gainKg: 0, cost: 0, count: 0 };
+			cur.feedKg += f.quantityKg;
+			cur.gainKg += f.avgWeightKg ?? 0;
+			cur.cost += f.cost ?? 0;
+			cur.count += 1;
+			byAnimal.set(f.animalId, cur);
+		}
+		const perAnimal = Array.from(byAnimal.entries()).map(([animalId, stats]) => ({
+			animalId,
+			name: animalName(animalId),
+			...stats,
+			fcr: stats.gainKg > 0 ? stats.feedKg / stats.gainKg : null
+		}));
+
+		return { totalFeedKg, totalGainKg, totalCost, overallFcr, perAnimal };
+	});
 
 	// ---- species filter + list controls (search / sort / view) ----
 	let speciesFilter = $state<string>(ALL_SPECIES);
@@ -217,7 +395,15 @@
 		description: '',
 		cost: 0,
 		vetName: '',
+		withdrawalDays: 0,
 		date: new Date().toISOString().slice(0, 10)
+	});
+	const previewWithdrawalUntil = $derived.by(() => {
+		const days = Math.max(0, Math.round(Number(healthForm.withdrawalDays) || 0));
+		if (days <= 0) return null;
+		const baseMs = Date.parse(healthForm.date || new Date().toISOString().slice(0, 10));
+		if (Number.isNaN(baseMs)) return null;
+		return new Date(baseMs + days * 86_400_000).toISOString();
 	});
 	function openHealth(a?: LivestockProfile) {
 		healthForm = {
@@ -227,23 +413,47 @@
 			description: '',
 			cost: 0,
 			vetName: '',
+			withdrawalDays: 0,
 			date: new Date().toISOString().slice(0, 10)
 		};
 		healthOpen = true;
 	}
 	function saveHealth() {
 		if (!healthForm.animalId || !healthForm.description.trim()) return;
+		const appliedIso = new Date(healthForm.date || Date.now()).toISOString();
+		const wDays = Math.max(0, Math.round(Number(healthForm.withdrawalDays) || 0));
 		garden.addHealthLog({
 			animalId: healthForm.animalId,
 			type: healthForm.type,
 			severity: healthForm.severity,
-			description: healthForm.description,
+			description:
+				wDays > 0
+					? `${healthForm.description} [Withdrawal: ${wDays}d]`
+					: healthForm.description,
 			cost: healthForm.cost || undefined,
 			vetName: healthForm.vetName || undefined,
-			date: new Date(healthForm.date).toISOString()
+			date: appliedIso
 		});
+		if (wDays > 0) {
+			const untilIso = new Date(Date.parse(appliedIso) + wDays * 86_400_000).toISOString();
+			plf.withdrawals = {
+				...plf.withdrawals,
+				[healthForm.animalId]: {
+					withdrawalUntil: untilIso,
+					withdrawalDays: wDays,
+					treatment: healthForm.description.trim(),
+					appliedAt: appliedIso
+				}
+			};
+			persistPlf();
+			ui.warn(
+				`Withdrawal lock active (${wDays} days)`,
+				`Sale / harvest blocked until ${fmtDate(untilIso, lang)}`
+			);
+		} else {
+			ui.success(t('crud.created'));
+		}
 		healthOpen = false;
-		ui.success(t('crud.created'));
 	}
 	let delHealth = $state<string | null>(null);
 	let delHealthOpen = $state(false);
@@ -385,6 +595,65 @@
 		{/snippet}
 	</PageHeader>
 
+	<!-- Active Veterinary Drug Withdrawal Safety Banner -->
+	{#if activeWithdrawals.length > 0}
+		<div
+			class="glass fade-up mb-6 rounded-3xl border border-[rgba(248,113,113,0.42)] bg-[rgba(248,113,113,0.08)] p-5"
+			role="alert"
+		>
+			<div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+				<div class="flex items-center gap-3">
+					<div
+						class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[rgba(248,113,113,0.2)] text-negative"
+					>
+						<Icon name="shield-alert" size={20} />
+					</div>
+					<div>
+						<h2 class="display-font text-base font-bold text-negative">
+							Active Veterinary Drug Withdrawal Locks ({activeWithdrawals.length})
+						</h2>
+						<p class="text-muted text-xs">
+							Meat, milk, egg harvest and livestock sales are blocked until the withdrawal period clears.
+						</p>
+					</div>
+				</div>
+				<span
+					class="rounded-full border border-[rgba(248,113,113,0.4)] bg-[rgba(248,113,113,0.18)] px-3 py-1 text-xs font-semibold text-negative"
+				>
+					Sale / Harvest Blocked
+				</span>
+			</div>
+			<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+				{#each activeWithdrawals as w (w.animalId)}
+					<div
+						class="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--panel)]/80 p-3.5"
+					>
+						<div class="min-w-0 flex-1">
+							<div class="flex flex-wrap items-center gap-2">
+								<span class="truncate text-sm font-semibold">{w.animalName}</span>
+								<span
+									class="rounded-full border border-[rgba(248,113,113,0.38)] bg-[rgba(248,113,113,0.15)] px-2 py-0.5 text-[10px] font-semibold text-negative"
+								>
+									Sale / Harvest Blocked · {w.daysRemaining}d left
+								</span>
+							</div>
+							<div class="text-muted mt-0.5 text-xs">
+								{w.entry.treatment} · Safe after {fmtDate(w.entry.withdrawalUntil, lang)}
+							</div>
+						</div>
+						<button
+							type="button"
+							class="text-muted hover:text-[var(--fg)] rounded-lg border border-[var(--border)] px-2.5 py-1 text-[11px] font-medium"
+							onclick={() => clearWithdrawal(w.animalId)}
+						>
+							Clear
+						</button>
+					</div>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
 	<div class="mb-6 grid grid-cols-2 gap-4 md:grid-cols-4">
 		<GlassCard class="p-4" delay={0.05}>
 			<div class="text-muted mb-1 text-xs tracking-wider uppercase">
@@ -411,8 +680,8 @@
 	</div>
 
 	<!-- tabs -->
-	<div class="border-app bg-surface mb-5 flex w-fit items-center gap-1 rounded-lg border p-1">
-		{#each [{ k: 'animals', l: t('livestock.title'), n: garden.state.livestock.length }, { k: 'health', l: t('livestock.recentHealth'), n: garden.state.livestockHealth.length }, { k: 'production', l: t('livestock.recentProduction'), n: garden.state.livestockProduction.length }] as tb (tb.k)}
+	<div class="border-app bg-surface mb-5 flex w-fit flex-wrap items-center gap-1 rounded-lg border p-1">
+		{#each [{ k: 'animals', l: t('livestock.title'), n: garden.state.livestock.length }, { k: 'health', l: t('livestock.recentHealth'), n: garden.state.livestockHealth.length }, { k: 'production', l: t('livestock.recentProduction'), n: garden.state.livestockProduction.length }, { k: 'feed', l: 'Feed & FCR', n: plf.feedLogs.length }] as tb (tb.k)}
 			<button
 				class="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs font-medium transition {tab ===
 				tb.k
@@ -680,7 +949,7 @@
 				<EmptyState icon="stethoscope" title={t('livestock.noHealth')} />
 			{/if}
 		</GlassCard>
-	{:else}
+	{:else if tab === 'production'}
 		<!-- PRODUCTION -->
 		<div class="mb-3 flex justify-end">
 			<button
@@ -727,6 +996,147 @@
 				<EmptyState icon="egg" title={t('livestock.noProduction')} />
 			{/if}
 		</GlassCard>
+	{:else if tab === 'feed'}
+		{@const overallEval = evaluateFcr(feedSummary.overallFcr)}
+		<div class="space-y-6">
+			<div class="grid grid-cols-2 gap-4 md:grid-cols-4">
+				<GlassCard class="p-4" delay={0.05}>
+					<div class="text-muted mb-1 text-xs tracking-wider uppercase">Total Feed</div>
+					<AnimatedMetric value={feedSummary.totalFeedKg} suffix=" kg" decimals={1} />
+				</GlassCard>
+				<GlassCard class="p-4" delay={0.1}>
+					<div class="text-muted mb-1 text-xs tracking-wider uppercase">Weight Gain Logged</div>
+					<AnimatedMetric value={feedSummary.totalGainKg} suffix=" kg" decimals={1} />
+				</GlassCard>
+				<GlassCard class="p-4" delay={0.15}>
+					<div class="text-muted mb-1 text-xs tracking-wider uppercase">Overall FCR</div>
+					<div class="flex items-center gap-2">
+						<span class="display-font text-2xl font-bold">
+							{feedSummary.overallFcr !== null ? feedSummary.overallFcr.toFixed(2) : '—'}
+						</span>
+						<span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold {overallEval.badge}">
+							{overallEval.label}
+						</span>
+					</div>
+				</GlassCard>
+				<GlassCard class="p-4" delay={0.2}>
+					<div class="text-muted mb-1 text-xs tracking-wider uppercase">Total Feed Cost</div>
+					<div class="display-font text-xl font-bold">
+						{currency(feedSummary.totalCost, settings.state.locale.currency || 'USD', lang)}
+					</div>
+				</GlassCard>
+			</div>
+
+			{#if feedSummary.perAnimal.length > 0}
+				<GlassCard class="p-6" delay={0.22}>
+					<h2 class="mb-3 text-base font-semibold">FCR Efficiency by Animal / Herd</h2>
+					<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+						{#each feedSummary.perAnimal as item (item.animalId)}
+							{@const ev = evaluateFcr(item.fcr)}
+							<div class="rounded-2xl border border-[var(--border)] bg-[var(--surface-2)]/50 p-3.5">
+								<div class="flex items-center justify-between gap-2">
+									<span class="truncate text-sm font-semibold">{item.name}</span>
+									<span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold {ev.badge}">
+										{ev.label}
+									</span>
+								</div>
+								<div class="mt-2 flex items-baseline justify-between text-xs">
+									<span class="text-muted">
+										{item.feedKg.toFixed(1)} kg feed / {item.gainKg.toFixed(1)} kg gain
+									</span>
+									<span class="display-font text-base font-bold">
+										{item.fcr !== null ? `${item.fcr.toFixed(2)} FCR` : '—'}
+									</span>
+								</div>
+							</div>
+						{/each}
+					</div>
+				</GlassCard>
+			{/if}
+
+			<GlassCard class="p-6" delay={0.25}>
+				<div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+					<div>
+						<h2 class="text-base font-semibold">Feed Ration &amp; Weight Gain Logs</h2>
+						<p class="text-muted text-xs">
+							Track feed consumption (kg), weight gain (kg), cost, and live Feed Conversion Ratio
+						</p>
+					</div>
+					<button
+						type="button"
+						class="btn-accent flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold"
+						onclick={() => openFeedModal()}
+					>
+						<Icon name="plus" size={13} />Log Feed Ration
+					</button>
+				</div>
+
+				{#if plf.feedLogs.length > 0}
+					<div class="space-y-2">
+						{#each plf.feedLogs as fl (fl.id)}
+							{@const rowFcr = fl.avgWeightKg && fl.avgWeightKg > 0 ? fl.quantityKg / fl.avgWeightKg : null}
+							{@const rowEval = evaluateFcr(rowFcr)}
+							<div
+								class="transaction-row flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] p-3"
+							>
+								<div class="min-w-0 flex-1">
+									<div class="flex flex-wrap items-center gap-2">
+										<span class="font-semibold">{animalName(fl.animalId)}</span>
+										<span class="text-muted text-xs">· {fl.feedName}</span>
+										<span class="bg-surface-2 rounded-md px-2 py-0.5 text-xs font-medium">
+											{fl.quantityKg} kg feed
+										</span>
+										{#if fl.avgWeightKg}
+											<span class="bg-surface-2 rounded-md px-2 py-0.5 text-xs font-medium text-positive">
+												+{fl.avgWeightKg} kg gain
+											</span>
+										{/if}
+										{#if rowFcr !== null}
+											<span class="rounded-full border px-2 py-0.5 text-[10px] font-semibold {rowEval.badge}">
+												FCR {rowFcr.toFixed(2)} ({rowEval.label})
+											</span>
+										{/if}
+									</div>
+									<div class="text-muted mt-0.5 text-xs">
+										{fmtDate(fl.date, lang)}
+										{#if fl.notes}· {fl.notes}{/if}
+									</div>
+								</div>
+								<div class="flex items-center gap-2">
+									{#if fl.cost}
+										<span class="text-sm font-semibold">
+											{currency(fl.cost, fl.currency ?? settings.state.locale.currency ?? 'USD', lang)}
+										</span>
+									{/if}
+									<button
+										type="button"
+										class="text-muted-2 hover:text-negative flex h-8 w-8 items-center justify-center rounded-lg transition"
+										aria-label="Delete feed log"
+										onclick={() => removeFeedLog(fl.id)}
+									>
+										<Icon name="trash-2" size={12} />
+									</button>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{:else}
+					<EmptyState
+						icon="wheat"
+						title="No feed rations logged yet"
+						description="Log feed kg and weight gain kg to compute live Feed Conversion Ratio (FCR) and feed costs."
+					>
+						<button
+							type="button"
+							class="btn-accent rounded-lg px-4 py-2 text-sm font-semibold"
+							onclick={() => openFeedModal()}
+						>
+							Log First Feed Ration
+						</button>
+					</EmptyState>
+				{/if}
+			</GlassCard>
+		</div>
 	{/if}
 
 	<!-- animal modal -->
@@ -955,14 +1365,35 @@
 					/>
 				</label>
 			</div>
-			<label class="block">
-				<span class="text-muted text-xs tracking-wider uppercase">{t('common.date')}</span>
-				<input
-					bind:value={healthForm.date}
-					type="date"
-					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
-				/>
-			</label>
+			<div class="grid grid-cols-2 gap-4">
+				<label class="block">
+					<span class="text-muted text-xs tracking-wider uppercase">{t('common.date')}</span>
+					<input
+						bind:value={healthForm.date}
+						type="date"
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+					/>
+				</label>
+				<label class="block">
+					<span class="text-muted text-xs tracking-wider uppercase">Withdrawal Days (Optional)</span>
+					<input
+						bind:value={healthForm.withdrawalDays}
+						type="number"
+						min="0"
+						step="1"
+						placeholder="0"
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+					/>
+				</label>
+			</div>
+			{#if previewWithdrawalUntil}
+				<div
+					class="rounded-xl border border-[rgba(248,113,113,0.35)] bg-[rgba(248,113,113,0.08)] p-3 text-xs text-negative"
+				>
+					<strong>Withdrawal Guard:</strong> Sale &amp; harvest will be flagged as blocked until
+					<strong>{fmtDate(previewWithdrawalUntil, lang)}</strong>.
+				</div>
+			{/if}
 		</div>
 		{#snippet footer()}
 			<div class="flex w-full justify-end gap-2">
@@ -1044,6 +1475,90 @@
 					class="btn-accent rounded-lg px-4 py-2 text-sm font-semibold"
 					onclick={saveProduction}>{t('common.save')}</button
 				>
+			</div>
+		{/snippet}
+	</Modal>
+
+	<!-- feed ration modal -->
+	<Modal bind:open={feedOpen} title="Log Feed Ration &amp; Weight Gain">
+		<div class="space-y-4">
+			<label class="block">
+				<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.animal')}</span>
+				<select
+					bind:value={feedForm.animalId}
+					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+				>
+					{#each garden.state.livestock as a (a.id)}
+						<option value={a.id}>{a.name} ({t('enums.species.' + a.species)})</option>
+					{/each}
+				</select>
+			</label>
+			<label class="block">
+				<span class="text-muted text-xs tracking-wider uppercase">Feed / Ration Name</span>
+				<input
+					bind:value={feedForm.feedName}
+					placeholder="e.g. Grower Pellets 18% Protein, Layer Mash"
+					class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+				/>
+			</label>
+			<div class="grid grid-cols-2 gap-4">
+				<label class="block">
+					<span class="text-muted text-xs tracking-wider uppercase">Feed Quantity (kg)</span>
+					<input
+						bind:value={feedForm.quantityKg}
+						type="number"
+						min="0.1"
+						step="0.5"
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+					/>
+				</label>
+				<label class="block">
+					<span class="text-muted text-xs tracking-wider uppercase">Weight Gain (kg, Optional)</span>
+					<input
+						bind:value={feedForm.weightGainKg}
+						type="number"
+						min="0"
+						step="0.1"
+						placeholder="For FCR calc"
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+					/>
+				</label>
+			</div>
+			<div class="grid grid-cols-2 gap-4">
+				<label class="block">
+					<span class="text-muted text-xs tracking-wider uppercase">
+						Feed Cost ({settings.state.locale.currency || 'USD'})
+					</span>
+					<input
+						bind:value={feedForm.cost}
+						type="number"
+						min="0"
+						step="0.5"
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+					/>
+				</label>
+				<label class="block">
+					<span class="text-muted text-xs tracking-wider uppercase">{t('common.date')}</span>
+					<input
+						bind:value={feedForm.date}
+						type="date"
+						class="input-glass mt-1 w-full rounded-lg px-3 py-2.5"
+					/>
+				</label>
+			</div>
+			<label class="block">
+				<span class="text-muted text-xs tracking-wider uppercase">{t('livestock.notes')}</span>
+				<input bind:value={feedForm.notes} class="input-glass mt-1 w-full rounded-lg px-3 py-2.5" />
+			</label>
+		</div>
+		{#snippet footer()}
+			<div class="flex w-full justify-end gap-2">
+				<button class="btn-ghost rounded-lg px-4 py-2 text-sm" onclick={() => (feedOpen = false)}>
+					{t('common.cancel')}
+				</button>
+				<button class="btn-accent rounded-lg px-4 py-2 text-sm font-semibold" onclick={saveFeedLog}>
+					{t('common.save')}
+				</button>
 			</div>
 		{/snippet}
 	</Modal>

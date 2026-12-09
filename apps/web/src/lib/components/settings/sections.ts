@@ -45,6 +45,13 @@ export const settingsGroups: SettingsGroupDef[] = [
 				labelKey: 'settings.modules',
 				icon: 'blocks',
 				color: '#84cc16'
+			},
+			{
+				key: 'ai',
+				to: '/settings/ai',
+				labelKey: 'settings.ai',
+				icon: 'sparkles',
+				color: '#a855f7'
 			}
 		]
 	},

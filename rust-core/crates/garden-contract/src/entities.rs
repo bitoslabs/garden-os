@@ -1206,6 +1206,61 @@ pub struct ComplianceLog {
     pub evidence_ref: Option<String>,
 }
 
+// --- Phase 5: Cooperative & Outgrower Settlement Hub ---
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OutgrowerMember {
+    pub id: Id,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub village: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub phone: Option<String>,
+    pub area: f64,
+    pub area_unit: AreaUnit,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub primary_crops: Vec<String>,
+    #[serde(default)]
+    pub credit_balance: f64,
+    pub currency: String,
+    pub active: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub struct OutgrowerIntake {
+    pub id: Id,
+    pub member_id: Id,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crop_id: Option<Id>,
+    pub crop_name: String,
+    pub quantity: f64,
+    pub unit: Unit,
+    pub quality: HarvestQuality,
+    pub unit_price: f64,
+    #[serde(default)]
+    pub gross_amount: f64,
+    #[serde(default)]
+    pub input_credit_deduction: f64,
+    #[serde(default)]
+    pub transport_fee: f64,
+    #[serde(default)]
+    pub net_payout: f64,
+    pub currency: String,
+    pub received_at: IsoDate,
+    #[serde(default)]
+    pub settled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finance_id: Option<Id>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub notes: Option<String>,
+}
+
 /// Canonical root state persisted across Web, Desktop, and Mobile.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -1280,6 +1335,10 @@ pub struct GardenState {
     pub certifications: Vec<Certification>,
     #[serde(default)]
     pub compliance_logs: Vec<ComplianceLog>,
+    #[serde(default)]
+    pub outgrowers: Vec<OutgrowerMember>,
+    #[serde(default)]
+    pub outgrower_intakes: Vec<OutgrowerIntake>,
 }
 
 impl Default for GardenState {
@@ -1332,6 +1391,8 @@ impl Default for GardenState {
             cold_chain_logs: Vec::new(),
             certifications: Vec::new(),
             compliance_logs: Vec::new(),
+            outgrowers: Vec::new(),
+            outgrower_intakes: Vec::new(),
         }
     }
 }

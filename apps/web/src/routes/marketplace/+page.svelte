@@ -7,10 +7,11 @@
 	import OrdersTab from '$lib/components/sales/OrdersTab.svelte';
 	import CrmQuotesTab from '$lib/components/sales/CrmQuotesTab.svelte';
 	import CsaTab from '$lib/components/sales/CsaTab.svelte';
+	import CoopTab from '$lib/components/sales/CoopTab.svelte';
 	import { sales } from '$lib/stores/sales.svelte';
 	import { t } from '$lib/utils/i18n.svelte';
 
-	type TabId = 'pos' | 'packhouse' | 'orders' | 'crm' | 'csa';
+	type TabId = 'pos' | 'packhouse' | 'orders' | 'crm' | 'csa' | 'coop';
 
 	let activeTab = $state<TabId>('pos');
 
@@ -39,6 +40,12 @@
 			label: 'CSA Subscriptions',
 			icon: 'repeat',
 			badge: () => sales.activeCsaCount
+		},
+		{
+			id: 'coop',
+			label: 'Co-op & Outgrowers',
+			icon: 'landmark',
+			badge: () => sales.activeOutgrowerCount
 		}
 	];
 </script>
@@ -120,7 +127,9 @@
 		<OrdersTab />
 	{:else if activeTab === 'crm'}
 		<CrmQuotesTab />
-	{:else}
+	{:else if activeTab === 'csa'}
 		<CsaTab />
+	{:else}
+		<CoopTab />
 	{/if}
 </div>
