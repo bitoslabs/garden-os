@@ -13,6 +13,7 @@
 	import UpcomingTasksSchedule from '$lib/components/tasks/UpcomingTasksSchedule.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
+	import { aiAssistant } from '$lib/stores/ai-assistant.svelte';
 	import { t, locale } from '$lib/utils/i18n.svelte';
 	import { currency, compactCurrency, number, todayLabel } from '$lib/utils/format';
 
@@ -23,8 +24,13 @@
 		quickLogOpen = true;
 	}
 	let period = $state<'week' | 'month' | 'year'>('month');
+	let bannerDismissed = $state(false);
 	let activitySearch = $state('');
 	let activityFilter = $state<'all' | 'positive' | 'expense'>('all');
+
+	function openAiPlanner() {
+		aiAssistant.toggleDrawer(true);
+	}
 
 	const lang = $derived(locale());
 
@@ -108,36 +114,43 @@
 <svelte:head><title>Dashboard · GardenOS</title></svelte:head>
 
 <div class="space-y-5 pb-8 sm:space-y-6">
-	<!-- Local mode banner -->
-	{#if !settings.isLoggedIn}
+	<!-- Local mode banner (dismissible) -->
+	{#if !settings.isLoggedIn && !bannerDismissed}
 		<div
-			class="bento-card fade-up flex flex-wrap items-center gap-4 p-4 sm:p-5"
-			style="background: linear-gradient(135deg, var(--accent-dim), var(--panel))"
+			class="bento-card fade-up flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5"
 		>
 			<div
-				class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent)] text-[var(--accent-contrast)]"
+				class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)]"
 			>
-				<Icon name="key-round" size={18} />
+				<Icon name="key-round" size={16} />
 			</div>
 			<div class="min-w-[200px] flex-1">
 				<div class="text-sm font-semibold">You're viewing in local mode</div>
-				<div class="text-muted mt-0.5 text-xs sm:text-sm">
+				<div class="text-muted text-xs">
 					Create a Nostr identity to own your data and sync across devices &amp; relays.
 				</div>
 			</div>
 			<div class="flex w-full items-center gap-2 sm:w-auto">
 				<a
 					href="/login"
-					class="btn-ghost flex-1 rounded-full px-4 py-2 text-center text-xs font-semibold sm:flex-none sm:text-sm"
+					class="btn-ghost flex-1 rounded-full px-3.5 py-1.5 text-center text-xs font-semibold sm:flex-none"
 				>
 					Sign in
 				</a>
 				<a
 					href="/register"
-					class="btn-accent flex flex-1 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold sm:flex-none sm:text-sm"
+					class="btn-accent flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold sm:flex-none"
 				>
 					<Icon name="user-plus" size={13} />Create identity
 				</a>
+				<button
+					type="button"
+					aria-label="Dismiss local mode notice"
+					onclick={() => (bannerDismissed = true)}
+					class="text-muted hover:text-fg rounded-full p-1.5 transition hover:bg-[var(--surface-2)]"
+				>
+					<Icon name="x" size={14} />
+				</button>
 			</div>
 		</div>
 	{/if}
@@ -174,10 +187,10 @@
 			<button
 				type="button"
 				class="btn-ghost flex items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-semibold sm:text-sm"
-				onclick={() => openQuickLog()}
+				onclick={openAiPlanner}
 			>
-				<Icon name="zap" size={14} />
-				<span class="truncate">{t('dashboard.quickLog')}</span>
+				<Icon name="sparkles" size={14} class="text-accent" />
+				<span class="truncate">{t('ai.askAi')}</span>
 			</button>
 			<a
 				href="/plantings"
@@ -415,7 +428,18 @@
 				</div>
 				<AreaChart income={chartIncome} expense={chartExpense} labels={chartLabels} />
 			{:else}
-				<p class="text-muted-2 py-12 text-center text-sm">{t('common.noData')}</p>
+				<div class="flex flex-1 flex-col items-center justify-center gap-2.5 py-10 text-center">
+					<div class="icon-box flex h-10 w-10 items-center justify-center rounded-2xl">
+						<Icon name="trending-up" size={18} class="text-accent" />
+					</div>
+					<p class="text-muted text-xs">{t('common.noData')}</p>
+					<a
+						href="/finance"
+						class="btn-ghost inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold"
+					>
+						<Icon name="plus" size={12} />Record Entry
+					</a>
+				</div>
 			{/if}
 		</div>
 	</div>
@@ -594,7 +618,18 @@
 					{/each}
 				</div>
 			{:else}
-				<p class="text-muted-2 py-12 text-center text-sm">{t('common.noData')}</p>
+				<div class="flex flex-1 flex-col items-center justify-center gap-2.5 py-10 text-center">
+					<div class="icon-box flex h-10 w-10 items-center justify-center rounded-2xl">
+						<Icon name="trending-up" size={18} class="text-accent" />
+					</div>
+					<p class="text-muted text-xs">{t('common.noData')}</p>
+					<a
+						href="/finance"
+						class="btn-ghost inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold"
+					>
+						<Icon name="plus" size={12} />Record Entry
+					</a>
+				</div>
 			{/if}
 		</div>
 	</div>
