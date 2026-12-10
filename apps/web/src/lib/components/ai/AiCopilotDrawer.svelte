@@ -219,6 +219,19 @@
 		}
 	});
 
+	// Keep messages scrolled to bottom as tokens stream in live
+	$effect(() => {
+		const last = aiAssistant.messages[aiAssistant.messages.length - 1];
+		const _len = last?.content?.length ?? 0;
+		const _count = aiAssistant.messages.length;
+		if (aiAssistant.open && messagesContainer && (_count > 0 || _len > 0)) {
+			const el = messagesContainer;
+			requestAnimationFrame(() => {
+				el.scrollTop = el.scrollHeight;
+			});
+		}
+	});
+
 	const activeScopeCount = $derived(
 		Object.values(ai.privacy).filter(Boolean).length
 	);
@@ -455,17 +468,30 @@
 									<div
 										class="max-w-[96%] rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[var(--fg)]"
 									>
-										<AiMessageRenderer content={msg.content} />
-										<div class="mt-2 flex items-center justify-end border-t border-[var(--border)]/50 pt-1.5">
-											<button
-												type="button"
-												onclick={() => void copyReply(msg.id, msg.content)}
-												class="text-muted hover:text-fg inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition hover:bg-[var(--surface-2)]"
+										{#if msg.content}
+											<AiMessageRenderer content={msg.content} />
+										{/if}
+										{#if msg.streaming}
+											<span
+												class="mt-1 inline-flex items-center gap-1.5 text-[11px] text-[var(--muted)]"
 											>
-												<Icon name={copiedMsgId === msg.id ? 'check' : 'copy'} size={11} class={copiedMsgId === msg.id ? 'text-emerald-400' : ''} />
-												{copiedMsgId === msg.id ? t('ai.copied') : t('ai.copy')}
-											</button>
-										</div>
+												<span class="inline-block h-3 w-1.5 animate-pulse rounded-xs bg-[var(--accent)]"></span>
+												{#if !msg.content}
+													<span>Thinking…</span>
+												{/if}
+											</span>
+										{:else}
+											<div class="mt-2 flex items-center justify-end border-t border-[var(--border)]/50 pt-1.5">
+												<button
+													type="button"
+													onclick={() => void copyReply(msg.id, msg.content)}
+													class="text-muted hover:text-fg inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition hover:bg-[var(--surface-2)]"
+												>
+													<Icon name={copiedMsgId === msg.id ? 'check' : 'copy'} size={11} class={copiedMsgId === msg.id ? 'text-emerald-400' : ''} />
+													{copiedMsgId === msg.id ? t('ai.copied') : t('ai.copy')}
+												</button>
+											</div>
+										{/if}
 									</div>
 								{/if}
 
@@ -675,7 +701,7 @@
 							</div>
 						{/each}
 
-						{#if aiAssistant.busy}
+						{#if aiAssistant.busy && !aiAssistant.messages.some((m) => m.streaming)}
 							<div class="text-muted flex items-center gap-2 text-xs">
 								<Icon name="loader-2" size={14} class="animate-spin" />
 								{t('ai.thinking')}

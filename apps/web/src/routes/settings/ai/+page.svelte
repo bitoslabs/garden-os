@@ -433,7 +433,9 @@
 							<div class="text-muted truncate text-[11px]">
 								{#if bdgoAi.status === 'connected'}
 									{bdgoAi.models.length} models available{bdgoAi.balanceUnits !== null
-										? ` · ${bdgoAi.balanceUnits} credits`
+										? ` · ${Number(bdgoAi.balanceUnits).toLocaleString()} credits`
+										: ''}{bdgoAi.freeTier && typeof bdgoAi.freeTier.remaining === 'number'
+										? ` · ${bdgoAi.freeTier.remaining}/${bdgoAi.freeTier.limit ?? 2} free today`
 										: ''}
 								{:else if bdgoAi.lastError}
 									{bdgoAi.lastError}

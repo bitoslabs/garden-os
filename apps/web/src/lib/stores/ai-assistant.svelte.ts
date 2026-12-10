@@ -86,6 +86,7 @@ export interface AiChatMessage {
 	content: string;
 	createdAt: string;
 	source?: 'bdgo' | 'custom' | 'local-offline';
+	streaming?: boolean;
 	attachments?: AiAttachment[];
 	toolTraces?: AiToolTrace[];
 	proposals?: AiProposal[];
@@ -1362,13 +1363,46 @@ class AiAssistantStore {
 			} else if (aiCfg.mode === 'bdgo') {
 				const base = aiCfg.bdgo.baseUrl.trim().replace(/\/+$/, '');
 				if (base) {
+					const streamId = makeId('msg');
+					const streamMsg: AiChatMessage = {
+						id: streamId,
+						role: 'assistant',
+						content: '',
+						createdAt: new Date().toISOString(),
+						source: 'bdgo',
+						streaming: true,
+						toolTraces: scoped.traces
+					};
+					this.messages = [...this.messages, streamMsg];
+
 					try {
-						content = await this.callBdgo(fullContext);
-						source = 'bdgo';
+						content = await this.callBdgo(fullContext, (_delta, fullText) => {
+							this.messages = this.messages.map((m) =>
+								m.id === streamId ? { ...m, content: fullText } : m
+							);
+						});
+						this.messages = this.messages.map((m) =>
+							m.id === streamId
+								? { ...m, content, streaming: false, proposals }
+								: m
+						);
+						return;
 					} catch (err) {
 						const reason =
 							err instanceof Error ? err.message : 'bdgo-ai-service unreachable';
-						content = buildLocalOfflineReply(prompt, scoped, proposal, undefined, reason);
+						const fallback = buildLocalOfflineReply(prompt, scoped, proposal, undefined, reason);
+						this.messages = this.messages.map((m) =>
+							m.id === streamId
+								? {
+										...m,
+										content: fallback,
+										source: 'local-offline',
+										streaming: false,
+										proposals
+									}
+								: m
+						);
+						return;
 					}
 				} else {
 					content = buildLocalOfflineReply(prompt, scoped, proposal);
@@ -1418,23 +1452,29 @@ class AiAssistantStore {
 		}
 	}
 
-	private async callBdgo(contextText: string): Promise<string> {
+	private async callBdgo(
+		contextText: string,
+		onDelta?: (delta: string, fullText: string) => void
+	): Promise<string> {
 		// Standard rule: NEVER include role: 'system' in bdgo messages array.
-		const chatMessages: BdgoChatMessage[] = this.messages.slice(-8).map((m) => {
-			const images = (m.attachments ?? []).filter((a) => a.kind === 'image' && a.dataUrl);
-			if (m.role === 'user' && images.length > 0) {
-				const parts: BdgoContentPart[] = [
-					{ type: 'text', text: m.content },
-					...images.map((img) => ({
-						type: 'image' as const,
-						imageUrl: img.dataUrl!,
-						mimeType: img.mimeType
-					}))
-				];
-				return { role: 'user', content: parts };
-			}
-			return { role: m.role, content: m.content };
-		});
+		const chatMessages: BdgoChatMessage[] = this.messages
+			.filter((m) => !m.streaming && m.content.trim().length > 0)
+			.slice(-8)
+			.map((m) => {
+				const images = (m.attachments ?? []).filter((a) => a.kind === 'image' && a.dataUrl);
+				if (m.role === 'user' && images.length > 0) {
+					const parts: BdgoContentPart[] = [
+						{ type: 'text', text: m.content },
+						...images.map((img) => ({
+							type: 'image' as const,
+							imageUrl: img.dataUrl!,
+							mimeType: img.mimeType
+						}))
+					];
+					return { role: 'user', content: parts };
+				}
+				return { role: m.role, content: m.content };
+			});
 
 		const formattedContext =
 			'Format replies cleanly with Markdown headings, tables, checklists (- [ ]), and optional ```chart JSON blocks ({"type":"bar"|"line"|"donut","title":"...","unit":"...","data":[{"label":"...","value":10}]}).\n\n' +
@@ -1442,7 +1482,8 @@ class AiAssistantStore {
 
 		return await bdgoAi.chat({
 			context: formattedContext,
-			messages: chatMessages
+			messages: chatMessages,
+			onDelta
 		});
 	}
 

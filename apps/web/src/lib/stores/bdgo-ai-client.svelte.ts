@@ -43,10 +43,28 @@ export interface BdgoCreditPack {
 	label?: string;
 	name?: string;
 	credits: string;
-	priceSats?: string | number;
-	priceLak?: string | number;
-	priceThb?: string | number;
-	bonusCredits?: string;
+	prices?: {
+		SAT?: string;
+		LAK?: string;
+		THB?: string;
+	};
+}
+
+export interface BdgoPaymentMethods {
+	rails: ('lightning' | 'bank_qr')[];
+	lightning: {
+		enabled: boolean;
+		provider?: string;
+		currency?: string;
+	};
+	bankQr: {
+		enabled: boolean;
+		currencies: ('LAK' | 'THB')[];
+		schemes?: {
+			LAK?: 'laoqr' | 'mock' | null;
+			THB?: 'promptpay' | 'mock' | null;
+		};
+	};
 }
 
 export interface BdgoFxRates {
@@ -61,11 +79,13 @@ export interface BdgoFxRates {
 export interface BdgoPaymentOrder {
 	id: string;
 	rail: 'lightning' | 'bank_qr' | string;
+	provider?: string;
 	status: 'pending' | 'paid' | 'expired' | 'failed' | 'manual_review' | string;
 	currency: string;
 	amountMinor: string;
-	credits: string;
+	creditsToGrant: string;
 	externalRef?: string | null;
+	qrOrInvoice?: string | null;
 	expiresAt?: string | null;
 	paidAt?: string | null;
 	createdAt?: string | null;
@@ -145,6 +165,7 @@ class BdgoAiClient {
 	balanceUnits = $state<string | null>(null);
 	freeTier = $state<BdgoFreeTierInfo | null>(null);
 	packs = $state<BdgoCreditPack[]>([]);
+	paymentMethods = $state<BdgoPaymentMethods | null>(null);
 	fxRates = $state<BdgoFxRates | null>(null);
 	orders = $state<BdgoPaymentOrder[]>([]);
 	ledger = $state<BdgoLedgerEntry[]>([]);
@@ -281,8 +302,18 @@ class BdgoAiClient {
 			cache: 'no-store'
 		});
 		if (!verifyRes.ok) throw new Error(`Auth verify failed (HTTP ${verifyRes.status})`);
-		const tokens = parseTokens(await verifyRes.json());
+		const verifyPayload = (await verifyRes.json()) as Record<string, unknown>;
+		const tokens = parseTokens(verifyPayload);
 		if (!tokens) throw new Error('Invalid tokens returned by bdgo-ai-service');
+
+		// Capture initial balance & daily freeTier returned directly by /v1/auth/verify
+		const userObj = verifyPayload.user as Record<string, unknown> | undefined;
+		if (userObj) {
+			if (userObj.balanceUnits !== undefined) this.balanceUnits = String(userObj.balanceUnits);
+			if (userObj.freeTier && typeof userObj.freeTier === 'object') {
+				this.freeTier = userObj.freeTier as BdgoFreeTierInfo;
+			}
+		}
 
 		const next: BdgoSession = { ...tokens, pubkey: pubkey.toLowerCase() };
 		this.saveSession(next);
@@ -425,8 +456,29 @@ class BdgoAiClient {
 		return this.balanceUnits;
 	}
 
-	/** Fetch available credit packs & live FX rates from /v1/billing/packs. */
-	async fetchPacks(): Promise<{ packs: BdgoCreditPack[]; fx: BdgoFxRates | null }> {
+	/** Fetch enabled payment rails & currencies from /v1/billing/payment-methods. */
+	async fetchPaymentMethods(): Promise<BdgoPaymentMethods | null> {
+		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
+		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');
+		const sess = await this.ensureSession();
+		const res = await fetch(`${baseUrl}/v1/billing/payment-methods`, {
+			method: 'GET',
+			headers: this.headers(sess.accessToken),
+			credentials: 'omit',
+			cache: 'no-store'
+		});
+		if (!res.ok) return this.paymentMethods;
+		const data = (await res.json()) as { paymentMethods?: BdgoPaymentMethods };
+		if (data.paymentMethods) this.paymentMethods = data.paymentMethods;
+		return this.paymentMethods;
+	}
+
+	/** Fetch available credit packs, enabled payment methods & live FX rates from /v1/billing/packs. */
+	async fetchPacks(): Promise<{
+		packs: BdgoCreditPack[];
+		paymentMethods: BdgoPaymentMethods | null;
+		fx: BdgoFxRates | null;
+	}> {
 		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
 		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');
 		const sess = await this.ensureSession();
@@ -437,10 +489,15 @@ class BdgoAiClient {
 			cache: 'no-store'
 		});
 		if (!res.ok) throw new Error(`Failed to load credit packs (HTTP ${res.status})`);
-		const data = (await res.json()) as { packs?: BdgoCreditPack[]; fx?: BdgoFxRates };
+		const data = (await res.json()) as {
+			packs?: BdgoCreditPack[];
+			paymentMethods?: BdgoPaymentMethods;
+			fx?: BdgoFxRates;
+		};
 		if (Array.isArray(data.packs)) this.packs = data.packs;
+		if (data.paymentMethods) this.paymentMethods = data.paymentMethods;
 		if (data.fx) this.fxRates = data.fx;
-		return { packs: this.packs, fx: this.fxRates };
+		return { packs: this.packs, paymentMethods: this.paymentMethods, fx: this.fxRates };
 	}
 
 	/** Create a Bitcoin Lightning top-up order (BOLT11 invoice). */
@@ -592,10 +649,11 @@ class BdgoAiClient {
 		return String(data?.text ?? data?.transcript ?? '').trim();
 	}
 
-	/** Call /v1/ai/chat with SSE stream parsing (and JSON fallback). */
+	/** Call /v1/ai/chat with live SSE token streaming (and JSON fallback). */
 	async chat(params: {
 		context: string;
 		messages: BdgoChatMessage[];
+		onDelta?: (delta: string, fullText: string) => void;
 	}): Promise<string> {
 		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
 		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');
@@ -627,10 +685,29 @@ class BdgoAiClient {
 			throw new Error('bdgo-ai-service session expired');
 		}
 		if (res.status === 402) {
-			throw new Error('Insufficient AI credits (HTTP 402) — click Top Up to add credits.');
+			this.openTopup();
+			throw new Error('Daily free requests used — add AI credits to continue (HTTP 402).');
 		}
 		if (!res.ok) {
 			throw new Error(`bdgo-ai-service HTTP ${res.status}`);
+		}
+
+		// Sync free-tier response headers if present
+		const ftLimit = res.headers.get('x-ai-free-tier-limit');
+		const ftRem = res.headers.get('x-ai-free-tier-remaining');
+		const ftReset = res.headers.get('x-ai-free-tier-resets-at');
+		if (ftLimit !== null && ftRem !== null) {
+			const limitNum = Number(ftLimit);
+			const remNum = Number(ftRem);
+			this.freeTier = {
+				limit: Number.isFinite(limitNum) ? limitNum : undefined,
+				remaining: Number.isFinite(remNum) ? remNum : undefined,
+				used:
+					Number.isFinite(limitNum) && Number.isFinite(remNum)
+						? Math.max(0, limitNum - remNum)
+						: undefined,
+				resetsAt: ftReset ?? this.freeTier?.resetsAt
+			};
 		}
 
 		this.status = 'connected';
@@ -669,6 +746,14 @@ class BdgoAiClient {
 											? parsed.delta
 											: '';
 								fullText += chunk;
+								if (chunk) params.onDelta?.(chunk, fullText);
+							} else if (eventName === 'usage') {
+								if (parsed.balanceUnits !== undefined) {
+									this.balanceUnits = String(parsed.balanceUnits);
+								}
+								if (parsed.freeTier && typeof parsed.freeTier === 'object') {
+									this.freeTier = parsed.freeTier as BdgoFreeTierInfo;
+								}
 							} else if (eventName === 'error') {
 								throw new Error(String(parsed.message ?? 'AI stream error'));
 							}
@@ -680,17 +765,21 @@ class BdgoAiClient {
 				}
 			}
 
+			void this.refreshBalance().catch(() => undefined);
 			return fullText.trim() || 'Received response from GardenOS AI.';
 		}
 
 		const data = (await res.json()) as Record<string, unknown>;
 		const choices = data?.choices as Array<{ message?: { content?: string } }> | undefined;
-		return String(
+		const reply = String(
 			data?.reply ??
 				data?.content ??
 				choices?.[0]?.message?.content ??
 				'Received response from GardenOS AI.'
 		);
+		if (reply) params.onDelta?.(reply, reply);
+		void this.refreshBalance().catch(() => undefined);
+		return reply;
 	}
 }
 

@@ -29,7 +29,60 @@
 
 	const qr = $derived(activeQrPayload ? encodeQrMatrix(activeQrPayload) : null);
 
-	// Load packs, balance & recent orders whenever modal opens
+	interface RailOption {
+		id: PayRail;
+		label: string;
+		sub?: string;
+		icon: string;
+		iconClass: string;
+	}
+
+	/** Dynamically resolved payment rails from GET /v1/billing/payment-methods & /packs */
+	const availableRails = $derived.by<RailOption[]>(() => {
+		const pm = bdgoAi.paymentMethods;
+		if (!pm) return [];
+		const list: RailOption[] = [];
+		if (pm.lightning?.enabled) {
+			list.push({
+				id: 'lightning',
+				label: 'Lightning',
+				sub: pm.lightning.provider ? `${pm.lightning.provider} · sats` : 'sats',
+				icon: 'zap',
+				iconClass: 'text-amber-400'
+			});
+		}
+		if (pm.bankQr?.enabled) {
+			const currencies = pm.bankQr.currencies ?? [];
+			if (currencies.includes('LAK')) {
+				list.push({
+					id: 'lak',
+					label: 'LaoQR (LAK)',
+					sub: pm.bankQr.schemes?.LAK === 'mock' ? 'test mode' : 'BCEL / LaoQR',
+					icon: 'qr-code',
+					iconClass: 'text-[var(--accent)]'
+				});
+			}
+			if (currencies.includes('THB')) {
+				list.push({
+					id: 'thb',
+					label: 'PromptPay (THB)',
+					sub: pm.bankQr.schemes?.THB === 'mock' ? 'test mode' : 'Thai QR',
+					icon: 'qr-code',
+					iconClass: 'text-sky-400'
+				});
+			}
+		}
+		return list;
+	});
+
+	// Keep selected rail synced to an actually enabled server rail
+	$effect(() => {
+		if (availableRails.length > 0 && !availableRails.some((r) => r.id === rail)) {
+			rail = availableRails[0].id;
+		}
+	});
+
+	// Load packs, payment methods, balance & recent orders whenever modal opens
 	$effect(() => {
 		if (!bdgoAi.topupOpen) return;
 		untrack(() => {
@@ -38,6 +91,7 @@
 			loadingPacks = true;
 			void Promise.allSettled([
 				bdgoAi.refreshBalance(),
+				bdgoAi.fetchPaymentMethods(),
 				bdgoAi.fetchPacks(),
 				bdgoAi.fetchOrders()
 			]).finally(() => {
@@ -60,7 +114,9 @@
 				.then((updated) => {
 					activeOrder = updated;
 					if (updated.status === 'paid') {
-						ui.toast({ title: `Payment received! +${updated.credits} AI credits added.` });
+						ui.toast({
+							title: `Payment received! +${formatUnits(updated.creditsToGrant)} AI credits added.`
+						});
 						void bdgoAi.fetchOrders();
 					}
 				})
@@ -74,6 +130,29 @@
 	function formatUnits(v: string | number | undefined): string {
 		const n = Number(v ?? 0);
 		return Number.isFinite(n) ? n.toLocaleString() : String(v ?? '0');
+	}
+
+	function formatPackPrice(pack: (typeof bdgoAi.packs)[number], activeRail: PayRail): string {
+		if (!pack.prices) return '';
+		if (activeRail === 'lightning' && pack.prices.SAT) {
+			return `${formatUnits(pack.prices.SAT)} sats`;
+		}
+		if (activeRail === 'lak' && pack.prices.LAK) {
+			return `${formatUnits(pack.prices.LAK)} LAK`;
+		}
+		if (activeRail === 'thb' && pack.prices.THB) {
+			return `${formatUnits(pack.prices.THB)} THB`;
+		}
+		return '';
+	}
+
+	function formatResetLocal(iso?: string): string {
+		if (!iso) return '';
+		try {
+			return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+		} catch {
+			return '';
+		}
 	}
 
 	async function startTopup() {
@@ -118,7 +197,7 @@
 			const updated = await bdgoAi.checkOrder(activeOrder.id);
 			activeOrder = updated;
 			if (updated.status === 'paid') {
-				ui.toast({ title: `Paid! +${updated.credits} AI credits added.` });
+				ui.toast({ title: `Paid! +${formatUnits(updated.creditsToGrant)} AI credits added.` });
 				void bdgoAi.fetchOrders();
 			} else {
 				ui.toast({ title: `Order status: ${updated.status}` });
@@ -207,11 +286,25 @@
 				</div>
 			</div>
 			{#if bdgoAi.freeTier && typeof bdgoAi.freeTier.remaining === 'number'}
-				<span
-					class="rounded-full bg-[var(--accent-dim)] px-2.5 py-1 text-[11px] font-semibold text-[var(--accent)]"
-				>
-					{bdgoAi.freeTier.remaining} free requests left today
-				</span>
+				<div class="text-right">
+					<span
+						class="inline-block rounded-full px-2.5 py-1 text-[11px] font-semibold {bdgoAi.freeTier
+							.remaining > 0
+							? 'bg-[var(--accent-dim)] text-[var(--accent)]'
+							: 'bg-amber-500/15 text-amber-500'}"
+					>
+						{#if bdgoAi.freeTier.remaining > 0}
+							Free today: {bdgoAi.freeTier.remaining}/{bdgoAi.freeTier.limit ?? 2}
+						{:else}
+							Free quota used
+						{/if}
+					</span>
+					{#if bdgoAi.freeTier.resetsAt}
+						<div class="text-muted mt-0.5 text-[10px]">
+							Resets at {formatResetLocal(bdgoAi.freeTier.resetsAt)}
+						</div>
+					{/if}
+				</div>
 			{/if}
 		</div>
 
@@ -234,7 +327,9 @@
 								: `Bank QR (${activeOrder.currency})`}
 						</div>
 						<div class="text-muted text-[11px]">
-							+{formatUnits(activeOrder.credits)} credits • {formatUnits(activeOrder.amountMinor)}
+							+{formatUnits(activeOrder.creditsToGrant)} credits • {formatUnits(
+								activeOrder.amountMinor
+							)}
 							{activeOrder.currency}
 						</div>
 					</div>
@@ -257,7 +352,7 @@
 						<Icon name="check-circle-2" size={28} class="text-emerald-500" />
 						<div class="text-sm font-bold text-emerald-500">Payment Confirmed</div>
 						<p class="text-muted text-xs">
-							+{formatUnits(activeOrder.credits)} credits have been added to your account.
+							+{formatUnits(activeOrder.creditsToGrant)} credits have been added to your account.
 						</p>
 						<button
 							type="button"
@@ -373,46 +468,47 @@
 				{/if}
 			</div>
 		{:else}
-			<!-- Step 1: Payment Rail Picker -->
+			<!-- Step 1: Dynamic Payment Rail Picker (driven by /v1/billing/payment-methods) -->
 			<div class="space-y-2">
 				<div class="text-muted text-[10px] font-semibold tracking-wider uppercase">
 					1. Payment Method
 				</div>
-				<div class="grid grid-cols-3 gap-2">
-					<button
-						type="button"
-						onclick={() => (rail = 'lightning')}
-						class="flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-semibold transition {rail ===
-						'lightning'
-							? 'border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--fg)]'
-							: 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-2)]'}"
+				{#if loadingPacks && availableRails.length === 0}
+					<div class="text-muted py-2 text-center text-xs">Loading available payment methods…</div>
+				{:else if availableRails.length === 0}
+					<div
+						class="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-500"
 					>
-						<Icon name="zap" size={15} class="text-amber-400" />
-						<span>Lightning</span>
-					</button>
-					<button
-						type="button"
-						onclick={() => (rail = 'lak')}
-						class="flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-semibold transition {rail ===
-						'lak'
-							? 'border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--fg)]'
-							: 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-2)]'}"
+						No payment methods are currently enabled on this <code class="text-[11px]"
+							>bdgo-ai-service</code
+						> server.
+					</div>
+				{:else}
+					<div
+						class="grid gap-2 {availableRails.length === 1
+							? 'grid-cols-1'
+							: availableRails.length === 2
+								? 'grid-cols-2'
+								: 'grid-cols-3'}"
 					>
-						<Icon name="qr-code" size={15} class="text-[var(--accent)]" />
-						<span>LaoQR (LAK)</span>
-					</button>
-					<button
-						type="button"
-						onclick={() => (rail = 'thb')}
-						class="flex flex-col items-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-semibold transition {rail ===
-						'thb'
-							? 'border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--fg)]'
-							: 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-2)]'}"
-					>
-						<Icon name="qr-code" size={15} class="text-sky-400" />
-						<span>PromptPay (THB)</span>
-					</button>
-				</div>
+						{#each availableRails as opt (opt.id)}
+							<button
+								type="button"
+								onclick={() => (rail = opt.id)}
+								class="flex flex-col items-center gap-0.5 rounded-xl border px-2 py-2.5 text-xs font-semibold transition {rail ===
+								opt.id
+									? 'border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--fg)]'
+									: 'border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-2)]'}"
+							>
+								<Icon name={opt.icon} size={15} class={opt.iconClass} />
+								<span>{opt.label}</span>
+								{#if opt.sub}
+									<span class="text-muted text-[10px] font-normal">{opt.sub}</span>
+								{/if}
+							</button>
+						{/each}
+					</div>
+				{/if}
 			</div>
 
 			<!-- Step 2: Credit Packs -->
@@ -442,6 +538,11 @@
 								<span class="text-accent text-sm font-bold">
 									{formatUnits(pack.credits)} <span class="text-[10px] font-normal">credits</span>
 								</span>
+								{#if formatPackPrice(pack, rail)}
+									<span class="text-muted text-[11px] font-medium">
+										{formatPackPrice(pack, rail)}
+									</span>
+								{/if}
 							</button>
 						{/each}
 					</div>
@@ -469,7 +570,9 @@
 			<button
 				type="button"
 				onclick={startTopup}
-				disabled={creating || (!selectedPackId && !customAmount.trim())}
+				disabled={creating ||
+					availableRails.length === 0 ||
+					(!selectedPackId && !customAmount.trim())}
 				class="btn-accent flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-semibold disabled:opacity-50"
 			>
 				<Icon name={rail === 'lightning' ? 'zap' : 'qr-code'} size={14} />
@@ -493,7 +596,7 @@
 							class="flex items-center justify-between gap-2 rounded-lg bg-[var(--surface-2)]/60 px-2.5 py-1.5 text-[11px]"
 						>
 							<span class="truncate font-medium text-[var(--fg)]">
-								+{formatUnits(ord.credits)} credits ({ord.rail})
+								+{formatUnits(ord.creditsToGrant)} credits ({ord.rail})
 							</span>
 							<span
 								class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize {ord.status ===
