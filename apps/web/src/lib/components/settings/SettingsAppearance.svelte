@@ -49,23 +49,28 @@
 			icon: 'layout-grid'
 		},
 		{
-			value: 'liquid-glass',
-			label: 'Liquid Glass',
-			desc: 'Refracting glass + specular rim glow',
+			value: 'frosted-matte',
+			label: 'Frosted Matte',
+			desc: 'Soft matte mist, no glass shine',
 			badge: 'New',
-			icon: 'sparkles'
+			icon: 'cloud'
 		},
 		{
 			value: 'frosted',
 			label: 'Frosted Glass',
-			desc: 'Calm matte glassmorphism',
+			desc: 'Calm translucent matte blur',
 			icon: 'layers'
+		},
+		{
+			value: 'liquid-glass',
+			label: 'Liquid Glass',
+			desc: 'Refracting glass + specular rim',
+			icon: 'sparkles'
 		},
 		{
 			value: 'morphism',
 			label: 'Soft Morphism',
 			desc: 'Tactile extruded soft UI',
-			badge: 'New',
 			icon: 'box'
 		},
 		{
@@ -170,15 +175,15 @@
 			</div>
 		</GlassCard>
 
-		<!-- Surface / Theme Style (Classic | Liquid Glass | Frosted | High Contrast) with mini visual previews -->
+		<!-- Surface / Theme Style (6 styles in a balanced 3x2 gallery with live visual previews) -->
 		<GlassCard class="p-5">
 			<div class="mb-3 flex items-center justify-between gap-2">
 				<div class="text-muted text-xs font-semibold tracking-wider uppercase">Theme Style</div>
 				<span class="text-muted-2 text-xs font-medium capitalize">
-					{(settings.state.appearance.surfaceStyle ?? 'classic').replace('-', ' ')}
+					{(settings.state.appearance.surfaceStyle ?? 'classic').replaceAll('-', ' ')}
 				</span>
 			</div>
-			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
 				{#each surfaceOptions as opt (opt.value)}
 					{@const active = (settings.state.appearance.surfaceStyle ?? 'classic') === opt.value}
 					<button
@@ -195,11 +200,13 @@
 								? 'bg-gradient-to-br from-emerald-400/50 via-sky-400/40 to-amber-400/50'
 								: opt.value === 'frosted'
 									? 'bg-gradient-to-br from-emerald-400/25 via-sky-400/20 to-amber-300/25'
-									: opt.value === 'morphism'
-										? 'bg-[#e7ede4] dark:bg-[#111712]'
-										: opt.value === 'high-contrast'
-											? 'bg-[var(--bg)]'
-											: 'bg-[var(--bg-2)]'}"
+									: opt.value === 'frosted-matte'
+										? 'bg-[#e8eee6] dark:bg-[#111712]'
+										: opt.value === 'morphism'
+											? 'bg-[#e7ede4] dark:bg-[#111712]'
+											: opt.value === 'high-contrast'
+												? 'bg-[var(--bg)]'
+												: 'bg-[var(--bg-2)]'}"
 						>
 							<div
 								class="flex h-8 w-20 items-center justify-between rounded-lg px-2 {opt.value ===
@@ -207,11 +214,13 @@
 									? 'border border-white/70 bg-white/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_4px_12px_rgba(0,0,0,0.12)] backdrop-blur-md'
 									: opt.value === 'frosted'
 										? 'border border-white/60 bg-white/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-md dark:border-white/15 dark:bg-black/45'
-										: opt.value === 'morphism'
-											? 'bg-[#ecf1e9] shadow-[4px_4px_8px_rgba(18,30,14,0.12),-4px_-4px_8px_rgba(255,255,255,0.9)] dark:bg-[#111712] dark:shadow-[4px_4px_8px_rgba(0,0,0,0.6),-3px_-3px_7px_rgba(255,255,255,0.05)]'
-											: opt.value === 'high-contrast'
-												? 'border-2 border-[var(--fg)] bg-[var(--panel)]'
-												: 'border border-[var(--border)] bg-[var(--panel)] shadow-xs'}"
+										: opt.value === 'frosted-matte'
+											? 'border border-black/10 bg-[#f7faf6] shadow-[0_3px_10px_rgba(20,30,16,0.06)] dark:border-white/10 dark:bg-[#182019]'
+											: opt.value === 'morphism'
+												? 'bg-[#ecf1e9] shadow-[4px_4px_8px_rgba(18,30,14,0.12),-4px_-4px_8px_rgba(255,255,255,0.9)] dark:bg-[#111712] dark:shadow-[4px_4px_8px_rgba(0,0,0,0.6),-3px_-3px_7px_rgba(255,255,255,0.05)]'
+												: opt.value === 'high-contrast'
+													? 'border-2 border-[var(--fg)] bg-[var(--panel)]'
+													: 'border border-[var(--border)] bg-[var(--panel)] shadow-xs'}"
 							>
 								<span class="h-2 w-7 rounded-full bg-[var(--fg)]/30"></span>
 								<span class="h-3 w-3 rounded-full bg-[var(--accent)]"></span>
