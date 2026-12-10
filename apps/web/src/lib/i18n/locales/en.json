@@ -1197,6 +1197,12 @@
 		"messagesCount": "{count} messages",
 		"deleteSession": "Delete conversation",
 		"promptHistory": "Recent prompts",
-		"clearHistory": "Clear"
+		"clearHistory": "Clear",
+		"searchSessions": "Search conversations",
+		"noSearchResults": "No matching conversations.",
+		"renameSession": "Rename conversation",
+		"pinSession": "Pin conversation",
+		"unpinSession": "Unpin conversation",
+		"exportChat": "Export conversation"
 	}
 }

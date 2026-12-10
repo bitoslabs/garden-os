@@ -104,6 +104,8 @@ export interface AiSessionSummary {
 	createdAt: string;
 	updatedAt: string;
 	messageCount: number;
+	pinned?: boolean;
+	customTitle?: boolean;
 }
 
 interface AiSessionRecord extends AiSessionSummary {
@@ -1230,14 +1232,24 @@ class AiAssistantStore {
 				title: this.titleFromPrompt(prompt),
 				createdAt: now,
 				updatedAt: now,
-				messageCount: this.messages.length
+				messageCount: this.messages.length,
+				pinned: false
 			},
 			...this.sessions
 		].slice(0, MAX_SESSIONS);
+		this.sortSessions();
 		const valid = new Set(this.sessions.map((s) => s.id));
 		for (const key of this.sessionMessages.keys()) {
 			if (!valid.has(key)) this.sessionMessages.delete(key);
 		}
+	}
+
+	private sortSessions() {
+		this.sessions = [...this.sessions].sort((a, b) => {
+			const pinDiff = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned));
+			if (pinDiff !== 0) return pinDiff;
+			return b.updatedAt.localeCompare(a.updatedAt);
+		});
 	}
 
 	private snapshotActiveSession() {
@@ -1245,7 +1257,10 @@ class AiAssistantStore {
 		const index = this.sessions.findIndex((s) => s.id === this.activeSessionId);
 		if (index === -1) return;
 		const firstUser = this.messages.find((m) => m.role === 'user' && m.content.trim());
-		const title = firstUser ? this.titleFromPrompt(firstUser.content) : this.sessions[index].title;
+		const title =
+			this.sessions[index].customTitle || !firstUser
+				? this.sessions[index].title
+				: this.titleFromPrompt(firstUser.content);
 		this.sessionMessages.set(this.activeSessionId, this.cloneMessages(this.messages));
 		const updated: AiSessionSummary = {
 			...this.sessions[index],
@@ -1253,7 +1268,8 @@ class AiAssistantStore {
 			updatedAt: new Date().toISOString(),
 			messageCount: this.messages.length
 		};
-		this.sessions = [updated, ...this.sessions.filter((s) => s.id !== updated.id)];
+		this.sessions = this.sessions.map((s) => (s.id === updated.id ? updated : s));
+		this.sortSessions();
 	}
 
 	private persistSessions() {
@@ -1318,10 +1334,13 @@ class AiAssistantStore {
 							messageCount:
 								Number.isFinite(record.messageCount) && record.messageCount > 0
 									? record.messageCount
-									: messages.length
+									: messages.length,
+							pinned: Boolean(record.pinned),
+							customTitle: Boolean(record.customTitle)
 						});
 					}
 					this.sessions = summaries.slice(0, MAX_SESSIONS);
+					this.sortSessions();
 					const active =
 						parsed.activeSessionId &&
 						summaries.some((s) => s.id === parsed.activeSessionId)
@@ -1400,6 +1419,21 @@ class AiAssistantStore {
 			this.activeSessionId = null;
 			this.messages = [];
 		}
+		this.persistSessions();
+	}
+
+	renameSession(id: string, title: string) {
+		const nextTitle = title.replace(/\s+/g, ' ').trim();
+		if (!nextTitle) return;
+		this.sessions = this.sessions.map((s) =>
+			s.id === id ? { ...s, title: nextTitle, customTitle: true } : s
+		);
+		this.persistSessions();
+	}
+
+	togglePinSession(id: string) {
+		this.sessions = this.sessions.map((s) => (s.id === id ? { ...s, pinned: !s.pinned } : s));
+		this.sortSessions();
 		this.persistSessions();
 	}
 

@@ -1197,6 +1197,12 @@
 		"messagesCount": "{count} ຂໍ້ຄວາມ",
 		"deleteSession": "ລຶບການສົນທະນາ",
 		"promptHistory": "ຄຳສັ່ງຫຼ້າສຸດ",
-		"clearHistory": "ລຶບ"
+		"clearHistory": "ລຶບ",
+		"searchSessions": "ຄົ້ນຫາການສົນທະນາ",
+		"noSearchResults": "ບໍ່ພົບການສົນທະນາທີ່ກົງກັນ.",
+		"renameSession": "ປ່ຽນຊື່ການສົນທະນາ",
+		"pinSession": "ປັກໝຸດການສົນທະນາ",
+		"unpinSession": "ຖອນການປັກໝຸດ",
+		"exportChat": "ສົ່ງອອກການສົນທະນາ"
 	}
 }

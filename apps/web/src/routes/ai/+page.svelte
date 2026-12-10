@@ -101,6 +101,50 @@
 		aiAssistant.deleteSession(id);
 	}
 
+	function renameSession(id: string, title: string) {
+		aiAssistant.renameSession(id, title);
+	}
+
+	function togglePinSession(id: string) {
+		aiAssistant.togglePinSession(id);
+	}
+
+	function exportChat() {
+		if (aiAssistant.messages.length === 0) return;
+		const session = aiAssistant.sessions.find((s) => s.id === aiAssistant.activeSessionId);
+		const title = session?.title || 'GardenOS AI Conversation';
+		const lines = [`# ${title}`, '', `_Exported ${new Date().toLocaleString()}_`, ''];
+		for (const msg of aiAssistant.messages) {
+			lines.push(msg.role === 'user' ? '## You' : '## GardenOS AI', '');
+			if (msg.attachments?.length) {
+				lines.push(`Attachments: ${msg.attachments.map((a) => a.name).join(', ')}`, '');
+			}
+			lines.push(msg.content || '', '');
+			for (const proposal of msg.proposals ?? []) {
+				lines.push(
+					`### Proposal · ${proposal.title}`,
+					`- Command: \`${proposal.command}\``,
+					`- Status: ${proposal.status}`,
+					''
+				);
+			}
+		}
+		const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+		const url = URL.createObjectURL(blob);
+		const link = document.createElement('a');
+		link.href = url;
+		link.download = `${
+			title
+				.replace(/[^\w-]+/g, '-')
+				.replace(/^-+|-+$/g, '')
+				.slice(0, 60) || 'ai-conversation'
+		}.md`;
+		document.body.appendChild(link);
+		link.click();
+		link.remove();
+		setTimeout(() => URL.revokeObjectURL(url), 1000);
+	}
+
 	async function copyReply(id: string, text: string) {
 		try {
 			await navigator.clipboard.writeText(text);
@@ -159,6 +203,16 @@
 			</button>
 			<button
 				type="button"
+				onclick={exportChat}
+				disabled={aiAssistant.messages.length === 0}
+				title={t('ai.exportChat')}
+				aria-label={t('ai.exportChat')}
+				class="text-muted hover:text-fg inline-flex h-8 w-8 items-center justify-center rounded-lg transition hover:bg-[var(--surface-2)] disabled:opacity-40"
+			>
+				<Icon name="download" size={15} />
+			</button>
+			<button
+				type="button"
 				onclick={() => {
 					artifactsSheetOpen = !artifactsSheetOpen;
 					sessionsSheetOpen = false;
@@ -208,6 +262,8 @@
 					onSelect={selectSession}
 					onNew={newChat}
 					onDelete={deleteSession}
+					onRename={renameSession}
+					onTogglePin={togglePinSession}
 					class="max-h-[45dvh]"
 				/>
 			</div>
@@ -223,6 +279,8 @@
 					onSelect={selectSession}
 					onNew={newChat}
 					onDelete={deleteSession}
+					onRename={renameSession}
+					onTogglePin={togglePinSession}
 					class="h-full"
 				/>
 			</aside>
