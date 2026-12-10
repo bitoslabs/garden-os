@@ -19,6 +19,7 @@ export const NAV: NavGroup[] = [
 		title: 'navGroups.overview',
 		links: [
 			{ label: 'nav.dashboard', to: '/', icon: 'layout-dashboard' },
+			{ label: 'nav.ai', to: '/ai', icon: 'sparkles' },
 			{ label: 'nav.simulator', to: '/simulator', icon: 'flask-conical', feature: 'simulator' }
 		]
 	},

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { fly, fade } from 'svelte/transition';
 	import Icon from '$lib/components/Icon.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
@@ -91,6 +92,7 @@
 	}
 
 	const aiEnabled = $derived(settings.value.ai.enabled);
+	const onAiPage = $derived(page.url.pathname === '/ai' || page.url.pathname.startsWith('/ai/'));
 </script>
 
 <!-- Unified Floating Liquid Glass Dock: [ + | ✦ Ask AI ] -->
@@ -152,7 +154,7 @@
 				<Icon name={menuOpen ? 'x' : 'plus'} size={17} />
 			</button>
 
-			{#if aiEnabled}
+			{#if aiEnabled && !onAiPage}
 				<span class="mx-0.5 h-5 w-px bg-[var(--border)]"></span>
 				<button
 					type="button"
@@ -163,7 +165,11 @@
 					aria-label={t('ai.copilotTitle')}
 					class="group flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[var(--fg)] transition hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)]"
 				>
-					<Icon name="sparkles" size={14} class="text-accent group-hover:text-[var(--accent-contrast)]" />
+					<Icon
+						name="sparkles"
+						size={14}
+						class="text-accent group-hover:text-[var(--accent-contrast)]"
+					/>
 					<span>{t('ai.askAi')}</span>
 				</button>
 			{/if}

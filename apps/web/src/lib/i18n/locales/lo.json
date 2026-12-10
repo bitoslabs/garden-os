@@ -29,6 +29,7 @@
 	},
 	"nav": {
 		"dashboard": "ໜ້າຫຼັກ",
+		"ai": "ຜູ້ຊ່ວຍ AI",
 		"simulator": "ຈຳລອງຟາມ",
 		"land": "ພື້ນທີ່ ແລະ ໜານ",
 		"crops": "ພືດຜັກ",
@@ -1177,6 +1178,18 @@
 		"closePanel": "ປິດໜ້າຕ່າງ",
 		"stop": "ຢຸດ",
 		"stopGenerating": "ຢຸດການສ້າງຄຳຕອບ",
-		"stopped": "ຢຸດການຕອບຂອງ AI ແລ້ວ"
+		"stopped": "ຢຸດການຕອບຂອງ AI ແລ້ວ",
+		"openFullPage": "ເປີດໜ້າເຕັມ",
+		"artifacts": "ຜົນງານ",
+		"artifactsCount": "{count} ຜົນງານ",
+		"artifactsEmptyTitle": "ຍັງບໍ່ມີຜົນງານ",
+		"artifactsEmptyDesc": "ກຣາຟ, ຕາຕະລາງ ແລະ ຂໍ້ສະເໜີທີ່ AI ສ້າງຈະສະແດງຢູ່ນີ້.",
+		"artifactChart": "ກຣາຟ",
+		"artifactTable": "ຕາຕະລາງ",
+		"artifactProposal": "ຂໍ້ສະເໜີ",
+		"jumpToMessage": "ໄປທີ່ຂໍ້ຄວາມ",
+		"disabledTitle": "AI Copilot ປິດຢູ່",
+		"disabledDesc": "ເປີດຜູ້ຊ່ວຍ ແລະ ເລືອກຜູ້ໃຫ້ບໍລິການໃນການຕັ້ງຄ່າ AI ແລະ ຄວາມເປັນສ່ວນຕົວ.",
+		"enableAi": "ເປີດການຕັ້ງຄ່າ AI"
 	}
 }
