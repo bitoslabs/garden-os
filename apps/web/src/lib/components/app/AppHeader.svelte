@@ -13,6 +13,17 @@
 	import { clickOutside } from '$lib/actions/clickOutside';
 
 	let menuOpen = $state(false);
+	let scrolled = $state(false);
+
+	$effect(() => {
+		if (typeof window === 'undefined') return;
+		const onScroll = () => {
+			scrolled = window.scrollY > 8;
+		};
+		onScroll();
+		window.addEventListener('scroll', onScroll, { passive: true });
+		return () => window.removeEventListener('scroll', onScroll);
+	});
 
 	const currentPath = $derived(page.url.pathname as string);
 	const identity = $derived(settings.state.identity);
@@ -79,8 +90,12 @@
 	}
 </script>
 
-<!-- Full-width floating pill header with uniform h-10 (40px) right-side controls -->
-<header class="sticky top-0 z-20 w-full bg-[var(--bg)]/85 backdrop-blur-md">
+<!-- Full-width transparent floating pill header (soft blur only on mobile when scrolled) -->
+<header
+	class="sticky top-0 z-20 w-full transition-colors duration-200 md:bg-transparent md:backdrop-blur-none {scrolled
+		? 'bg-[var(--bg)]/70 backdrop-blur-md'
+		: 'bg-transparent'}"
+>
 	<div class="flex w-full items-center justify-between gap-3 px-3 py-3 sm:px-5 lg:px-6">
 		<!-- Left: Mobile hamburger + Brand Logo -->
 		<div class="flex items-center gap-2.5">
