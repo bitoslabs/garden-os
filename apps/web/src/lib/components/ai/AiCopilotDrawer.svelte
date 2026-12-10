@@ -18,6 +18,32 @@
 	let jsonOpenPropId = $state<string | null>(null);
 	let copiedMsgId = $state<string | null>(null);
 	let messagesContainer = $state<HTMLDivElement | null>(null);
+	// Track the visual viewport so the mobile sheet and composer stay above the keyboard.
+	let vvTop = $state(0);
+	let vvHeight = $state<number | null>(null);
+
+	$effect(() => {
+		if (typeof window === 'undefined' || !window.visualViewport) return;
+		const vv = window.visualViewport;
+		const update = () => {
+			if (!window.matchMedia('(max-width: 639px)').matches) {
+				vvTop = 0;
+				vvHeight = null;
+				return;
+			}
+			vvTop = Math.round(vv.offsetTop);
+			vvHeight = Math.round(vv.height);
+		};
+		update();
+		vv.addEventListener('resize', update);
+		vv.addEventListener('scroll', update);
+		window.addEventListener('orientationchange', update);
+		return () => {
+			vv.removeEventListener('resize', update);
+			vv.removeEventListener('scroll', update);
+			window.removeEventListener('orientationchange', update);
+		};
+	});
 
 	async function copyReply(id: string, text: string) {
 		try {
@@ -48,6 +74,7 @@
 		const last = aiAssistant.messages[aiAssistant.messages.length - 1];
 		const _len = last?.content?.length ?? 0;
 		const _count = aiAssistant.messages.length;
+		const _vh = vvHeight;
 		if (aiAssistant.open && messagesContainer && (_count > 0 || _len > 0)) {
 			const el = messagesContainer;
 			requestAnimationFrame(() => {
@@ -113,7 +140,8 @@
 		aria-modal="false"
 		aria-label="GardenOS AI Copilot"
 		transition:fly={{ y: 18, duration: 200 }}
-		class="bento-card fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex h-[min(78dvh,620px)] max-h-[calc(100dvh-5.5rem)] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl transition-[max-width] duration-200 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:bg-[color-mix(in_srgb,var(--bg)_80%,transparent)] max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)] max-sm:backdrop-blur-2xl sm:right-5 lg:right-6 lg:bottom-6 {expanded
+		style="--vv-top: {vvTop}px; --vv-height: {vvHeight ? `${vvHeight}px` : '100dvh'}"
+		class="bento-card fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex h-[min(78dvh,620px)] max-h-[calc(100dvh-5.5rem)] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl transition-[max-width] duration-200 max-sm:top-[var(--vv-top,0px)] max-sm:right-0 max-sm:bottom-auto max-sm:left-0 max-sm:h-[var(--vv-height,100dvh)] max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:bg-[color-mix(in_srgb,var(--bg)_80%,transparent)] max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)] max-sm:backdrop-blur-2xl sm:right-5 lg:right-6 lg:bottom-6 {expanded
 			? 'max-w-[560px]'
 			: 'max-w-[400px]'}"
 	>
