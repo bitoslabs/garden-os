@@ -1173,6 +1173,9 @@
 		"compactPanel": "ຫຍໍ້ໜ້າຕ່າງ",
 		"settingsTooltip": "ຕັ້ງຄ່າ AI ແລະ ຄວາມເປັນສ່ວນຕົວ",
 		"clearChat": "ລ້າງການສົນທະນາ",
-		"closePanel": "ປິດໜ້າຕ່າງ"
+		"closePanel": "ປິດໜ້າຕ່າງ",
+		"stop": "ຢຸດ",
+		"stopGenerating": "ຢຸດການສ້າງຄຳຕອບ",
+		"stopped": "ຢຸດການຕອບຂອງ AI ແລ້ວ"
 	}
 }

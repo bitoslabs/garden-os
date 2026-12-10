@@ -1173,6 +1173,9 @@
 		"compactPanel": "Compact panel",
 		"settingsTooltip": "AI & Privacy Settings",
 		"clearChat": "Clear conversation",
-		"closePanel": "Close panel"
+		"closePanel": "Close panel",
+		"stop": "Stop",
+		"stopGenerating": "Stop generating",
+		"stopped": "AI response stopped"
 	}
 }

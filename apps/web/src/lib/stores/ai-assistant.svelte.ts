@@ -8,6 +8,7 @@ import { agronomy } from './agronomy.svelte';
 import { sales } from './sales.svelte';
 import { enterprise } from './enterprise.svelte';
 import { ui } from './ui.svelte';
+import { t } from '$lib/utils/i18n.svelte';
 import type {
 	Task,
 	FinanceRecord,
@@ -1122,6 +1123,7 @@ class AiAssistantStore {
 	busy = $state(false);
 	messages = $state<AiChatMessage[]>([]);
 	auditLog = $state<AiAuditEntry[]>([]);
+	private abortController: AbortController | null = null;
 
 	loadAuditLog() {
 		if (!browser) return;
@@ -1166,6 +1168,28 @@ class AiAssistantStore {
 
 	clearChat() {
 		this.messages = [];
+	}
+
+	/** Cancel the in-flight AI response and keep any partial text. */
+	stop() {
+		if (!this.busy) return;
+		this.abortController?.abort();
+		this.abortController = null;
+		this.messages = this.messages
+			.map((m) => (m.streaming ? { ...m, streaming: false } : m))
+			.filter((m) => m.role !== 'assistant' || m.content.trim().length > 0);
+		this.busy = false;
+		ui.toast({ title: t('ai.stopped') });
+	}
+
+	private finalizeStreamMessage(id: string) {
+		this.messages = this.messages
+			.map((m) => (m.id === id ? { ...m, streaming: false } : m))
+			.filter((m) => m.id !== id || m.content.trim().length > 0);
+	}
+
+	private isAborted(signal: AbortSignal): boolean {
+		return signal.aborted;
 	}
 
 	/** Allow the user to tweak proposal fields inline before clicking Approve & Apply. */
@@ -1341,6 +1365,8 @@ class AiAssistantStore {
 			attachments: hasAttachments ? attachments : undefined
 		};
 		this.messages = [...this.messages, userMsg];
+		const controller = new AbortController();
+		this.abortController = controller;
 		this.busy = true;
 
 		try {
@@ -1376,11 +1402,20 @@ class AiAssistantStore {
 					this.messages = [...this.messages, streamMsg];
 
 					try {
-						content = await this.callBdgo(fullContext, (_delta, fullText) => {
-							this.messages = this.messages.map((m) =>
-								m.id === streamId ? { ...m, content: fullText } : m
-							);
-						});
+						content = await this.callBdgo(
+							fullContext,
+							(_delta, fullText) => {
+								if (controller.signal.aborted) return;
+								this.messages = this.messages.map((m) =>
+									m.id === streamId ? { ...m, content: fullText } : m
+								);
+							},
+							controller.signal
+						);
+						if (controller.signal.aborted) {
+							this.finalizeStreamMessage(streamId);
+							return;
+						}
 						this.messages = this.messages.map((m) =>
 							m.id === streamId
 								? { ...m, content, streaming: false, proposals }
@@ -1388,6 +1423,10 @@ class AiAssistantStore {
 						);
 						return;
 					} catch (err) {
+						if (this.isAborted(controller.signal)) {
+							this.finalizeStreamMessage(streamId);
+							return;
+						}
 						const reason =
 							err instanceof Error ? err.message : 'bdgo-ai-service unreachable';
 						const fallback = buildLocalOfflineReply(prompt, scoped, proposal, undefined, reason);
@@ -1415,9 +1454,15 @@ class AiAssistantStore {
 
 				if (base && (!preset.requiresKey || apiKey)) {
 					try {
-						content = await this.callCustomProvider(base, apiKey, fullContext);
+						content = await this.callCustomProvider(
+							base,
+							apiKey,
+							fullContext,
+							controller.signal
+						);
 						source = 'custom';
 					} catch {
+						if (this.isAborted(controller.signal)) return;
 						content = buildLocalOfflineReply(
 							prompt,
 							scoped,
@@ -1446,15 +1491,20 @@ class AiAssistantStore {
 				toolTraces: scoped.traces,
 				proposals
 			};
+			if (controller.signal.aborted) return;
 			this.messages = [...this.messages, assistantMsg];
 		} finally {
-			this.busy = false;
+			if (this.abortController === controller) {
+				this.abortController = null;
+				this.busy = false;
+			}
 		}
 	}
 
 	private async callBdgo(
 		contextText: string,
-		onDelta?: (delta: string, fullText: string) => void
+		onDelta?: (delta: string, fullText: string) => void,
+		signal?: AbortSignal
 	): Promise<string> {
 		// Standard rule: NEVER include role: 'system' in bdgo messages array.
 		const chatMessages: BdgoChatMessage[] = this.messages
@@ -1483,14 +1533,16 @@ class AiAssistantStore {
 		return await bdgoAi.chat({
 			context: formattedContext,
 			messages: chatMessages,
-			onDelta
+			onDelta,
+			signal
 		});
 	}
 
 	private async callCustomProvider(
 		baseUrl: string,
 		apiKey: string,
-		contextText: string
+		contextText: string,
+		signal?: AbortSignal
 	): Promise<string> {
 		const custom = settings.value.ai.custom;
 		const systemPrompt =
@@ -1535,7 +1587,8 @@ class AiAssistantStore {
 					temperature: custom.temperature ?? 0.3,
 					system: systemPrompt,
 					messages: anthropicMessages
-				})
+				}),
+				signal
 			});
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			const data = await res.json();
@@ -1570,7 +1623,8 @@ class AiAssistantStore {
 				temperature: custom.temperature ?? 0.3,
 				max_tokens: custom.maxOutputTokens || 2048,
 				messages: [{ role: 'system', content: systemPrompt }, ...openAiMessages]
-			})
+			}),
+			signal
 		});
 		if (!res.ok) throw new Error(`HTTP ${res.status}`);
 		const data = await res.json();

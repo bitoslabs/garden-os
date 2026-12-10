@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { fly } from 'svelte/transition';
 	import Icon from '$lib/components/Icon.svelte';
+	import AiSparkleMark from '$lib/components/ai/AiSparkleMark.svelte';
 	import AiMessageRenderer from './AiMessageRenderer.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { CUSTOM_PROVIDER_PRESETS } from '$lib/stores/ai-secrets.svelte';
@@ -304,9 +305,7 @@
 				<div class="border-app border-b px-4 py-3">
 					<div class="flex items-center justify-between gap-2">
 						<div class="flex items-center gap-2.5">
-							<div class="icon-box flex h-8 w-8 items-center justify-center rounded-xl">
-								<Icon name="sparkles" size={16} class="text-accent" />
-							</div>
+							<AiSparkleMark size={32} state={aiAssistant.busy ? 'thinking' : 'idle'} />
 							<div>
 								<h2 class="text-sm font-semibold text-[var(--fg)]">{t('ai.copilotTitle')}</h2>
 								<div class="text-muted text-[11px]">
@@ -465,40 +464,61 @@
 										<div>{msg.content}</div>
 									</div>
 								{:else}
-									<div
-										class="max-w-[96%] rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[var(--fg)]"
-									>
-										{#if msg.content}
-											<AiMessageRenderer content={msg.content} />
-										{/if}
-										{#if msg.streaming}
-											<span
-												class="mt-1 inline-flex items-center gap-1.5 text-[11px] text-[var(--muted)]"
-											>
-												<span class="inline-block h-3 w-1.5 animate-pulse rounded-xs bg-[var(--accent)]"></span>
-												{#if !msg.content}
-													<span>Thinking…</span>
-												{/if}
-											</span>
-										{:else}
-											<div class="mt-2 flex items-center justify-end border-t border-[var(--border)]/50 pt-1.5">
-												<button
-													type="button"
-													onclick={() => void copyReply(msg.id, msg.content)}
-													class="text-muted hover:text-fg inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition hover:bg-[var(--surface-2)]"
+									<div class="flex w-full items-start gap-2">
+										<AiSparkleMark
+											size={26}
+											state={msg.streaming ? 'streaming' : 'idle'}
+											class="mt-0.5"
+										/>
+										<div
+											class="min-w-0 max-w-[calc(100%-2.25rem)] rounded-2xl border px-3.5 py-2.5 text-[var(--fg)] {msg.streaming
+												? 'ai-stream-bubble border-[var(--accent)]/45 bg-[var(--surface)]'
+												: 'border-[var(--border)] bg-[var(--surface)]'}"
+										>
+											{#if msg.content}
+												<AiMessageRenderer content={msg.content} />
+											{/if}
+											{#if msg.streaming}
+												<span
+													class="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-[var(--muted)]"
 												>
-													<Icon name={copiedMsgId === msg.id ? 'check' : 'copy'} size={11} class={copiedMsgId === msg.id ? 'text-emerald-400' : ''} />
-													{copiedMsgId === msg.id ? t('ai.copied') : t('ai.copy')}
-												</button>
-											</div>
-										{/if}
+													{#if msg.content}
+														<span class="ai-stream-caret"></span>
+													{:else}
+														<span class="ai-typing-dots" aria-hidden="true">
+															<span></span><span></span><span></span>
+														</span>
+														<span>{t('ai.thinking')}</span>
+													{/if}
+													<button
+														type="button"
+														onclick={() => aiAssistant.stop()}
+														class="ml-1 inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--fg)] transition hover:border-red-500/50 hover:text-red-400"
+													>
+														<Icon name="square" size={9} class="fill-current" />
+														{t('ai.stop')}
+													</button>
+												</span>
+											{:else}
+												<div class="mt-2 flex items-center justify-end border-t border-[var(--border)]/50 pt-1.5">
+													<button
+														type="button"
+														onclick={() => void copyReply(msg.id, msg.content)}
+														class="text-muted hover:text-fg inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition hover:bg-[var(--surface-2)]"
+													>
+														<Icon name={copiedMsgId === msg.id ? 'check' : 'copy'} size={11} class={copiedMsgId === msg.id ? 'text-emerald-400' : ''} />
+														{copiedMsgId === msg.id ? t('ai.copied') : t('ai.copy')}
+													</button>
+												</div>
+											{/if}
+										</div>
 									</div>
 								{/if}
 
 								<!-- Optional Tool Call Details -->
 								{#if msg.role === 'assistant' && ai.safety.showToolCallDetails && msg.toolTraces?.length}
 									<div
-										class="mt-1.5 w-full max-w-[92%] rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-2.5 text-[11px]"
+										class="mt-1.5 ml-[34px] max-w-[calc(100%-2.25rem)] rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-2.5 text-[11px]"
 									>
 										<div class="text-muted mb-1 font-semibold">Local Tools Used</div>
 										<ul class="space-y-0.5 text-[var(--muted)]">
@@ -514,7 +534,7 @@
 
 								<!-- Human-in-the-Loop Proposal Confirmation Cards -->
 								{#if msg.role === 'assistant' && msg.proposals?.length}
-									<div class="mt-2 w-full max-w-[96%] space-y-2">
+									<div class="mt-2 ml-[34px] max-w-[calc(100%-2.25rem)] space-y-2">
 										{#each msg.proposals as prop (prop.id)}
 											<div
 												class="rounded-2xl border p-3.5 text-xs {prop.status === 'approved'
@@ -703,8 +723,19 @@
 
 						{#if aiAssistant.busy && !aiAssistant.messages.some((m) => m.streaming)}
 							<div class="text-muted flex items-center gap-2 text-xs">
-								<Icon name="loader-2" size={14} class="animate-spin" />
+								<AiSparkleMark size={24} state="thinking" />
+								<span class="ai-typing-dots" aria-hidden="true">
+									<span></span><span></span><span></span>
+								</span>
 								{t('ai.thinking')}
+								<button
+									type="button"
+									onclick={() => aiAssistant.stop()}
+									class="inline-flex items-center gap-1 rounded-full border border-[var(--border)] px-2 py-0.5 text-[10px] font-medium text-[var(--fg)] transition hover:border-red-500/50 hover:text-red-400"
+								>
+									<Icon name="square" size={9} class="fill-current" />
+									{t('ai.stop')}
+								</button>
 							</div>
 						{/if}
 					{/if}
@@ -829,15 +860,27 @@
 								</button>
 							</div>
 
-							<button
-								type="button"
-								onclick={() => submitPrompt()}
-								disabled={aiAssistant.busy || (!promptInput.trim() && attachments.length === 0)}
-								aria-label="Send message"
-								class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm transition hover:opacity-90 disabled:opacity-40"
-							>
-								<Icon name="send" size={14} />
-							</button>
+							{#if aiAssistant.busy}
+								<button
+									type="button"
+									onclick={() => aiAssistant.stop()}
+									title={t('ai.stopGenerating')}
+									aria-label={t('ai.stopGenerating')}
+									class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] text-[var(--fg)] transition hover:border-red-500/50 hover:text-red-400"
+								>
+									<Icon name="square" size={13} class="fill-current" />
+								</button>
+							{:else}
+								<button
+									type="button"
+									onclick={() => submitPrompt()}
+									disabled={!promptInput.trim() && attachments.length === 0}
+									aria-label="Send message"
+									class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm transition hover:opacity-90 disabled:opacity-40"
+								>
+									<Icon name="send" size={14} />
+								</button>
+							{/if}
 						</div>
 					</div>
 				</div>
