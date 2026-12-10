@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { ACCENTS } from '$lib/utils/accents';
-	import { settings } from '$lib/stores/settings.svelte';
+	import { settings, type SurfaceStyle } from '$lib/stores/settings.svelte';
 	import { userPrefersMode, setMode } from 'mode-watcher';
 	import Icon from '$lib/components/Icon.svelte';
 	import { cn } from '$lib/utils';
@@ -16,6 +16,14 @@
 		{ value: 'dark', labelKey: 'theme.dark', icon: 'moon' },
 		{ value: 'system', labelKey: 'theme.auto', icon: 'monitor' }
 	] as const;
+
+	const surfaceOpts: { value: SurfaceStyle; label: string }[] = [
+		{ value: 'classic', label: 'Classic' },
+		{ value: 'liquid-glass', label: 'Liquid' },
+		{ value: 'frosted', label: 'Frosted' },
+		{ value: 'morphism', label: 'Morphism' },
+		{ value: 'high-contrast', label: 'Contrast' }
+	];
 
 	const languageOpts = [
 		{ value: 'en', shortLabel: 'EN', label: 'English' },
@@ -77,6 +85,29 @@
 						>
 							<Icon name={o.icon} size={14} />
 							<span class="text-[11px] font-medium">{t(o.labelKey)}</span>
+						</button>
+					{/each}
+				</div>
+			</div>
+
+			<!-- Theme Style (1-click surface switcher) -->
+			<div class="mb-4">
+				<div class="text-muted-2 mb-2 text-[10px] font-semibold tracking-[0.15em] uppercase">
+					Theme Style
+				</div>
+				<div class="flex flex-wrap gap-1.5">
+					{#each surfaceOpts as s (s.value)}
+						<button
+							type="button"
+							class={cn(
+								'rounded-full border px-2.5 py-1 text-[11px] font-medium transition',
+								(settings.state.appearance.surfaceStyle ?? 'classic') === s.value
+									? 'border-accent bg-accent-dim text-fg font-semibold'
+									: 'border-app bg-surface text-muted hover:bg-surface-2'
+							)}
+							onclick={() => settings.setSurfaceStyle(s.value)}
+						>
+							{s.label}
 						</button>
 					{/each}
 				</div>

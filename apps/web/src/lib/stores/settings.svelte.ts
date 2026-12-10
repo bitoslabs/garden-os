@@ -212,7 +212,12 @@ export const DEFAULT_AI_SETTINGS: AiSettings = {
 export type WeatherProvider = WeatherProviderKind;
 export type { WeatherSettings };
 
-export type SurfaceStyle = 'classic' | 'liquid-glass' | 'frosted' | 'high-contrast';
+export type SurfaceStyle =
+	| 'classic'
+	| 'liquid-glass'
+	| 'frosted'
+	| 'morphism'
+	| 'high-contrast';
 
 export interface Settings {
 	appearance: {

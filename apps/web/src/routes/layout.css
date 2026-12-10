@@ -379,23 +379,133 @@ html.dark[data-surface='liquid-glass'] .input-glass {
 	box-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.24);
 }
 
-/* 2. Frosted (Soft matte translucent glass) */
+/* 2. Frosted Glass (Calm matte Glassmorphism with soft static botanical backdrop) */
+html[data-surface='frosted'] body {
+	background-image:
+		radial-gradient(ellipse 55% 45% at 15% 12%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
+		radial-gradient(ellipse 50% 45% at 88% 20%, rgba(56, 189, 248, 0.14), transparent 58%),
+		radial-gradient(ellipse 52% 45% at 75% 88%, rgba(251, 191, 36, 0.14), transparent 60%),
+		linear-gradient(180deg, #edf2ea 0%, #e7eee6 100%);
+	background-attachment: fixed;
+}
+
+html.dark[data-surface='frosted'] body {
+	background-image:
+		radial-gradient(ellipse 55% 45% at 15% 12%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+		radial-gradient(ellipse 50% 45% at 88% 20%, rgba(56, 189, 248, 0.14), transparent 58%),
+		radial-gradient(ellipse 52% 45% at 75% 88%, rgba(251, 146, 60, 0.12), transparent 60%),
+		linear-gradient(180deg, #0b100c 0%, #0e1410 100%);
+	background-attachment: fixed;
+}
+
+html[data-surface='frosted'] .glass:not(.fixed):not(.absolute),
+html[data-surface='frosted'] .bento-card:not(.fixed):not(.absolute) {
+	position: relative;
+}
+
 html[data-surface='frosted'] .glass,
 html[data-surface='frosted'] .bento-card {
-	background: rgba(251, 253, 248, 0.76);
-	backdrop-filter: blur(18px) saturate(135%);
-	-webkit-backdrop-filter: blur(18px) saturate(135%);
-	border: 1px solid rgba(20, 24, 16, 0.1);
-	box-shadow: 0 6px 20px rgba(22, 32, 15, 0.05);
+	background-color: rgba(252, 254, 250, 0.58);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.035'/%3E%3C/svg%3E");
+	backdrop-filter: blur(24px) saturate(160%);
+	-webkit-backdrop-filter: blur(24px) saturate(160%);
+	border: 1px solid rgba(255, 255, 255, 0.65);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.85),
+		0 8px 24px -6px rgba(22, 32, 15, 0.08);
 }
 
 html.dark[data-surface='frosted'] .glass,
 html.dark[data-surface='frosted'] .bento-card {
-	background: rgba(20, 26, 19, 0.72);
-	backdrop-filter: blur(18px) saturate(135%);
-	-webkit-backdrop-filter: blur(18px) saturate(135%);
-	border: 1px solid rgba(255, 255, 255, 0.11);
-	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+	background-color: rgba(20, 26, 20, 0.58);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.045'/%3E%3C/svg%3E");
+	backdrop-filter: blur(24px) saturate(160%);
+	-webkit-backdrop-filter: blur(24px) saturate(160%);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.14),
+		0 10px 28px -6px rgba(0, 0, 0, 0.38);
+}
+
+html[data-surface='frosted'] .input-glass {
+	background: rgba(255, 255, 255, 0.55);
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+}
+
+html.dark[data-surface='frosted'] .input-glass {
+	background: rgba(255, 255, 255, 0.06);
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+}
+
+/* 3. Soft Morphism (Tactile Neumorphism with extruded cards & recessed inputs) */
+html[data-surface='morphism'] {
+	--bg: #ecf1e9;
+	--bg-2: #e3eadf;
+	--panel: #ecf1e9;
+	--surface: #ecf1e9;
+	--surface-2: #e3eadf;
+	--border: rgba(22, 32, 15, 0.05);
+}
+
+html.dark[data-surface='morphism'] {
+	--bg: #111712;
+	--bg-2: #161d17;
+	--panel: #111712;
+	--surface: #111712;
+	--surface-2: #161d17;
+	--border: rgba(255, 255, 255, 0.04);
+}
+
+html[data-surface='morphism'] .glass,
+html[data-surface='morphism'] .bento-card {
+	background: #ecf1e9;
+	border: 1px solid rgba(255, 255, 255, 0.55);
+	box-shadow:
+		6px 6px 14px rgba(18, 30, 14, 0.09),
+		-6px -6px 14px rgba(255, 255, 255, 0.88);
+}
+
+html.dark[data-surface='morphism'] .glass,
+html.dark[data-surface='morphism'] .bento-card {
+	background: #111712;
+	border: 1px solid rgba(255, 255, 255, 0.04);
+	box-shadow:
+		6px 6px 14px rgba(0, 0, 0, 0.52),
+		-5px -5px 12px rgba(255, 255, 255, 0.035);
+}
+
+html[data-surface='morphism'] .input-glass {
+	background: #e6ece2;
+	border-color: transparent;
+	box-shadow:
+		inset 2px 2px 5px rgba(18, 30, 14, 0.1),
+		inset -2px -2px 5px rgba(255, 255, 255, 0.85);
+}
+
+html.dark[data-surface='morphism'] .input-glass {
+	background: #0d120e;
+	border-color: transparent;
+	box-shadow:
+		inset 2px 2px 6px rgba(0, 0, 0, 0.58),
+		inset -2px -2px 5px rgba(255, 255, 255, 0.03);
+}
+
+html[data-surface='morphism'] .btn-ghost {
+	background: #ecf1e9;
+	border-color: rgba(255, 255, 255, 0.5);
+	box-shadow:
+		3px 3px 8px rgba(18, 30, 14, 0.08),
+		-3px -3px 8px rgba(255, 255, 255, 0.85);
+}
+
+html.dark[data-surface='morphism'] .btn-ghost {
+	background: #131a14;
+	border-color: rgba(255, 255, 255, 0.04);
+	box-shadow:
+		3px 3px 8px rgba(0, 0, 0, 0.5),
+		-3px -3px 8px rgba(255, 255, 255, 0.035);
 }
 
 /* 3. High Contrast (Outdoor direct sunlight readability) */

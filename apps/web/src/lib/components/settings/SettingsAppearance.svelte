@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mode, setMode } from 'mode-watcher';
+	import { mode, userPrefersMode, setMode } from 'mode-watcher';
 	import { settings, type SurfaceStyle } from '$lib/stores/settings.svelte';
 	import { ACCENTS } from '$lib/utils/accents';
 	import { t } from '$lib/utils/i18n.svelte';
@@ -9,7 +9,8 @@
 
 	const themeOptions = [
 		{ value: 'light', label: t('theme.light'), icon: 'sun', desc: 'Crisp daylight surface' },
-		{ value: 'dark', label: t('theme.dark'), icon: 'moon', desc: 'Low-glare field mode' }
+		{ value: 'dark', label: t('theme.dark'), icon: 'moon', desc: 'Low-glare field mode' },
+		{ value: 'system', label: t('theme.auto'), icon: 'monitor', desc: 'Follows device schedule' }
 	] as const;
 
 	const fontOptions = [
@@ -56,9 +57,16 @@
 		},
 		{
 			value: 'frosted',
-			label: 'Frosted',
-			desc: 'Soft matte translucent blur',
+			label: 'Frosted Glass',
+			desc: 'Calm matte glassmorphism',
 			icon: 'layers'
+		},
+		{
+			value: 'morphism',
+			label: 'Soft Morphism',
+			desc: 'Tactile extruded soft UI',
+			badge: 'New',
+			icon: 'box'
 		},
 		{
 			value: 'high-contrast',
@@ -74,7 +82,7 @@
 		{ value: 'soft', label: t('theme.soft'), preview: 'rounded-2xl' }
 	] as const;
 
-	function setTheme(v: 'light' | 'dark') {
+	function setTheme(v: 'light' | 'dark' | 'system') {
 		setMode(v);
 	}
 </script>
@@ -122,12 +130,12 @@
 			<div class="text-muted mb-3 text-xs font-semibold tracking-wider uppercase">
 				{t('theme.label')}
 			</div>
-			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
 				{#each themeOptions as opt (opt.value)}
+					{@const active = userPrefersMode.current === opt.value}
 					<button
 						type="button"
-						class="flex items-center gap-3 rounded-xl border p-3.5 text-left transition {mode.current ===
-						opt.value
+						class="flex items-center gap-3 rounded-xl border p-3.5 text-left transition {active
 							? 'border-accent bg-accent-dim'
 							: 'border-app bg-surface hover:bg-surface-2'}"
 						onclick={() => setTheme(opt.value)}
@@ -136,19 +144,25 @@
 							class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg {opt.value ===
 							'dark'
 								? 'bg-[#0a0e0a]'
-								: 'bg-[#f3f6f1]'}"
+								: opt.value === 'light'
+									? 'bg-[#f3f6f1]'
+									: 'bg-surface-2'}"
 						>
 							<Icon
 								name={opt.icon}
 								size={16}
-								class={opt.value === 'dark' ? 'text-[#c4f042]' : 'text-[#4d7c0f]'}
+								class={opt.value === 'dark'
+									? 'text-[#c4f042]'
+									: opt.value === 'light'
+										? 'text-[#4d7c0f]'
+										: 'text-accent'}
 							/>
 						</div>
 						<div class="min-w-0 flex-1">
 							<div class="text-sm font-semibold">{opt.label}</div>
 							<div class="text-muted text-[11px]">{opt.desc}</div>
 						</div>
-						{#if mode.current === opt.value}
+						{#if active}
 							<Icon name="check" size={16} class="text-accent shrink-0" />
 						{/if}
 					</button>
@@ -164,7 +178,7 @@
 					{(settings.state.appearance.surfaceStyle ?? 'classic').replace('-', ' ')}
 				</span>
 			</div>
-			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
 				{#each surfaceOptions as opt (opt.value)}
 					{@const active = (settings.state.appearance.surfaceStyle ?? 'classic') === opt.value}
 					<button
@@ -180,20 +194,24 @@
 							'liquid-glass'
 								? 'bg-gradient-to-br from-emerald-400/50 via-sky-400/40 to-amber-400/50'
 								: opt.value === 'frosted'
-									? 'bg-gradient-to-br from-emerald-500/20 via-slate-400/20 to-teal-500/20'
-									: opt.value === 'high-contrast'
-										? 'bg-[var(--bg)]'
-										: 'bg-[var(--bg-2)]'}"
+									? 'bg-gradient-to-br from-emerald-400/25 via-sky-400/20 to-amber-300/25'
+									: opt.value === 'morphism'
+										? 'bg-[#e7ede4] dark:bg-[#111712]'
+										: opt.value === 'high-contrast'
+											? 'bg-[var(--bg)]'
+											: 'bg-[var(--bg-2)]'}"
 						>
 							<div
 								class="flex h-8 w-20 items-center justify-between rounded-lg px-2 {opt.value ===
 								'liquid-glass'
 									? 'border border-white/70 bg-white/30 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_4px_12px_rgba(0,0,0,0.12)] backdrop-blur-md'
 									: opt.value === 'frosted'
-										? 'border border-white/40 bg-white/60 backdrop-blur-sm dark:bg-black/40'
-										: opt.value === 'high-contrast'
-											? 'border-2 border-[var(--fg)] bg-[var(--panel)]'
-											: 'border border-[var(--border)] bg-[var(--panel)] shadow-xs'}"
+										? 'border border-white/60 bg-white/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-md dark:border-white/15 dark:bg-black/45'
+										: opt.value === 'morphism'
+											? 'bg-[#ecf1e9] shadow-[4px_4px_8px_rgba(18,30,14,0.12),-4px_-4px_8px_rgba(255,255,255,0.9)] dark:bg-[#111712] dark:shadow-[4px_4px_8px_rgba(0,0,0,0.6),-3px_-3px_7px_rgba(255,255,255,0.05)]'
+											: opt.value === 'high-contrast'
+												? 'border-2 border-[var(--fg)] bg-[var(--panel)]'
+												: 'border border-[var(--border)] bg-[var(--panel)] shadow-xs'}"
 							>
 								<span class="h-2 w-7 rounded-full bg-[var(--fg)]/30"></span>
 								<span class="h-3 w-3 rounded-full bg-[var(--accent)]"></span>
