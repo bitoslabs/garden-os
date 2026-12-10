@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import AiSparkleMark from '$lib/components/ai/AiSparkleMark.svelte';
 	import AiComposer from '$lib/components/ai/AiComposer.svelte';
 	import AiMessageRenderer from '$lib/components/ai/AiMessageRenderer.svelte';
 	import AiArtifactsPanel from '$lib/components/ai/AiArtifactsPanel.svelte';
+	import AiSessionList from '$lib/components/ai/AiSessionList.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { aiAssistant, type AiAttachment } from '$lib/stores/ai-assistant.svelte';
 	import { bdgoAi } from '$lib/stores/bdgo-ai-client.svelte';
@@ -15,6 +16,11 @@
 	let messagesContainer = $state<HTMLDivElement | null>(null);
 	let copiedMsgId = $state<string | null>(null);
 	let artifactsSheetOpen = $state(false);
+	let sessionsSheetOpen = $state(false);
+
+	onMount(() => {
+		aiAssistant.loadSessions();
+	});
 
 	const ai = $derived(settings.value.ai);
 	const artifacts = $derived(extractAiArtifacts(aiAssistant.messages));
@@ -78,6 +84,23 @@
 		void handleSend(text, []);
 	}
 
+	function selectSession(id: string) {
+		aiAssistant.selectSession(id);
+		sessionsSheetOpen = false;
+		artifactsSheetOpen = false;
+		scrollToBottom();
+	}
+
+	function newChat() {
+		aiAssistant.newChat();
+		sessionsSheetOpen = false;
+		artifactsSheetOpen = false;
+	}
+
+	function deleteSession(id: string) {
+		aiAssistant.deleteSession(id);
+	}
+
 	async function copyReply(id: string, text: string) {
 		try {
 			await navigator.clipboard.writeText(text);
@@ -115,7 +138,31 @@
 		<div class="flex items-center gap-1.5">
 			<button
 				type="button"
-				onclick={() => (artifactsSheetOpen = !artifactsSheetOpen)}
+				onclick={() => {
+					sessionsSheetOpen = !sessionsSheetOpen;
+					artifactsSheetOpen = false;
+				}}
+				class="text-fg inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-[11px] font-medium transition hover:border-[var(--accent)] xl:hidden"
+			>
+				<Icon name="messages-square" size={13} class="text-[var(--accent)]" />
+				{t('ai.sessions')}
+				<span class="text-muted">({aiAssistant.sessions.length})</span>
+			</button>
+			<button
+				type="button"
+				onclick={newChat}
+				title={t('ai.newChat')}
+				aria-label={t('ai.newChat')}
+				class="text-muted hover:text-fg inline-flex h-8 w-8 items-center justify-center rounded-lg transition hover:bg-[var(--surface-2)]"
+			>
+				<Icon name="square-pen" size={15} />
+			</button>
+			<button
+				type="button"
+				onclick={() => {
+					artifactsSheetOpen = !artifactsSheetOpen;
+					sessionsSheetOpen = false;
+				}}
 				class="text-fg inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-[11px] font-medium transition hover:border-[var(--accent)] lg:hidden"
 			>
 				<Icon name="layers" size={13} class="text-[var(--accent)]" />
@@ -153,7 +200,32 @@
 			</a>
 		</div>
 	{:else}
-		<div class="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+		{#if sessionsSheetOpen}
+			<div class="xl:hidden">
+				<AiSessionList
+					sessions={aiAssistant.sessions}
+					activeSessionId={aiAssistant.activeSessionId}
+					onSelect={selectSession}
+					onNew={newChat}
+					onDelete={deleteSession}
+					class="max-h-[45dvh]"
+				/>
+			</div>
+		{/if}
+
+		<div
+			class="grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[230px_minmax(0,1fr)_360px]"
+		>
+			<aside class="hidden min-h-0 xl:block">
+				<AiSessionList
+					sessions={aiAssistant.sessions}
+					activeSessionId={aiAssistant.activeSessionId}
+					onSelect={selectSession}
+					onNew={newChat}
+					onDelete={deleteSession}
+					class="h-full"
+				/>
+			</aside>
 			<section class="bento-card flex min-h-[62dvh] flex-col overflow-hidden lg:min-h-0">
 				<div bind:this={messagesContainer} class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
 					{#if aiAssistant.messages.length === 0}
@@ -266,7 +338,10 @@
 													{#if msgArtifacts.length > 0}
 														<button
 															type="button"
-															onclick={() => (artifactsSheetOpen = true)}
+															onclick={() => {
+																artifactsSheetOpen = true;
+																sessionsSheetOpen = false;
+															}}
 															class="text-accent inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition hover:bg-[var(--surface-2)] lg:hidden"
 														>
 															<Icon name="layers" size={11} />

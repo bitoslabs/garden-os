@@ -24,15 +24,28 @@
 	let cameraInputEl = $state<HTMLInputElement | null>(null);
 	let recording = $state(false);
 	let transcribing = $state(false);
+	let historyOpen = $state(false);
 	let mediaRecorder: MediaRecorder | null = null;
 	let speechRec: any = null;
 
 	onMount(() => {
+		aiAssistant.loadSessions();
 		if (autofocus) {
 			const el = promptInputEl;
 			requestAnimationFrame(() => el?.focus({ preventScroll: true }));
 		}
 	});
+
+	function useHistoryPrompt(text: string) {
+		promptInput = text;
+		historyOpen = false;
+		requestAnimationFrame(() => promptInputEl?.focus({ preventScroll: true }));
+	}
+
+	function clearHistory() {
+		aiAssistant.clearPromptHistory();
+		historyOpen = false;
+	}
 
 	function fileToDataUrl(file: File): Promise<string> {
 		return new Promise((resolve, reject) => {
@@ -201,6 +214,7 @@
 		const pending = [...attachments];
 		promptInput = '';
 		attachments = [];
+		historyOpen = false;
 		await onSend(value, pending);
 		onSent?.();
 	}
@@ -264,76 +278,120 @@
 	</div>
 {/if}
 
-<div
-	class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 pt-2.5 pb-2 transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/20"
->
-	<textarea
-		bind:this={promptInputEl}
-		rows="2"
-		bind:value={promptInput}
-		onkeydown={handleInputKeydown}
-		placeholder={t('ai.inputPlaceholder')}
-		class="max-h-28 min-h-[38px] w-full resize-none bg-transparent text-xs leading-relaxed text-[var(--fg)] outline-none placeholder:text-[var(--muted)]"
-	></textarea>
-
-	<div class="mt-1 flex items-center justify-between gap-2">
-		<div class="flex items-center gap-1">
-			<button
-				type="button"
-				onclick={() => fileInputEl?.click()}
-				disabled={aiAssistant.busy}
-				title="Upload image or file"
-				aria-label="Upload image or file"
-				class="text-muted hover:text-fg flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-[var(--surface-2)] disabled:opacity-40"
-			>
-				<Icon name="image" size={16} />
-			</button>
-
-			<button
-				type="button"
-				onclick={() => cameraInputEl?.click()}
-				disabled={aiAssistant.busy}
-				title="Take photo"
-				aria-label="Take photo"
-				class="text-muted hover:text-fg flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-[var(--surface-2)] disabled:opacity-40"
-			>
-				<Icon name="camera" size={16} />
-			</button>
-
-			<button
-				type="button"
-				onclick={() => void toggleVoiceRecord()}
-				disabled={aiAssistant.busy || transcribing}
-				title={recording ? 'Stop recording' : 'Voice record'}
-				aria-label={recording ? 'Stop recording' : 'Voice record'}
-				class="flex h-8 w-8 items-center justify-center rounded-full transition disabled:opacity-40 {recording
-					? 'bg-red-500/15 text-red-500'
-					: 'text-muted hover:text-fg hover:bg-[var(--surface-2)]'}"
-			>
-				<Icon name={recording ? 'square' : 'mic'} size={16} />
-			</button>
+<div class="relative">
+	{#if historyOpen}
+		<div
+			class="bento-card absolute bottom-full left-0 z-30 mb-2 max-h-56 w-full overflow-y-auto rounded-2xl p-1.5 shadow-xl"
+		>
+			<div class="flex items-center justify-between gap-2 px-2 py-1">
+				<span class="text-muted text-[10px] font-semibold tracking-wider uppercase">
+					{t('ai.promptHistory')}
+				</span>
+				<button
+					type="button"
+					onclick={clearHistory}
+					class="text-muted hover:text-fg text-[10px] font-medium transition"
+				>
+					{t('ai.clearHistory')}
+				</button>
+			</div>
+			{#each aiAssistant.promptHistory as item (item)}
+				<button
+					type="button"
+					onclick={() => useHistoryPrompt(item)}
+					class="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left transition hover:bg-[var(--surface-2)]"
+				>
+					<Icon name="history" size={11} class="text-accent mt-0.5 shrink-0" />
+					<span class="text-fg/90 line-clamp-2 text-[11px] leading-snug">{item}</span>
+				</button>
+			{/each}
 		</div>
+	{/if}
 
-		{#if aiAssistant.busy}
-			<button
-				type="button"
-				onclick={() => aiAssistant.stop()}
-				title={t('ai.stopGenerating')}
-				aria-label={t('ai.stopGenerating')}
-				class="text-fg flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] transition hover:border-red-500/50 hover:text-red-400"
-			>
-				<Icon name="square" size={13} class="fill-current" />
-			</button>
-		{:else}
-			<button
-				type="button"
-				onclick={() => void submit()}
-				disabled={!promptInput.trim() && attachments.length === 0}
-				aria-label="Send message"
-				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm transition hover:opacity-90 disabled:opacity-40"
-			>
-				<Icon name="send" size={14} />
-			</button>
-		{/if}
+	<div
+		class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 pt-2.5 pb-2 transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/20"
+	>
+		<textarea
+			bind:this={promptInputEl}
+			rows="2"
+			bind:value={promptInput}
+			onkeydown={handleInputKeydown}
+			placeholder={t('ai.inputPlaceholder')}
+			class="max-h-28 min-h-[38px] w-full resize-none bg-transparent text-xs leading-relaxed text-[var(--fg)] outline-none placeholder:text-[var(--muted)]"
+		></textarea>
+
+		<div class="mt-1 flex items-center justify-between gap-2">
+			<div class="flex items-center gap-1">
+				{#if aiAssistant.promptHistory.length > 0}
+					<button
+						type="button"
+						onclick={() => (historyOpen = !historyOpen)}
+						title={t('ai.promptHistory')}
+						aria-label={t('ai.promptHistory')}
+						class="flex h-8 w-8 items-center justify-center rounded-full transition {historyOpen
+							? 'bg-[var(--accent-dim)] text-[var(--accent)]'
+							: 'text-muted hover:text-fg hover:bg-[var(--surface-2)]'}"
+					>
+						<Icon name="history" size={16} />
+					</button>
+				{/if}
+				<button
+					type="button"
+					onclick={() => fileInputEl?.click()}
+					disabled={aiAssistant.busy}
+					title="Upload image or file"
+					aria-label="Upload image or file"
+					class="text-muted hover:text-fg flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-[var(--surface-2)] disabled:opacity-40"
+				>
+					<Icon name="image" size={16} />
+				</button>
+
+				<button
+					type="button"
+					onclick={() => cameraInputEl?.click()}
+					disabled={aiAssistant.busy}
+					title="Take photo"
+					aria-label="Take photo"
+					class="text-muted hover:text-fg flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-[var(--surface-2)] disabled:opacity-40"
+				>
+					<Icon name="camera" size={16} />
+				</button>
+
+				<button
+					type="button"
+					onclick={() => void toggleVoiceRecord()}
+					disabled={aiAssistant.busy || transcribing}
+					title={recording ? 'Stop recording' : 'Voice record'}
+					aria-label={recording ? 'Stop recording' : 'Voice record'}
+					class="flex h-8 w-8 items-center justify-center rounded-full transition disabled:opacity-40 {recording
+						? 'bg-red-500/15 text-red-500'
+						: 'text-muted hover:text-fg hover:bg-[var(--surface-2)]'}"
+				>
+					<Icon name={recording ? 'square' : 'mic'} size={16} />
+				</button>
+			</div>
+
+			{#if aiAssistant.busy}
+				<button
+					type="button"
+					onclick={() => aiAssistant.stop()}
+					title={t('ai.stopGenerating')}
+					aria-label={t('ai.stopGenerating')}
+					class="text-fg flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface-2)] transition hover:border-red-500/50 hover:text-red-400"
+				>
+					<Icon name="square" size={13} class="fill-current" />
+				</button>
+			{:else}
+				<button
+					type="button"
+					onclick={() => void submit()}
+					disabled={!promptInput.trim() && attachments.length === 0}
+					aria-label="Send message"
+					class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm transition hover:opacity-90 disabled:opacity-40"
+				>
+					<Icon name="send" size={14} />
+				</button>
+			{/if}
+		</div>
 	</div>
 </div>

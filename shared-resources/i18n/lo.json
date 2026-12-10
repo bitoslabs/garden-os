@@ -1189,6 +1189,13 @@
 		"jumpToMessage": "ໄປທີ່ຂໍ້ຄວາມ",
 		"disabledTitle": "AI Copilot ປິດຢູ່",
 		"disabledDesc": "ເປີດຜູ້ຊ່ວຍ ແລະ ເລືອກຜູ້ໃຫ້ບໍລິການໃນການຕັ້ງຄ່າ AI ແລະ ຄວາມເປັນສ່ວນຕົວ.",
-		"enableAi": "ເປີດການຕັ້ງຄ່າ AI"
+		"enableAi": "ເປີດການຕັ້ງຄ່າ AI",
+		"sessions": "ການສົນທະນາ",
+		"newChat": "ສົນທະນາໃໝ່",
+		"noSessions": "ຍັງບໍ່ມີການສົນທະນາທີ່ບັນທຶກໄວ້.",
+		"messagesCount": "{count} ຂໍ້ຄວາມ",
+		"deleteSession": "ລຶບການສົນທະນາ",
+		"promptHistory": "ຄຳສັ່ງຫຼ້າສຸດ",
+		"clearHistory": "ລຶບ"
 	}
 }

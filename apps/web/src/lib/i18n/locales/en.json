@@ -1190,6 +1190,13 @@
 		"jumpToMessage": "Jump to message",
 		"disabledTitle": "AI Copilot is off",
 		"disabledDesc": "Enable the assistant and choose a provider in AI & Privacy Settings.",
-		"enableAi": "Open AI settings"
+		"enableAi": "Open AI settings",
+		"sessions": "Conversations",
+		"newChat": "New chat",
+		"noSessions": "No saved conversations yet.",
+		"messagesCount": "{count} messages",
+		"deleteSession": "Delete conversation",
+		"promptHistory": "Recent prompts",
+		"clearHistory": "Clear"
 	}
 }

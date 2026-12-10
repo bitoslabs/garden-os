@@ -30,6 +30,11 @@ import type { ComplianceLog } from '$lib/core/generated/ComplianceLog';
 
 const AUDIT_STORAGE_KEY = 'gardenos:ai-audit-log';
 const MAX_AUDIT_ENTRIES = 50;
+const SESSIONS_STORAGE_KEY = 'gardenos:ai-sessions';
+const PROMPTS_STORAGE_KEY = 'gardenos:ai-prompt-history';
+const MAX_SESSIONS = 30;
+const MAX_MESSAGES_PER_SESSION = 60;
+const MAX_PROMPT_HISTORY = 20;
 
 export type AiProposalTool =
 	| 'propose_navigate'
@@ -91,6 +96,24 @@ export interface AiChatMessage {
 	attachments?: AiAttachment[];
 	toolTraces?: AiToolTrace[];
 	proposals?: AiProposal[];
+}
+
+export interface AiSessionSummary {
+	id: string;
+	title: string;
+	createdAt: string;
+	updatedAt: string;
+	messageCount: number;
+}
+
+interface AiSessionRecord extends AiSessionSummary {
+	messages: AiChatMessage[];
+}
+
+interface AiSessionsSnapshot {
+	version: 1;
+	activeSessionId: string | null;
+	sessions: AiSessionRecord[];
 }
 
 export interface AiAuditEntry {
@@ -1123,7 +1146,12 @@ class AiAssistantStore {
 	busy = $state(false);
 	messages = $state<AiChatMessage[]>([]);
 	auditLog = $state<AiAuditEntry[]>([]);
+	sessions = $state<AiSessionSummary[]>([]);
+	activeSessionId = $state<string | null>(null);
+	promptHistory = $state<string[]>([]);
 	private abortController: AbortController | null = null;
+	private sessionMessages = new Map<string, AiChatMessage[]>();
+	private sessionsLoaded = false;
 
 	loadAuditLog() {
 		if (!browser) return;
@@ -1162,12 +1190,229 @@ class AiAssistantStore {
 		}
 	}
 
+	private cloneMessages(messages: AiChatMessage[]): AiChatMessage[] {
+		return messages.map((m) => ({
+			...m,
+			attachments: m.attachments?.map((a) => ({ ...a })),
+			toolTraces: m.toolTraces?.map((trace) => ({ ...trace })),
+			proposals: m.proposals?.map((p) => ({ ...p, payload: { ...p.payload } }))
+		}));
+	}
+
+	private messagesForStorage(messages: AiChatMessage[]): AiChatMessage[] {
+		return this.cloneMessages(messages)
+			.slice(-MAX_MESSAGES_PER_SESSION)
+			.map((m) => ({
+				...m,
+				streaming: false,
+				attachments: m.attachments?.map((a) => ({
+					...a,
+					dataUrl: undefined,
+					textPreview: a.textPreview ? a.textPreview.slice(0, 400) : undefined
+				}))
+			}));
+	}
+
+	private titleFromPrompt(prompt: string): string {
+		const text = prompt.replace(/\s+/g, ' ').trim();
+		if (!text) return 'New conversation';
+		return text.length > 48 ? `${text.slice(0, 48)}…` : text;
+	}
+
+	private ensureSession(prompt: string) {
+		if (this.activeSessionId) return;
+		const now = new Date().toISOString();
+		const id = makeId('sess');
+		this.activeSessionId = id;
+		this.sessions = [
+			{
+				id,
+				title: this.titleFromPrompt(prompt),
+				createdAt: now,
+				updatedAt: now,
+				messageCount: this.messages.length
+			},
+			...this.sessions
+		].slice(0, MAX_SESSIONS);
+		const valid = new Set(this.sessions.map((s) => s.id));
+		for (const key of this.sessionMessages.keys()) {
+			if (!valid.has(key)) this.sessionMessages.delete(key);
+		}
+	}
+
+	private snapshotActiveSession() {
+		if (!this.activeSessionId) return;
+		const index = this.sessions.findIndex((s) => s.id === this.activeSessionId);
+		if (index === -1) return;
+		const firstUser = this.messages.find((m) => m.role === 'user' && m.content.trim());
+		const title = firstUser ? this.titleFromPrompt(firstUser.content) : this.sessions[index].title;
+		this.sessionMessages.set(this.activeSessionId, this.cloneMessages(this.messages));
+		const updated: AiSessionSummary = {
+			...this.sessions[index],
+			title,
+			updatedAt: new Date().toISOString(),
+			messageCount: this.messages.length
+		};
+		this.sessions = [updated, ...this.sessions.filter((s) => s.id !== updated.id)];
+	}
+
+	private persistSessions() {
+		if (!browser) return;
+		this.snapshotActiveSession();
+		const records: AiSessionRecord[] = this.sessions.map((s) => ({
+			...s,
+			messages: this.messagesForStorage(this.sessionMessages.get(s.id) ?? [])
+		}));
+		const payload: AiSessionsSnapshot = {
+			version: 1,
+			activeSessionId: this.activeSessionId,
+			sessions: records
+		};
+		const write = () => window.localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(payload));
+		try {
+			write();
+		} catch {
+			try {
+				payload.sessions = payload.sessions.slice(0, 10);
+				write();
+			} catch {
+				/* ignore unavailable storage */
+			}
+		}
+	}
+
+	private persistPromptHistory() {
+		if (!browser) return;
+		try {
+			window.localStorage.setItem(PROMPTS_STORAGE_KEY, JSON.stringify(this.promptHistory));
+		} catch {
+			/* ignore unavailable storage */
+		}
+	}
+
+	/** Restore device-local conversation sessions and prompt history. */
+	loadSessions() {
+		if (!browser || this.sessionsLoaded) return;
+		this.sessionsLoaded = true;
+
+		try {
+			const raw = window.localStorage.getItem(SESSIONS_STORAGE_KEY);
+			if (raw) {
+				const parsed = JSON.parse(raw) as AiSessionsSnapshot;
+				if (parsed && Array.isArray(parsed.sessions)) {
+					const summaries: AiSessionSummary[] = [];
+					for (const record of parsed.sessions) {
+						if (!record || typeof record.id !== 'string') continue;
+						const messages = Array.isArray(record.messages)
+							? record.messages.slice(-MAX_MESSAGES_PER_SESSION)
+							: [];
+						this.sessionMessages.set(record.id, messages);
+						summaries.push({
+							id: record.id,
+							title:
+								typeof record.title === 'string' && record.title.trim()
+									? record.title
+									: 'New conversation',
+							createdAt: record.createdAt ?? new Date().toISOString(),
+							updatedAt: record.updatedAt ?? record.createdAt ?? new Date().toISOString(),
+							messageCount:
+								Number.isFinite(record.messageCount) && record.messageCount > 0
+									? record.messageCount
+									: messages.length
+						});
+					}
+					this.sessions = summaries.slice(0, MAX_SESSIONS);
+					const active =
+						parsed.activeSessionId &&
+						summaries.some((s) => s.id === parsed.activeSessionId)
+							? parsed.activeSessionId
+							: null;
+					this.activeSessionId = active;
+					if (active) {
+						this.messages = this.cloneMessages(this.sessionMessages.get(active) ?? []);
+					}
+				}
+			}
+		} catch {
+			/* ignore corrupt sessions */
+		}
+
+		try {
+			const raw = window.localStorage.getItem(PROMPTS_STORAGE_KEY);
+			if (raw) {
+				const parsed = JSON.parse(raw) as unknown;
+				if (Array.isArray(parsed)) {
+					this.promptHistory = parsed
+						.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+						.slice(0, MAX_PROMPT_HISTORY);
+				}
+			}
+		} catch {
+			/* ignore corrupt prompt history */
+		}
+	}
+
+	private recordPrompt(prompt: string) {
+		const text = prompt.trim();
+		if (!text) return;
+		this.promptHistory = [text, ...this.promptHistory.filter((p) => p !== text)].slice(
+			0,
+			MAX_PROMPT_HISTORY
+		);
+		this.persistPromptHistory();
+	}
+
+	clearPromptHistory() {
+		this.promptHistory = [];
+		if (browser) {
+			try {
+				window.localStorage.removeItem(PROMPTS_STORAGE_KEY);
+			} catch {
+				/* ignore */
+			}
+		}
+	}
+
+	newChat() {
+		if (this.busy) this.stop();
+		this.snapshotActiveSession();
+		this.activeSessionId = null;
+		this.messages = [];
+		this.persistSessions();
+	}
+
+	selectSession(id: string) {
+		if (id === this.activeSessionId) return;
+		if (this.busy) this.stop();
+		const stored = this.sessionMessages.get(id);
+		if (!stored) return;
+		this.snapshotActiveSession();
+		this.activeSessionId = id;
+		this.messages = this.cloneMessages(stored);
+		this.persistSessions();
+	}
+
+	deleteSession(id: string) {
+		if (this.busy && this.activeSessionId === id) this.stop();
+		this.sessionMessages.delete(id);
+		this.sessions = this.sessions.filter((s) => s.id !== id);
+		if (this.activeSessionId === id) {
+			this.activeSessionId = null;
+			this.messages = [];
+		}
+		this.persistSessions();
+	}
+
 	toggleDrawer(next?: boolean) {
 		this.open = next ?? !this.open;
 	}
 
 	clearChat() {
-		this.messages = [];
+		if (this.activeSessionId) {
+			this.deleteSession(this.activeSessionId);
+		} else {
+			this.messages = [];
+		}
 	}
 
 	/** Cancel the in-flight AI response and keep any partial text. */
@@ -1179,6 +1424,7 @@ class AiAssistantStore {
 			.map((m) => (m.streaming ? { ...m, streaming: false } : m))
 			.filter((m) => m.role !== 'assistant' || m.content.trim().length > 0);
 		this.busy = false;
+		this.persistSessions();
 		ui.toast({ title: t('ai.stopped') });
 	}
 
@@ -1315,6 +1561,7 @@ class AiAssistantStore {
 		].slice(0, MAX_AUDIT_ENTRIES);
 		this.saveAuditLog();
 
+		this.persistSessions();
 		ui.toast({ title: `Applied: ${prop.title}` });
 	}
 
@@ -1342,6 +1589,7 @@ class AiAssistantStore {
 		].slice(0, MAX_AUDIT_ENTRIES);
 		this.saveAuditLog();
 
+		this.persistSessions();
 		ui.toast({ title: `Rejected: ${prop.title}` });
 	}
 
@@ -1365,6 +1613,8 @@ class AiAssistantStore {
 			attachments: hasAttachments ? attachments : undefined
 		};
 		this.messages = [...this.messages, userMsg];
+		this.ensureSession(prompt);
+		this.recordPrompt(prompt);
 		const controller = new AbortController();
 		this.abortController = controller;
 		this.busy = true;
@@ -1497,6 +1747,7 @@ class AiAssistantStore {
 			if (this.abortController === controller) {
 				this.abortController = null;
 				this.busy = false;
+				this.persistSessions();
 			}
 		}
 	}
