@@ -2,9 +2,12 @@
 	import './layout.css';
 	import { ModeWatcher, mode } from 'mode-watcher';
 	import { browser } from '$app/environment';
+	import { goto } from '$app/navigation';
 	import { initClient } from '$lib/client';
+	import { garden } from '$lib/stores/garden.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
+	import { hasSeenWelcome } from '$lib/utils/sample-farm';
 	import { page } from '$app/state';
 	import AppSidebar from '$lib/components/app/AppSidebar.svelte';
 	import AppHeader from '$lib/components/app/AppHeader.svelte';
@@ -32,6 +35,31 @@
 		initClient();
 	}
 
+	// Capture native PWA install prompt when supported
+	$effect(() => {
+		if (!browser) return;
+		const onInstallPrompt = (e: Event) => {
+			e.preventDefault();
+			ui.installPrompt = e;
+		};
+		window.addEventListener('beforeinstallprompt', onInstallPrompt);
+		return () => window.removeEventListener('beforeinstallprompt', onInstallPrompt);
+	});
+
+	// Smart first-visit landing redirect (only for brand-new empty local visitors on '/')
+	$effect(() => {
+		if (!browser) return;
+		if (
+			(page.url.pathname as string) === '/' &&
+			!hasSeenWelcome() &&
+			!settings.isLoggedIn &&
+			garden.state.plots.length === 0 &&
+			garden.state.plantings.length === 0
+		) {
+			goto('/welcome', { replaceState: true });
+		}
+	});
+
 	const onKeydown = (e: KeyboardEvent) => {
 		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
@@ -42,6 +70,7 @@
 	const isAuthRoute = $derived(
 		(page.url.pathname as string) === '/login' || (page.url.pathname as string) === '/register'
 	);
+	const isWelcomeRoute = $derived((page.url.pathname as string) === '/welcome');
 </script>
 
 <svelte:head>
@@ -61,7 +90,10 @@
 
 <svelte:window on:keydown={onKeydown} />
 
-{#if isAuthRoute}
+{#if isWelcomeRoute}
+	{@render children()}
+	<Toaster />
+{:else if isAuthRoute}
 	<div class="relative flex min-h-screen flex-col">
 		<div class="absolute top-4 right-4 z-20">
 			<QuickSettings />

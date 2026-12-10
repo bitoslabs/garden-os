@@ -11,6 +11,24 @@ class UIStore {
 	toasts = $state<Toast[]>([]);
 	cmdkOpen = $state(false);
 	mobileNavOpen = $state(false);
+	installPrompt = $state<any>(null);
+
+	get canInstall(): boolean {
+		return this.installPrompt !== null;
+	}
+
+	async triggerInstall(): Promise<boolean> {
+		if (!this.installPrompt) return false;
+		try {
+			await this.installPrompt.prompt();
+			const choice = await this.installPrompt.userChoice;
+			this.installPrompt = null;
+			return choice?.outcome === 'accepted';
+		} catch {
+			this.installPrompt = null;
+			return false;
+		}
+	}
 
 	toast(input: Omit<Toast, 'id'>) {
 		const id = Math.random().toString(36).slice(2);

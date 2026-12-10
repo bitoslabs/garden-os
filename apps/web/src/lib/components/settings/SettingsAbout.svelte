@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { GARDEN_KINDS } from '$lib/types/garden-kinds';
+	import { ui } from '$lib/stores/ui.svelte';
 	import { t } from '$lib/utils/i18n.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
@@ -27,6 +28,25 @@
 		<h3 class="display-font text-xl font-bold">GardenOS</h3>
 		<div class="text-muted mt-1 text-xs">{t('sec.version', { n: version })}</div>
 		<p class="text-muted mx-auto mt-4 max-w-md text-sm leading-relaxed">{t('sec.aboutBody')}</p>
+		<div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+			<a
+				href="/welcome"
+				class="btn-ghost inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+			>
+				<Icon name="sparkles" size={13} class="text-accent" />
+				Open Welcome Guide
+			</a>
+			{#if ui.canInstall}
+				<button
+					type="button"
+					onclick={() => void ui.triggerInstall()}
+					class="btn-accent inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+				>
+					<Icon name="download" size={13} />
+					Install App (PWA)
+				</button>
+			{/if}
+		</div>
 	</GlassCard>
 
 	<div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">

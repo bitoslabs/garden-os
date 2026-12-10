@@ -3,6 +3,7 @@
 	import { settings } from '$lib/stores/settings.svelte';
 	import { garden } from '$lib/stores/garden.svelte';
 	import { ui } from '$lib/stores/ui.svelte';
+	import { loadSampleFarm } from '$lib/utils/sample-farm';
 	import { t } from '$lib/utils/i18n.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import GlassCard from '$lib/components/ui/GlassCard.svelte';
@@ -115,6 +116,33 @@
 				class="hidden"
 				onchange={onImport}
 			/>
+		</div>
+
+		<div class="border-app flex items-center justify-between gap-4 border-b py-4">
+			<div class="flex items-center gap-3">
+				<div class="bg-surface-2 flex h-10 w-10 items-center justify-center rounded-xl">
+					<Icon name="sparkles" size={16} class="text-accent" />
+				</div>
+				<div>
+					<div class="text-sm font-medium">Load Sample Farm</div>
+					<div class="text-muted mt-0.5 text-xs">
+						Populate demo plots, crops, harvests, tasks &amp; cashflow to explore features
+					</div>
+				</div>
+			</div>
+			<button
+				type="button"
+				class="btn-ghost flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium"
+				onclick={() => {
+					const res = loadSampleFarm();
+					ui.success(
+						'Sample farm loaded',
+						`Added ${res.plots} plots, ${res.plantings} plantings & ${res.harvests} harvests.`
+					);
+				}}
+			>
+				<Icon name="sparkles" size={12} />Load Demo
+			</button>
 		</div>
 
 		<div class="flex items-center justify-between gap-4 py-4">
