@@ -1,10 +1,14 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { aiAssistant } from '$lib/stores/ai-assistant.svelte';
+	import { settings } from '$lib/stores/settings.svelte';
+	import { chatTime, fullTime } from '$lib/utils/format';
 	import { t } from '$lib/utils/i18n.svelte';
 	import type { AiArtifact, AiChartDatum } from '$lib/utils/ai-artifacts';
 
 	let { artifact }: { artifact: AiArtifact } = $props();
+
+	const lang = $derived(settings.value.locale.lang);
 
 	const CHART_PALETTE = ['var(--accent)', '#38bdf8', '#a78bfa', '#fbbf24', '#34d399', '#f87171'];
 
@@ -83,15 +87,20 @@
 			<Icon name={kindIcon} size={11} class="text-[var(--accent)]" />
 			{kindLabel}
 		</span>
-		<button
-			type="button"
-			onclick={jumpToMessage}
-			title={t('ai.jumpToMessage')}
-			aria-label={t('ai.jumpToMessage')}
-			class="text-muted hover:text-fg rounded-md p-1 transition hover:bg-[var(--surface-2)]"
-		>
-			<Icon name="corner-down-right" size={12} />
-		</button>
+		<div class="flex items-center gap-1">
+			<span class="text-muted text-[10px]" title={fullTime(artifact.createdAt, lang)}>
+				{chatTime(artifact.createdAt, lang)}
+			</span>
+			<button
+				type="button"
+				onclick={jumpToMessage}
+				title={t('ai.jumpToMessage')}
+				aria-label={t('ai.jumpToMessage')}
+				class="text-muted hover:text-fg rounded-md p-1 transition hover:bg-[var(--surface-2)]"
+			>
+				<Icon name="corner-down-right" size={12} />
+			</button>
+		</div>
 	</div>
 
 	{#if artifact.kind === 'chart'}

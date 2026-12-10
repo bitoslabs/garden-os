@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Icon from '$lib/components/Icon.svelte';
 	import { settings } from '$lib/stores/settings.svelte';
-	import { localeTag } from '$lib/i18n';
+	import { chatTime, fullTime } from '$lib/utils/format';
 	import { t } from '$lib/utils/i18n.svelte';
 	import type { AiSessionSummary } from '$lib/stores/ai-assistant.svelte';
 
@@ -34,22 +34,7 @@
 		return q ? sessions.filter((s) => s.title.toLowerCase().includes(q)) : sessions;
 	});
 
-	function timeLabel(iso: string): string {
-		const time = new Date(iso).getTime();
-		if (!Number.isFinite(time)) return '';
-		const diff = Date.now() - time;
-		const minutes = Math.floor(diff / 60_000);
-		if (minutes < 1) return 'now';
-		if (minutes < 60) return `${minutes}m`;
-		const hours = Math.floor(minutes / 60);
-		if (hours < 24) return `${hours}h`;
-		const days = Math.floor(hours / 24);
-		if (days < 7) return `${days}d`;
-		return new Date(iso).toLocaleDateString(localeTag(settings.value.locale.lang), {
-			month: 'short',
-			day: 'numeric'
-		});
-	}
+	const lang = $derived(settings.value.locale.lang);
 
 	function selectOnFocus(node: HTMLInputElement) {
 		requestAnimationFrame(() => {
@@ -177,7 +162,9 @@
 								</span>
 							</div>
 							<div class="text-muted mt-0.5 flex items-center gap-1.5 text-[10px]">
-								<span>{timeLabel(session.updatedAt)}</span>
+								<span title={fullTime(session.updatedAt, lang)}
+									>{chatTime(session.updatedAt, lang)}</span
+								>
 								<span>·</span>
 								<span>{t('ai.messagesCount', { count: session.messageCount })}</span>
 							</div>

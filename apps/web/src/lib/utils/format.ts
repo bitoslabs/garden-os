@@ -63,6 +63,30 @@ export function relTime(iso: string, locale: Locale = 'en'): string {
 	return new Date(iso).toLocaleDateString(localeTag(locale), { month: 'short', day: 'numeric' });
 }
 
+/** Compact time for chat bubbles: clock time today, date for older messages. */
+export function chatTime(iso: string, locale: Locale = 'en'): string {
+	const d = new Date(iso);
+	if (!Number.isFinite(d.getTime())) return '';
+	const now = new Date();
+	if (d.toDateString() === now.toDateString()) {
+		return d.toLocaleTimeString(localeTag(locale), { hour: '2-digit', minute: '2-digit' });
+	}
+	return d.toLocaleDateString(localeTag(locale), { month: 'short', day: 'numeric' });
+}
+
+/** Full localized date + time for tooltips. */
+export function fullTime(iso: string, locale: Locale = 'en'): string {
+	const d = new Date(iso);
+	if (!Number.isFinite(d.getTime())) return '';
+	return d.toLocaleString(localeTag(locale), {
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric',
+		hour: '2-digit',
+		minute: '2-digit'
+	});
+}
+
 export function greeting(): string {
 	const h = new Date().getHours();
 	if (h < 12) return 'Good morning';

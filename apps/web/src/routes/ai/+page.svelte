@@ -11,6 +11,7 @@
 	import { bdgoAi } from '$lib/stores/bdgo-ai-client.svelte';
 	import { CUSTOM_PROVIDER_PRESETS } from '$lib/stores/ai-secrets.svelte';
 	import { t } from '$lib/utils/i18n.svelte';
+	import { chatTime, fullTime } from '$lib/utils/format';
 	import { extractAiArtifacts } from '$lib/utils/ai-artifacts';
 
 	let messagesContainer = $state<HTMLDivElement | null>(null);
@@ -23,6 +24,7 @@
 	});
 
 	const ai = $derived(settings.value.ai);
+	const lang = $derived(settings.value.locale.lang);
 	const artifacts = $derived(extractAiArtifacts(aiAssistant.messages));
 	const activeScopeCount = $derived(Object.values(ai.privacy).filter(Boolean).length);
 	const totalScopeCount = $derived(Object.keys(ai.privacy).length);
@@ -342,6 +344,12 @@
 										{/if}
 										<div>{msg.content}</div>
 									</div>
+									<div
+										class="text-muted mt-1 pr-1 text-[10px]"
+										title={fullTime(msg.createdAt, lang)}
+									>
+										{chatTime(msg.createdAt, lang)}
+									</div>
 								{:else}
 									<div class="flex w-full items-start gap-2">
 										<AiSparkleMark
@@ -381,18 +389,26 @@
 												<div
 													class="mt-2 flex items-center justify-between gap-2 border-t border-[var(--border)]/50 pt-1.5"
 												>
-													<button
-														type="button"
-														onclick={() => void copyReply(msg.id, msg.content)}
-														class="text-muted hover:text-fg inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition hover:bg-[var(--surface-2)]"
-													>
-														<Icon
-															name={copiedMsgId === msg.id ? 'check' : 'copy'}
-															size={11}
-															class={copiedMsgId === msg.id ? 'text-emerald-400' : ''}
-														/>
-														{copiedMsgId === msg.id ? t('ai.copied') : t('ai.copy')}
-													</button>
+													<div class="flex items-center gap-2">
+														<span
+															class="text-muted text-[10px]"
+															title={fullTime(msg.createdAt, lang)}
+														>
+															{chatTime(msg.createdAt, lang)}
+														</span>
+														<button
+															type="button"
+															onclick={() => void copyReply(msg.id, msg.content)}
+															class="text-muted hover:text-fg inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium transition hover:bg-[var(--surface-2)]"
+														>
+															<Icon
+																name={copiedMsgId === msg.id ? 'check' : 'copy'}
+																size={11}
+																class={copiedMsgId === msg.id ? 'text-emerald-400' : ''}
+															/>
+															{copiedMsgId === msg.id ? t('ai.copied') : t('ai.copy')}
+														</button>
+													</div>
 													{#if msgArtifacts.length > 0}
 														<button
 															type="button"
