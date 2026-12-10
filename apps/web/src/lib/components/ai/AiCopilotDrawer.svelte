@@ -11,6 +11,7 @@
 	import { t } from '$lib/utils/i18n.svelte';
 
 	let promptInput = $state('');
+	let promptInputEl = $state<HTMLTextAreaElement | null>(null);
 	let attachments = $state<AiAttachment[]>([]);
 	let fileInputEl = $state<HTMLInputElement | null>(null);
 	let cameraInputEl = $state<HTMLInputElement | null>(null);
@@ -208,6 +209,13 @@
 		const loggedIn = settings.isLoggedIn;
 		if (enabled && mode === 'bdgo' && loggedIn) {
 			untrack(() => void bdgoAi.autoConnect());
+		}
+	});
+
+	$effect(() => {
+		if (aiAssistant.open && promptInputEl) {
+			const el = promptInputEl;
+			requestAnimationFrame(() => el.focus({ preventScroll: true }));
 		}
 	});
 
@@ -738,6 +746,7 @@
 						class="rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3 pt-2.5 pb-2 transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/20"
 					>
 						<textarea
+							bind:this={promptInputEl}
 							rows="2"
 							bind:value={promptInput}
 							onkeydown={handleInputKeydown}
