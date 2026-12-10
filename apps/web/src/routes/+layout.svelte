@@ -13,6 +13,7 @@
 	import QuickSettings from '$lib/components/app/QuickSettings.svelte';
 	import AiCopilotDrawer from '$lib/components/ai/AiCopilotDrawer.svelte';
 	import QuickLogFab from '$lib/components/ui/QuickLogFab.svelte';
+	import LiquidGlassRefraction from '$lib/components/app/LiquidGlassRefraction.svelte';
 	import Toaster from '$lib/components/app/Toaster.svelte';
 	import { aiSecrets } from '$lib/stores/ai-secrets.svelte';
 	import { aiAssistant } from '$lib/stores/ai-assistant.svelte';
@@ -52,40 +53,9 @@
 
 <ModeWatcher />
 
-<!-- True Convex-Bezel Lens SVG Filter (flat crisp center + strong optical edge refraction like Apple Regular Glass) -->
+<!-- Real per-pixel rim refraction (SDF displacement map) on Chromium only; CSS is the fallback everywhere else. -->
 {#if settings.value.appearance.surfaceStyle === 'liquid-glass'}
-	<svg aria-hidden="true" class="pointer-events-none fixed h-0 w-0 opacity-0">
-		<defs>
-			<filter
-				id="liquid-water-refract"
-				x="0%"
-				y="0%"
-				width="100%"
-				height="100%"
-				primitiveUnits="objectBoundingBox"
-				color-interpolation-filters="sRGB"
-			>
-				<!-- Neutral #808080 center with curved R(x)/G(y) refraction bezel only at the edges -->
-				<feImage
-					x="0"
-					y="0"
-					width="1"
-					height="1"
-					preserveAspectRatio="none"
-					result="lensMap"
-					href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='gx' x1='0%25' y1='0%25' x2='100%25' y2='0%25'%3E%3Cstop offset='0%25' stop-color='%23ff8080'/%3E%3Cstop offset='14%25' stop-color='%23808080'/%3E%3Cstop offset='86%25' stop-color='%23808080'/%3E%3Cstop offset='100%25' stop-color='%23008080'/%3E%3C/linearGradient%3E%3ClinearGradient id='gy' x1='0%25' y1='0%25' x2='0%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2380ff80'/%3E%3Cstop offset='18%25' stop-color='%23808080'/%3E%3Cstop offset='82%25' stop-color='%23808080'/%3E%3Cstop offset='100%25' stop-color='%23800080'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='100' height='100' fill='url(%23gx)'/%3E%3Crect width='100' height='100' fill='url(%23gy)' style='mix-blend-mode:hard-light' opacity='0.5'/%3E%3C/svg%3E"
-				/>
-				<feDisplacementMap
-					in="SourceGraphic"
-					in2="lensMap"
-					scale="0.065"
-					xChannelSelector="R"
-					yChannelSelector="G"
-					result="refracted"
-				/>
-			</filter>
-		</defs>
-	</svg>
+	<LiquidGlassRefraction />
 {/if}
 
 <svelte:window on:keydown={onKeydown} />
@@ -105,7 +75,9 @@
 		<AppHeader />
 		<div class="flex flex-1 md:min-h-0 md:overflow-hidden">
 			<AppSidebar />
-			<main class="min-w-0 flex-1 px-3 pt-2 pb-14 sm:px-5 md:min-h-0 md:overflow-y-auto md:px-6 md:pb-8 lg:px-8">
+			<main
+				class="min-w-0 flex-1 px-3 pt-2 pb-14 sm:px-5 md:min-h-0 md:overflow-y-auto md:px-6 md:pb-8 lg:px-8"
+			>
 				<div class="mx-auto w-full max-w-[1360px]">
 					{@render children()}
 				</div>

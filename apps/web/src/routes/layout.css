@@ -188,10 +188,14 @@ html[data-density='compact'] .list-pagination {
 
 html[data-surface='liquid-glass'] body {
 	background-image:
-		radial-gradient(ellipse 46% 42% at 14% 14%, color-mix(in srgb, var(--accent) 44%, transparent), transparent 58%),
+		radial-gradient(
+			ellipse 46% 42% at 14% 14%,
+			color-mix(in srgb, var(--accent) 44%, transparent),
+			transparent 58%
+		),
 		radial-gradient(ellipse 44% 40% at 86% 16%, rgba(14, 165, 233, 0.42), transparent 55%),
 		radial-gradient(ellipse 48% 44% at 78% 84%, rgba(249, 115, 22, 0.36), transparent 58%),
-		radial-gradient(ellipse 44% 40% at 18% 82%, rgba(139, 92, 246, 0.30), transparent 56%),
+		radial-gradient(ellipse 44% 40% at 18% 82%, rgba(139, 92, 246, 0.3), transparent 56%),
 		linear-gradient(155deg, #dce8d8 0%, #e7eff1 50%, #e5e8df 100%);
 	background-size: 118% 118%;
 	background-attachment: fixed;
@@ -200,7 +204,11 @@ html[data-surface='liquid-glass'] body {
 
 html.dark[data-surface='liquid-glass'] body {
 	background-image:
-		radial-gradient(ellipse 48% 44% at 14% 14%, color-mix(in srgb, var(--accent) 40%, transparent), transparent 56%),
+		radial-gradient(
+			ellipse 48% 44% at 14% 14%,
+			color-mix(in srgb, var(--accent) 40%, transparent),
+			transparent 56%
+		),
 		radial-gradient(ellipse 46% 42% at 86% 18%, rgba(14, 165, 233, 0.44), transparent 55%),
 		radial-gradient(ellipse 50% 46% at 78% 86%, rgba(234, 88, 12, 0.46), transparent 58%),
 		radial-gradient(ellipse 44% 42% at 18% 84%, rgba(139, 92, 246, 0.34), transparent 56%),
@@ -222,65 +230,52 @@ html[data-surface='liquid-glass'] .bento-card:not(.fixed):not(.absolute) {
 	position: relative;
 }
 
-/* Crystal-clear water-droplet lens + razor-thin hairline meniscus rim */
+/* Crystal-clear water lens: light tint, small blur + saturation, hairline rim.
+   Chromium layers per-pixel rim refraction on top via <LiquidGlassRefraction>.
+   Keep the blur small so the flat middle has sharp content left to bend. */
 html[data-surface='liquid-glass'] .glass,
 html[data-surface='liquid-glass'] .bento-card {
 	background: linear-gradient(
 		135deg,
-		rgba(255, 255, 255, 0.34) 0%,
-		rgba(255, 255, 255, 0.12) 48%,
-		rgba(255, 255, 255, 0.24) 100%
+		rgba(255, 255, 255, 0.2) 0%,
+		rgba(255, 255, 255, 0.06) 48%,
+		rgba(255, 255, 255, 0.14) 100%
 	);
-	backdrop-filter: blur(14px) saturate(220%) contrast(1.04) brightness(1.06);
-	-webkit-backdrop-filter: blur(14px) saturate(220%) contrast(1.04) brightness(1.06);
+	backdrop-filter: blur(6px) saturate(165%);
+	-webkit-backdrop-filter: blur(6px) saturate(165%);
 	border: 0.5px solid rgba(255, 255, 255, 0.45);
 	box-shadow:
-		inset 0 0.75px 1px rgba(255, 255, 255, 0.85),
-		inset 0.75px 0 1px rgba(255, 255, 255, 0.35),
-		inset 0 -0.75px 1.5px rgba(255, 255, 255, 0.22),
-		0 12px 32px -8px rgba(15, 28, 36, 0.12),
-		0 1px 4px rgba(15, 28, 36, 0.05);
-}
-
-/* Enable real convex-bezel optical refraction on Chromium/Blink (ultra-low blur so edges bend crisply like Regular Glass) */
-@supports (backdrop-filter: url(#liquid-water-refract) blur(2px)) {
-	html[data-surface='liquid-glass'] .glass,
-	html[data-surface='liquid-glass'] .bento-card {
-		backdrop-filter: url(#liquid-water-refract) blur(3px) saturate(190%) contrast(1.04) brightness(1.04);
-	}
-	html[data-surface='liquid-glass'] header .bento-card,
-	html[data-surface='liquid-glass'] .list-pagination.bento-card {
-		backdrop-filter: url(#liquid-water-refract) blur(1.5px) saturate(200%) contrast(1.06) brightness(1.05);
-	}
+		inset 0 0.75px 0 rgba(255, 255, 255, 0.7),
+		inset 0 -0.75px 0 rgba(255, 255, 255, 0.15),
+		inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+		0 10px 30px -8px rgba(15, 28, 36, 0.22);
 }
 
 html.dark[data-surface='liquid-glass'] .glass,
 html.dark[data-surface='liquid-glass'] .bento-card {
 	background: linear-gradient(
 		135deg,
-		rgba(255, 255, 255, 0.11) 0%,
-		rgba(255, 255, 255, 0.025) 50%,
-		rgba(255, 255, 255, 0.075) 100%
+		rgba(255, 255, 255, 0.09) 0%,
+		rgba(255, 255, 255, 0.02) 50%,
+		rgba(255, 255, 255, 0.06) 100%
 	);
-	backdrop-filter: blur(14px) saturate(230%) contrast(1.06) brightness(1.1);
-	-webkit-backdrop-filter: blur(14px) saturate(230%) contrast(1.06) brightness(1.1);
+	backdrop-filter: blur(6px) saturate(175%);
+	-webkit-backdrop-filter: blur(6px) saturate(175%);
 	border: 0.5px solid rgba(255, 255, 255, 0.18);
 	box-shadow:
-		inset 0 0.75px 1px rgba(255, 255, 255, 0.38),
-		inset 0.75px 0 1px rgba(255, 255, 255, 0.14),
-		inset 0 -0.75px 1.5px rgba(255, 255, 255, 0.10),
-		0 16px 40px -8px rgba(0, 0, 0, 0.54),
-		0 2px 8px rgba(0, 0, 0, 0.30);
+		inset 0 0.75px 0 rgba(255, 255, 255, 0.34),
+		inset 0 -0.75px 0 rgba(255, 255, 255, 0.09),
+		inset 0 0 0 1px rgba(255, 255, 255, 0.07),
+		0 16px 40px -8px rgba(0, 0, 0, 0.54);
 }
 
-@supports (backdrop-filter: url(#liquid-water-refract) blur(2px)) {
-	html.dark[data-surface='liquid-glass'] .glass,
-	html.dark[data-surface='liquid-glass'] .bento-card {
-		backdrop-filter: url(#liquid-water-refract) blur(3px) saturate(200%) contrast(1.06) brightness(1.08);
-	}
-	html.dark[data-surface='liquid-glass'] header .bento-card,
-	html.dark[data-surface='liquid-glass'] .list-pagination.bento-card {
-		backdrop-filter: url(#liquid-water-refract) blur(1.5px) saturate(210%) contrast(1.08) brightness(1.1);
+/* Solid fallback when transparency is reduced or higher contrast is requested */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+	html[data-surface='liquid-glass'] .glass,
+	html[data-surface='liquid-glass'] .bento-card {
+		background: var(--panel) !important;
+		backdrop-filter: none !important;
+		-webkit-backdrop-filter: none !important;
 	}
 }
 
@@ -522,7 +517,9 @@ body {
 		background: var(--panel);
 		border: 1px solid var(--border);
 		box-shadow: 0 2px 14px rgba(20, 24, 16, 0.04);
-		transition: border-color 0.2s ease, box-shadow 0.2s ease;
+		transition:
+			border-color 0.2s ease,
+			box-shadow 0.2s ease;
 	}
 	:root.dark .glass {
 		background: var(--surface);
@@ -542,7 +539,10 @@ body {
 		border: 1px solid var(--border);
 		border-radius: 1.5rem;
 		box-shadow: 0 2px 14px rgba(20, 24, 16, 0.04);
-		transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+		transition:
+			border-color 0.2s ease,
+			transform 0.2s ease,
+			box-shadow 0.2s ease;
 	}
 	:root.dark .bento-card {
 		background: var(--surface);
