@@ -17,6 +17,7 @@ export interface AccentPreset {
 }
 
 export const ACCENTS: AccentPreset[] = [
+	{ key: 'mono', label: 'Mono Ink', dark: '#f4f4f6', light: '#111114', swatch: '#18181b' },
 	{ key: 'neutral', label: 'Neutral', dark: '#a3a3a3', light: '#525252', swatch: '#a3a3a3' },
 	{ key: 'lime', label: 'Lime', dark: '#c4f042', light: '#4d7c0f', swatch: '#c4f042' },
 	{ key: 'emerald', label: 'Emerald', dark: '#34d399', light: '#059669', swatch: '#34d399' },
