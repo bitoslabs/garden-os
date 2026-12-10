@@ -20,6 +20,7 @@
 	const surfaceOpts: { value: SurfaceStyle; label: string }[] = [
 		{ value: 'classic', label: 'Classic' },
 		{ value: 'frosted-matte', label: 'Frosted Matte' },
+		{ value: 'mono-silk', label: 'Mono Silk' },
 		{ value: 'frosted', label: 'Frosted Glass' },
 		{ value: 'liquid-glass', label: 'Liquid' },
 		{ value: 'morphism', label: 'Morphism' },

@@ -137,9 +137,15 @@
 		{
 			value: 'frosted-matte',
 			label: 'Frosted Matte',
-			desc: 'Soft matte mist, no glass shine',
-			badge: 'New',
+			desc: 'Soft botanical matte, no glass',
 			icon: 'cloud'
+		},
+		{
+			value: 'mono-silk',
+			label: 'Mono Silk',
+			desc: 'Swiss satin mist + crisp rim',
+			badge: 'New',
+			icon: 'contrast'
 		},
 		{
 			value: 'frosted',
@@ -288,11 +294,13 @@
 									? 'bg-gradient-to-br from-emerald-400/25 via-sky-400/20 to-amber-300/25'
 									: opt.value === 'frosted-matte'
 										? 'bg-[#e8eee6] dark:bg-[#111712]'
-										: opt.value === 'morphism'
-											? 'bg-[#e7ede4] dark:bg-[#111712]'
-											: opt.value === 'high-contrast'
-												? 'bg-[var(--bg)]'
-												: 'bg-[var(--bg-2)]'}"
+										: opt.value === 'mono-silk'
+											? 'bg-[#dcdfe4] dark:bg-[#0e1012]'
+											: opt.value === 'morphism'
+												? 'bg-[#e7ede4] dark:bg-[#111712]'
+												: opt.value === 'high-contrast'
+													? 'bg-[var(--bg)]'
+													: 'bg-[var(--bg-2)]'}"
 						>
 							<div
 								class="flex h-8 w-20 items-center justify-between rounded-lg px-2 {opt.value ===
@@ -302,7 +310,9 @@
 										? 'border border-white/60 bg-white/55 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-md dark:border-white/15 dark:bg-black/45'
 										: opt.value === 'frosted-matte'
 											? 'border border-black/10 bg-[#f7faf6] shadow-[0_3px_10px_rgba(20,30,16,0.06)] dark:border-white/10 dark:bg-[#182019]'
-											: opt.value === 'morphism'
+											: opt.value === 'mono-silk'
+												? 'border border-white/85 bg-gradient-to-b from-white/95 to-[#eaecf0] shadow-[inset_0_1px_0_rgba(255,255,255,1),0_2px_8px_rgba(0,0,0,0.05)] dark:border-white/10 dark:from-[#20242a] dark:to-[#16191d]'
+												: opt.value === 'morphism'
 												? 'bg-[#ecf1e9] shadow-[4px_4px_8px_rgba(18,30,14,0.12),-4px_-4px_8px_rgba(255,255,255,0.9)] dark:bg-[#111712] dark:shadow-[4px_4px_8px_rgba(0,0,0,0.6),-3px_-3px_7px_rgba(255,255,255,0.05)]'
 												: opt.value === 'high-contrast'
 													? 'border-2 border-[var(--fg)] bg-[var(--panel)]'

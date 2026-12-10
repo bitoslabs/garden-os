@@ -215,6 +215,7 @@ export type { WeatherSettings };
 export type SurfaceStyle =
 	| 'classic'
 	| 'frosted-matte'
+	| 'mono-silk'
 	| 'frosted'
 	| 'liquid-glass'
 	| 'morphism'

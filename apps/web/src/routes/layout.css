@@ -425,8 +425,87 @@ html.dark[data-surface='liquid-glass'] .input-glass {
 	box-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.24);
 }
 
-/* 2A. Frosted Matte (Swiss Monochrome / Satin Matte Mist — zero glass blur, crisp 1px inner rim) */
+/* 2A. Frosted Matte (Pure matte botanical mist — zero glass shine, zero blur overhead) */
 html[data-surface='frosted-matte'] {
+	--bg: #edf1ec;
+	--bg-2: #e5ebe3;
+	--panel: #f7faf6;
+	--surface: #f7faf6;
+	--surface-2: #eef2ec;
+	--surface-3: #e3e9e1;
+	--border: rgba(24, 36, 20, 0.08);
+	--border-bright: rgba(24, 36, 20, 0.15);
+	--glass-blur: 0px;
+}
+
+html.dark[data-surface='frosted-matte'] {
+	--bg: #0f1410;
+	--bg-2: #141b15;
+	--panel: #171f18;
+	--surface: #171f18;
+	--surface-2: #1c251d;
+	--surface-3: #232d24;
+	--border: rgba(255, 255, 255, 0.07);
+	--border-bright: rgba(255, 255, 255, 0.14);
+	--glass-blur: 0px;
+}
+
+html[data-surface='frosted-matte'] body {
+	background-image: linear-gradient(180deg, #eff3ee 0%, #e7ede5 100%);
+	background-attachment: fixed;
+}
+
+html.dark[data-surface='frosted-matte'] body {
+	background-image: linear-gradient(180deg, #0f1410 0%, #121813 100%);
+	background-attachment: fixed;
+}
+
+html[data-surface='frosted-matte'] .glass,
+html[data-surface='frosted-matte'] .bento-card {
+	background-color: #f7faf6;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.026'/%3E%3C/svg%3E");
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	border: 1px solid rgba(24, 36, 20, 0.085);
+	box-shadow: 0 4px 16px -4px rgba(20, 30, 16, 0.06);
+}
+
+html.dark[data-surface='frosted-matte'] .glass,
+html.dark[data-surface='frosted-matte'] .bento-card {
+	background-color: #171f18;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.036'/%3E%3C/svg%3E");
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	border: 1px solid rgba(255, 255, 255, 0.075);
+	box-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.36);
+}
+
+html[data-surface='frosted-matte'] .input-glass {
+	background: #eef2ec;
+	border-color: rgba(24, 36, 20, 0.1);
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+html.dark[data-surface='frosted-matte'] .input-glass {
+	background: #121813;
+	border-color: rgba(255, 255, 255, 0.08);
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+html[data-surface='frosted-matte'] .btn-ghost {
+	background: #f1f5ef;
+	border-color: rgba(24, 36, 20, 0.09);
+}
+
+html.dark[data-surface='frosted-matte'] .btn-ghost {
+	background: #1c241d;
+	border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* 2B. Mono Silk (Swiss Monochrome Satin Mist — silver canvas + 1px inner top rim) */
+html[data-surface='mono-silk'] {
 	--bg: #e2e4e8;
 	--bg-2: #d8dbe0;
 	--panel: #f2f3f6;
@@ -438,7 +517,7 @@ html[data-surface='frosted-matte'] {
 	--glass-blur: 0px;
 }
 
-html.dark[data-surface='frosted-matte'] {
+html.dark[data-surface='mono-silk'] {
 	--bg: #0e1012;
 	--bg-2: #14171a;
 	--panel: #181b1f;
@@ -450,18 +529,18 @@ html.dark[data-surface='frosted-matte'] {
 	--glass-blur: 0px;
 }
 
-html[data-surface='frosted-matte'] body {
+html[data-surface='mono-silk'] body {
 	background-image: linear-gradient(180deg, #e5e7eb 0%, #dcdfe4 100%);
 	background-attachment: fixed;
 }
 
-html.dark[data-surface='frosted-matte'] body {
+html.dark[data-surface='mono-silk'] body {
 	background-image: linear-gradient(180deg, #0e1012 0%, #121518 100%);
 	background-attachment: fixed;
 }
 
-html[data-surface='frosted-matte'] .glass,
-html[data-surface='frosted-matte'] .bento-card {
+html[data-surface='mono-silk'] .glass,
+html[data-surface='mono-silk'] .bento-card {
 	background-color: #f2f3f6;
 	background-image:
 		linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(238, 240, 244, 0.72) 100%),
@@ -474,8 +553,8 @@ html[data-surface='frosted-matte'] .bento-card {
 		0 2px 10px -2px rgba(17, 17, 20, 0.05);
 }
 
-html.dark[data-surface='frosted-matte'] .glass,
-html.dark[data-surface='frosted-matte'] .bento-card {
+html.dark[data-surface='mono-silk'] .glass,
+html.dark[data-surface='mono-silk'] .bento-card {
 	background-color: #181b1f;
 	background-image:
 		linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.01) 100%),
@@ -488,26 +567,26 @@ html.dark[data-surface='frosted-matte'] .bento-card {
 		0 4px 16px -4px rgba(0, 0, 0, 0.38);
 }
 
-html[data-surface='frosted-matte'] .input-glass {
+html[data-surface='mono-silk'] .input-glass {
 	background: #ffffff;
 	border-color: rgba(17, 17, 20, 0.08);
 	backdrop-filter: none;
 	-webkit-backdrop-filter: none;
 }
 
-html.dark[data-surface='frosted-matte'] .input-glass {
+html.dark[data-surface='mono-silk'] .input-glass {
 	background: #121518;
 	border-color: rgba(255, 255, 255, 0.08);
 	backdrop-filter: none;
 	-webkit-backdrop-filter: none;
 }
 
-html[data-surface='frosted-matte'] .btn-ghost {
+html[data-surface='mono-silk'] .btn-ghost {
 	background: rgba(255, 255, 255, 0.86);
 	border-color: rgba(17, 17, 20, 0.07);
 }
 
-html.dark[data-surface='frosted-matte'] .btn-ghost {
+html.dark[data-surface='mono-silk'] .btn-ghost {
 	background: #202429;
 	border-color: rgba(255, 255, 255, 0.08);
 }
