@@ -444,7 +444,17 @@
 						</div>
 					</div>
 
-					<div class="flex items-center gap-2">
+					<div class="flex flex-wrap items-center gap-2">
+						{#if bdgoAi.status === 'connected'}
+							<button
+								type="button"
+								onclick={() => bdgoAi.openTopup()}
+								class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent-dim)] px-3 py-1.5 text-xs font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)]"
+							>
+								<Icon name="zap" size={13} />
+								Top Up Credits
+							</button>
+						{/if}
 						<button
 							type="button"
 							disabled={bdgoAi.status === 'connecting'}

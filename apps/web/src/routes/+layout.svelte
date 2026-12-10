@@ -12,6 +12,7 @@
 	import AppCommandPalette from '$lib/components/app/AppCommandPalette.svelte';
 	import QuickSettings from '$lib/components/app/QuickSettings.svelte';
 	import AiCopilotDrawer from '$lib/components/ai/AiCopilotDrawer.svelte';
+	import AiTopupModal from '$lib/components/ai/AiTopupModal.svelte';
 	import QuickLogFab from '$lib/components/ui/QuickLogFab.svelte';
 	import LiquidGlassRefraction from '$lib/components/app/LiquidGlassRefraction.svelte';
 	import Toaster from '$lib/components/app/Toaster.svelte';
@@ -87,6 +88,7 @@
 		<AppCommandPalette />
 		<QuickLogFab />
 		<AiCopilotDrawer />
+		<AiTopupModal />
 		<Toaster />
 	</div>
 {/if}

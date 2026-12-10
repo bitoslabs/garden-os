@@ -374,13 +374,24 @@
 											: 'bg-[var(--muted)]'}"
 								></span>
 								{bdgoAi.status === 'connected'
-									? t('ai.bdgoLive')
+									? `${t('ai.bdgoLive')}${bdgoAi.balanceUnits !== null ? ` · ${bdgoAi.balanceUnits}` : ''}`
 									: bdgoAi.status === 'connecting'
 										? t('ai.connecting')
 										: bdgoAi.status === 'auth-required'
 											? t('ai.connectNostr')
 											: t('ai.connectBdgo')}
 							</button>
+							{#if bdgoAi.status === 'connected'}
+								<button
+									type="button"
+									onclick={() => bdgoAi.openTopup()}
+									title="Top Up AI Credits"
+									class="inline-flex items-center gap-1 rounded-full border border-[var(--accent)]/40 bg-[var(--accent-dim)] px-2 py-0.5 text-[10px] font-semibold text-[var(--accent)] transition hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)]"
+								>
+									<Icon name="zap" size={10} />
+									Top Up
+								</button>
+							{/if}
 						{/if}
 					</div>
 				</div>

@@ -15,8 +15,10 @@
 	}
 
 	type Block =
-		| { kind: 'heading'; level: 1 | 2 | 3; text: string }
+		| { kind: 'heading'; level: 1 | 2 | 3 | 4; text: string }
+		| { kind: 'hr' }
 		| { kind: 'paragraph'; text: string }
+		| { kind: 'checklist'; items: { checked: boolean; text: string }[] }
 		| { kind: 'list'; ordered: boolean; items: string[] }
 		| { kind: 'quote'; text: string }
 		| { kind: 'table'; headers: string[]; rows: string[][] }
@@ -97,7 +99,7 @@
 				}
 				i++; // skip closing ```
 				const raw = buf.join('\n');
-				if (lang === 'chart') {
+				if (lang === 'chart' || lang === 'json' || lang === '') {
 					const spec = parseChartSpec(raw);
 					if (spec) {
 						out.push({ kind: 'chart', spec });
@@ -108,12 +110,19 @@
 				continue;
 			}
 
-			// Headings (#, ##, ###)
-			const headingMatch = trimmed.match(/^(#{1,3})\s+(.+)$/);
+			// Horizontal rule (---, ***, ___)
+			if (/^(-{3,}|\*{3,}|_{3,})$/.test(trimmed)) {
+				out.push({ kind: 'hr' });
+				i++;
+				continue;
+			}
+
+			// Headings (#, ##, ###, ####)
+			const headingMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
 			if (headingMatch) {
 				out.push({
 					kind: 'heading',
-					level: headingMatch[1].length as 1 | 2 | 3,
+					level: headingMatch[1].length as 1 | 2 | 3 | 4,
 					text: headingMatch[2]
 				});
 				i++;
@@ -148,6 +157,19 @@
 				continue;
 			}
 
+			// Task checklist (- [ ] / - [x])
+			if (/^[-*]\s+\[([ xX])\]\s+/.test(trimmed)) {
+				const items: { checked: boolean; text: string }[] = [];
+				while (i < lines.length) {
+					const m = lines[i].trim().match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);
+					if (!m) break;
+					items.push({ checked: m[1].toLowerCase() === 'x', text: m[2] });
+					i++;
+				}
+				out.push({ kind: 'checklist', items });
+				continue;
+			}
+
 			// Unordered or ordered list
 			if (/^([-*•]|\d+\.)\s+/.test(trimmed)) {
 				const ordered = /^\d+\.\s+/.test(trimmed);
@@ -175,8 +197,10 @@
 				if (
 					!t ||
 					t.startsWith('```') ||
-					/^#{1,3}\s+/.test(t) ||
+					/^(-{3,}|\*{3,}|_{3,})$/.test(t) ||
+					/^#{1,4}\s+/.test(t) ||
 					t.startsWith('>') ||
+					/^[-*]\s+\[([ xX])\]\s+/.test(t) ||
 					/^([-*•]|\d+\.)\s+/.test(t) ||
 					(t.includes('|') && i + 1 < lines.length && isTableSeparator(lines[i + 1]))
 				) {
@@ -309,11 +333,34 @@
 				<h4 class="text-[13px] font-bold text-[var(--fg)]">
 					{@render inlineContent(block.text)}
 				</h4>
-			{:else}
+			{:else if block.level === 3}
 				<h5 class="text-xs font-semibold tracking-wide text-[var(--accent)] uppercase">
 					{@render inlineContent(block.text)}
 				</h5>
+			{:else}
+				<h6 class="text-xs font-semibold text-[var(--fg)]">
+					{@render inlineContent(block.text)}
+				</h6>
 			{/if}
+		{:else if block.kind === 'hr'}
+			<hr class="border-[var(--border)]" />
+		{:else if block.kind === 'checklist'}
+			<ul class="space-y-1">
+				{#each block.items as item, ci (ci)}
+					<li class="flex items-start gap-2 text-[var(--fg)]/95">
+						<span
+							class="mt-0.5 flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded border text-[9px] font-bold {item.checked
+								? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-contrast)]'
+								: 'border-[var(--border-bright)] bg-[var(--surface)]'}"
+						>
+							{#if item.checked}✓{/if}
+						</span>
+						<span class={item.checked ? 'text-[var(--muted)] line-through' : ''}>
+							{@render inlineContent(item.text)}
+						</span>
+					</li>
+				{/each}
+			</ul>
 		{:else if block.kind === 'paragraph'}
 			<p class="whitespace-pre-wrap text-[var(--fg)]/95">
 				{@render inlineContent(block.text)}

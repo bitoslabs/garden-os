@@ -31,6 +31,55 @@ export interface BdgoModelInfo {
 	label: string;
 }
 
+export interface BdgoFreeTierInfo {
+	used?: number;
+	limit?: number;
+	remaining?: number;
+	resetsAt?: string;
+}
+
+export interface BdgoCreditPack {
+	id: string;
+	label?: string;
+	name?: string;
+	credits: string;
+	priceSats?: string | number;
+	priceLak?: string | number;
+	priceThb?: string | number;
+	bonusCredits?: string;
+}
+
+export interface BdgoFxRates {
+	source?: string;
+	updatedAt?: string;
+	btcPriceMinor?: {
+		LAK?: string;
+		THB?: string;
+	};
+}
+
+export interface BdgoPaymentOrder {
+	id: string;
+	rail: 'lightning' | 'bank_qr' | string;
+	status: 'pending' | 'paid' | 'expired' | 'failed' | 'manual_review' | string;
+	currency: string;
+	amountMinor: string;
+	credits: string;
+	externalRef?: string | null;
+	expiresAt?: string | null;
+	paidAt?: string | null;
+	createdAt?: string | null;
+}
+
+export interface BdgoLedgerEntry {
+	id: string;
+	kind?: string;
+	deltaUnits: string;
+	balanceAfter?: string;
+	reason?: string;
+	createdAt?: string;
+}
+
 export type BdgoContentPart =
 	| { type: 'text'; text: string }
 	| { type: 'image'; imageUrl: string; mimeType?: string };
@@ -94,6 +143,12 @@ class BdgoAiClient {
 	lastError = $state<string | null>(null);
 	models = $state<BdgoModelInfo[]>([]);
 	balanceUnits = $state<string | null>(null);
+	freeTier = $state<BdgoFreeTierInfo | null>(null);
+	packs = $state<BdgoCreditPack[]>([]);
+	fxRates = $state<BdgoFxRates | null>(null);
+	orders = $state<BdgoPaymentOrder[]>([]);
+	ledger = $state<BdgoLedgerEntry[]>([]);
+	topupOpen = $state(false);
 	session = $state<BdgoSession | null>(null);
 
 	private connectInFlight: Promise<boolean> | null = null;
@@ -306,6 +361,12 @@ class BdgoAiClient {
 					const acct = (b.account as Record<string, unknown>) ?? b;
 					const units = acct.balanceUnits ?? b.balanceUnits ?? b.balance;
 					if (units !== undefined) this.balanceUnits = String(units);
+					if (b.freeTier && typeof b.freeTier === 'object') {
+						this.freeTier = b.freeTier as BdgoFreeTierInfo;
+					}
+					if (Array.isArray(b.ledger)) {
+						this.ledger = b.ledger as BdgoLedgerEntry[];
+					}
 				}
 
 				this.status = 'connected';
@@ -328,8 +389,179 @@ class BdgoAiClient {
 		this.saveSession(null);
 		this.models = [];
 		this.balanceUnits = null;
+		this.freeTier = null;
+		this.orders = [];
+		this.ledger = [];
 		this.status = 'disconnected';
 		this.lastError = null;
+	}
+
+	openTopup() {
+		this.topupOpen = true;
+	}
+
+	/** Refresh /v1/billing/balance (balanceUnits, freeTier, ledger). */
+	async refreshBalance(): Promise<string | null> {
+		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
+		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');
+		const sess = await this.ensureSession();
+		const res = await fetch(`${baseUrl}/v1/billing/balance`, {
+			method: 'GET',
+			headers: this.headers(sess.accessToken),
+			credentials: 'omit',
+			cache: 'no-store'
+		});
+		if (!res.ok) throw new Error(`Balance check failed (HTTP ${res.status})`);
+		const b = (await res.json()) as Record<string, unknown>;
+		const acct = (b.account as Record<string, unknown>) ?? b;
+		const units = acct.balanceUnits ?? b.balanceUnits ?? b.balance;
+		if (units !== undefined) this.balanceUnits = String(units);
+		if (b.freeTier && typeof b.freeTier === 'object') {
+			this.freeTier = b.freeTier as BdgoFreeTierInfo;
+		}
+		if (Array.isArray(b.ledger)) {
+			this.ledger = b.ledger as BdgoLedgerEntry[];
+		}
+		return this.balanceUnits;
+	}
+
+	/** Fetch available credit packs & live FX rates from /v1/billing/packs. */
+	async fetchPacks(): Promise<{ packs: BdgoCreditPack[]; fx: BdgoFxRates | null }> {
+		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
+		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');
+		const sess = await this.ensureSession();
+		const res = await fetch(`${baseUrl}/v1/billing/packs`, {
+			method: 'GET',
+			headers: this.headers(sess.accessToken),
+			credentials: 'omit',
+			cache: 'no-store'
+		});
+		if (!res.ok) throw new Error(`Failed to load credit packs (HTTP ${res.status})`);
+		const data = (await res.json()) as { packs?: BdgoCreditPack[]; fx?: BdgoFxRates };
+		if (Array.isArray(data.packs)) this.packs = data.packs;
+		if (data.fx) this.fxRates = data.fx;
+		return { packs: this.packs, fx: this.fxRates };
+	}
+
+	/** Create a Bitcoin Lightning top-up order (BOLT11 invoice). */
+	async createLightningTopup(opts: {
+		packId?: string;
+		amountSats?: number;
+	}): Promise<{ order: BdgoPaymentOrder; invoice: string; provider: string }> {
+		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
+		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');
+		const sess = await this.ensureSession();
+		const res = await fetch(`${baseUrl}/v1/billing/topup/lightning`, {
+			method: 'POST',
+			headers: this.headers(sess.accessToken, true),
+			body: JSON.stringify(opts),
+			credentials: 'omit',
+			cache: 'no-store'
+		});
+		if (!res.ok) {
+			const txt = await res.text().catch(() => '');
+			throw new Error(txt || `Lightning invoice failed (HTTP ${res.status})`);
+		}
+		const data = (await res.json()) as {
+			order: BdgoPaymentOrder;
+			invoice: string;
+			provider: string;
+		};
+		return data;
+	}
+
+	/** Create a Bank QR (LAK LaoQR / THB PromptPay) top-up order. */
+	async createBankQrTopup(opts: {
+		currency: 'LAK' | 'THB';
+		packId?: string;
+		amountMinor?: number;
+	}): Promise<{ order: BdgoPaymentOrder; qrString: string; provider: string }> {
+		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
+		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');
+		const sess = await this.ensureSession();
+		const res = await fetch(`${baseUrl}/v1/billing/topup/bank-qr`, {
+			method: 'POST',
+			headers: this.headers(sess.accessToken, true),
+			body: JSON.stringify(opts),
+			credentials: 'omit',
+			cache: 'no-store'
+		});
+		if (!res.ok) {
+			const txt = await res.text().catch(() => '');
+			throw new Error(txt || `Bank QR order failed (HTTP ${res.status})`);
+		}
+		const data = (await res.json()) as {
+			order: BdgoPaymentOrder;
+			qrString: string;
+			provider: string;
+		};
+		return data;
+	}
+
+	/** Check live payment status for an order (also polls Lightning provider). */
+	async checkOrder(orderId: string): Promise<BdgoPaymentOrder> {
+		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
+		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');
+		const sess = await this.ensureSession();
+		const res = await fetch(`${baseUrl}/v1/billing/orders/${encodeURIComponent(orderId)}`, {
+			method: 'GET',
+			headers: this.headers(sess.accessToken),
+			credentials: 'omit',
+			cache: 'no-store'
+		});
+		if (!res.ok) throw new Error(`Order status check failed (HTTP ${res.status})`);
+		const data = (await res.json()) as { order: BdgoPaymentOrder };
+		if (data.order?.status === 'paid') {
+			void this.refreshBalance();
+		}
+		return data.order;
+	}
+
+	/** Upload a bank transfer slip image (data:image/...) for instant verification. */
+	async uploadOrderSlip(
+		orderId: string,
+		imageDataUrl: string
+	): Promise<{ status: string; autoApproved: boolean; verification?: { reason?: string } }> {
+		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
+		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');
+		const sess = await this.ensureSession();
+		const res = await fetch(`${baseUrl}/v1/billing/orders/${encodeURIComponent(orderId)}/slip`, {
+			method: 'POST',
+			headers: this.headers(sess.accessToken, true),
+			body: JSON.stringify({ imageDataUrl }),
+			credentials: 'omit',
+			cache: 'no-store'
+		});
+		if (!res.ok) {
+			const txt = await res.text().catch(() => '');
+			throw new Error(txt || `Slip verification failed (HTTP ${res.status})`);
+		}
+		const data = (await res.json()) as {
+			status: string;
+			autoApproved: boolean;
+			verification?: { reason?: string };
+		};
+		if (data.status === 'paid' || data.autoApproved) {
+			void this.refreshBalance();
+		}
+		return data;
+	}
+
+	/** Fetch recent top-up payment orders. */
+	async fetchOrders(): Promise<BdgoPaymentOrder[]> {
+		const baseUrl = normalizeUrl(settings.value.ai.bdgo.baseUrl);
+		if (!baseUrl) throw new Error('Invalid bdgo-ai-service URL');
+		const sess = await this.ensureSession();
+		const res = await fetch(`${baseUrl}/v1/billing/orders`, {
+			method: 'GET',
+			headers: this.headers(sess.accessToken),
+			credentials: 'omit',
+			cache: 'no-store'
+		});
+		if (!res.ok) throw new Error(`Failed to load orders (HTTP ${res.status})`);
+		const data = (await res.json()) as { orders?: BdgoPaymentOrder[] };
+		if (Array.isArray(data.orders)) this.orders = data.orders;
+		return this.orders;
 	}
 
 	/** Call /v1/ai/transcribe for Lao/Thai/English voice-to-text. */
@@ -393,6 +625,9 @@ class BdgoAiClient {
 		if (res.status === 401) {
 			this.saveSession(null);
 			throw new Error('bdgo-ai-service session expired');
+		}
+		if (res.status === 402) {
+			throw new Error('Insufficient AI credits (HTTP 402) — click Top Up to add credits.');
 		}
 		if (!res.ok) {
 			throw new Error(`bdgo-ai-service HTTP ${res.status}`);

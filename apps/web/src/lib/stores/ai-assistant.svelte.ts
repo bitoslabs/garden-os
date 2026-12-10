@@ -1436,8 +1436,12 @@ class AiAssistantStore {
 			return { role: m.role, content: m.content };
 		});
 
+		const formattedContext =
+			'Format replies cleanly with Markdown headings, tables, checklists (- [ ]), and optional ```chart JSON blocks ({"type":"bar"|"line"|"donut","title":"...","unit":"...","data":[{"label":"...","value":10}]}).\n\n' +
+			contextText;
+
 		return await bdgoAi.chat({
-			context: contextText,
+			context: formattedContext,
 			messages: chatMessages
 		});
 	}
