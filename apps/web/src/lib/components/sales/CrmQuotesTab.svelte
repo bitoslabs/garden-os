@@ -203,7 +203,7 @@
 				<button
 					type="button"
 					class="rounded-lg px-2.5 py-1 text-xs font-semibold capitalize transition {typeFilter === ct
-						? 'bg-[var(--accent)] text-white'
+						? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
 						: 'bg-[var(--surface-2)] text-muted hover:text-[var(--fg)]'}"
 					onclick={() => (typeFilter = ct as 'all' | CustomerType)}
 				>

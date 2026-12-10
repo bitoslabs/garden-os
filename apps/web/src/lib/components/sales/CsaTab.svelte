@@ -225,7 +225,7 @@
 						<button
 							type="button"
 							class="rounded-lg px-2.5 py-1 font-semibold capitalize transition {statusFilter === st
-								? 'bg-[var(--accent)] text-white'
+								? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
 								: 'text-muted hover:text-[var(--fg)]'}"
 							onclick={() => (statusFilter = st as 'all' | CsaStatus)}
 						>

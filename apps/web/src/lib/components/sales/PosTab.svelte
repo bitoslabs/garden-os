@@ -33,6 +33,7 @@
 	let onlyInStock = $state(true);
 	let cart = $state<CartLine[]>([]);
 	let selectedCustomerId = $state<string>('');
+	let categoryFilter = $state<'all' | 'produce' | 'livestock' | 'weight'>('all');
 	let channel = $state<SalesChannel>('pos');
 	let paymentMethod = $state<PaymentMethod>('cash');
 	let discount = $state<number>(0);
@@ -99,6 +100,9 @@
 		const q = searchQuery.trim().toLowerCase();
 		return sales.state.productSkus.filter((s) => {
 			if (onlyInStock && s.availableStock <= 0) return false;
+			if (categoryFilter === 'produce' && s.livestockProduct) return false;
+			if (categoryFilter === 'livestock' && !s.livestockProduct) return false;
+			if (categoryFilter === 'weight' && !s.sellByWeight) return false;
 			if (!q) return true;
 			const crop = sales.cropName(s.cropId).toLowerCase();
 			return (
@@ -238,10 +242,10 @@
 	}
 </script>
 
-<div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+<div class="grid grid-cols-1 gap-5 pb-24 lg:grid-cols-12">
 	<!-- Left: Product SKU Grid -->
 	<div class="space-y-4 lg:col-span-7 xl:col-span-8">
-		<GlassCard class="p-4">
+		<GlassCard class="space-y-3 p-4">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div class="relative min-w-[200px] flex-1">
 					<Icon
@@ -268,6 +272,27 @@
 					</span>
 				</div>
 			</div>
+
+			<!-- Quick Category Filter Pills -->
+			<div class="flex flex-wrap items-center gap-1.5">
+				{#each [
+					{ id: 'all', label: 'All SKUs' },
+					{ id: 'produce', label: 'Produce' },
+					{ id: 'livestock', label: 'Eggs & Livestock' },
+					{ id: 'weight', label: 'Catch-Weight' }
+				] as const as cat (cat.id)}
+					<button
+						type="button"
+						onclick={() => (categoryFilter = cat.id)}
+						class="rounded-full px-3 py-1 text-[11px] font-semibold transition {categoryFilter ===
+						cat.id
+							? 'bg-[var(--accent)] text-[var(--accent-contrast)] shadow-xs'
+							: 'bg-[var(--surface-2)] text-muted hover:text-[var(--fg)]'}"
+					>
+						{cat.label}
+					</button>
+				{/each}
+			</div>
 		</GlassCard>
 
 		{#if filteredSkus.length}
@@ -278,7 +303,7 @@
 					{@const primaryLot = sku.linkedLotIds?.[0] ? sales.lotById[sku.linkedLotIds[0]] : null}
 					<button
 						type="button"
-						class="glass stat-card group relative flex flex-col justify-between rounded-2xl p-4 text-left transition {inCart
+						class="glass stat-card group relative flex h-full flex-col justify-between rounded-2xl p-4 text-left transition {inCart
 							? 'ring-2 ring-[var(--accent)]'
 							: ''}"
 						onclick={() => addToCart(sku)}
@@ -317,7 +342,7 @@
 							{/if}
 						</div>
 
-						<div class="border-app mt-3 flex items-end justify-between border-t pt-2.5">
+						<div class="border-app mt-auto flex items-end justify-between border-t pt-3">
 							<div>
 								<div class="display-font text-lg font-bold tabular-nums">
 									{fmtMoney(price, sku.currency)}
@@ -330,7 +355,7 @@
 								</div>
 							</div>
 							<span
-								class="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-sm transition group-hover:scale-105"
+								class="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--accent)] text-[var(--accent-contrast)] shadow-sm transition group-hover:scale-105"
 							>
 								{#if inCart}
 									<span class="text-xs font-bold">{inCart.qty}</span>
@@ -354,12 +379,17 @@
 	</div>
 
 	<!-- Right: Cart & Checkout Register -->
-	<div class="lg:col-span-5 xl:col-span-4">
+	<div id="pos-register-card" class="lg:col-span-5 xl:col-span-4">
 		<GlassCard class="sticky top-4 space-y-4 p-5">
 			<div class="flex items-center justify-between">
 				<div class="flex items-center gap-2">
 					<Icon name="shopping-cart" size={17} class="text-accent" />
-					<h2 class="display-font text-lg font-bold">Farmstand Register</h2>
+					<h2 class="display-font text-base font-bold">Farmstand Register</h2>
+					<span
+						class="rounded-full bg-[var(--surface-2)] px-2 py-0.5 text-[10px] font-semibold text-muted tabular-nums"
+					>
+						{pricedLines.length}
+					</span>
 				</div>
 				{#if cart.length}
 					<button
@@ -396,7 +426,7 @@
 							<button
 								type="button"
 								class="rounded-lg px-2 py-1.5 text-xs font-semibold transition {channel === ch.id
-									? 'bg-[var(--accent)] text-white'
+									? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
 									: 'bg-[var(--surface-2)] text-muted hover:text-[var(--fg)]'}"
 								onclick={() => (channel = ch.id)}
 							>
@@ -490,27 +520,27 @@
 						</div>
 					{/each}
 				{:else}
-					<div class="text-muted py-6 text-center text-xs">
+					<div class="text-muted py-4 text-center text-xs">
 						Tap any produce SKU on the left to add to the register.
 					</div>
 				{/if}
 			</div>
 
-			<!-- Payment Method Selector -->
+			<!-- Compact Inline Pill Payment Method Selector (zero orphan rows, keeps Checkout visible) -->
 			<div>
 				<span class="text-muted text-[11px] font-medium uppercase tracking-wider">Payment Method</span>
-				<div class="mt-1.5 grid grid-cols-3 gap-1.5 sm:grid-cols-4 lg:grid-cols-3">
+				<div class="mt-1.5 flex flex-wrap gap-1.5">
 					{#each PAYMENT_METHODS as pm (pm.id)}
 						<button
 							type="button"
-							class="flex flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2 text-[11px] font-semibold transition {paymentMethod ===
+							class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition {paymentMethod ===
 							pm.id
-								? 'border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--accent)]'
-								: 'border-app bg-[var(--surface-2)]/50 text-muted hover:text-[var(--fg)]'}"
+								? 'border-[var(--accent)] bg-[var(--accent-dim)] text-[var(--accent)]'
+								: 'border-app bg-[var(--surface-2)]/60 text-muted hover:text-[var(--fg)]'}"
 							onclick={() => (paymentMethod = pm.id)}
 						>
-							<Icon name={pm.icon} size={14} />
-							<span class="truncate">{pm.label}</span>
+							<Icon name={pm.icon} size={13} />
+							<span>{pm.label}</span>
 						</button>
 					{/each}
 				</div>
@@ -557,7 +587,7 @@
 								{#each quickTenderAmounts as amt (amt)}
 									<button
 										type="button"
-										class="rounded-md bg-[var(--surface-3)] px-2 py-1 text-[11px] font-semibold tabular-nums hover:bg-[var(--accent)] hover:text-white"
+										class="rounded-md bg-[var(--surface-3)] px-2 py-1 text-[11px] font-semibold tabular-nums hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)]"
 										onclick={() => (cashTendered = amt)}
 									>
 										{fmtMoney(amt)}
@@ -600,6 +630,25 @@
 		</GlassCard>
 	</div>
 </div>
+
+<!-- Mobile/Tablet Sticky Cart Bar (avoids bottom-right QuickLog/Ask AI dock) -->
+{#if pricedLines.length > 0}
+	<div class="fixed bottom-4 left-3 z-30 lg:hidden">
+		<button
+			type="button"
+			onclick={() =>
+				document.getElementById('pos-register-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+			class="btn-accent flex items-center gap-2.5 rounded-full px-4 py-2.5 text-xs font-semibold shadow-lg"
+		>
+			<span class="flex h-5 min-w-5 items-center justify-center rounded-full bg-black/20 px-1.5 text-[10px] font-bold tabular-nums">
+				{pricedLines.length}
+			</span>
+			<span class="tabular-nums">{fmtMoney(total, activeCurrency)}</span>
+			<span class="opacity-85">Checkout</span>
+			<Icon name="arrow-down" size={13} />
+		</button>
+	</div>
+{/if}
 
 <ReceiptModal bind:open={receiptOpen} order={lastOrder} cashTendered={lastCashTendered} />
 

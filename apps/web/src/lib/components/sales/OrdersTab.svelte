@@ -139,7 +139,7 @@
 										{#if ord.fulfillmentStatus === 'pending'}
 											<button
 												type="button"
-												class="rounded bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white"
+												class="rounded bg-[var(--accent)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-[var(--accent-contrast)]"
 												onclick={() => markPacked(ord.orderId)}
 											>
 												Pack
@@ -175,7 +175,7 @@
 						<button
 							type="button"
 							class="rounded-lg px-2.5 py-1 font-semibold uppercase transition {channelFilter === ch
-								? 'bg-[var(--accent)] text-white'
+								? 'bg-[var(--accent)] text-[var(--accent-contrast)]'
 								: 'text-muted hover:text-[var(--fg)]'}"
 							onclick={() => (channelFilter = ch as 'all' | SalesChannel)}
 						>
