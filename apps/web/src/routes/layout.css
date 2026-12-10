@@ -1,0 +1,1399 @@
+@import 'tailwindcss';
+@plugin '@tailwindcss/typography';
+@import 'tw-animate-css';
+
+/* Bind Tailwind's `dark:` variant to the class toggled by mode-watcher. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* =========================================================================
+   GardenOS Design System
+   Dark-first, glassmorphic, lime accent — with full light-theme parity.
+   Tokens are defined as CSS variables so every utility adapts automatically
+   when <html> swaps between `.dark` and `.light`.
+   ========================================================================= */
+
+@font-face {
+	font-family: 'Rainy Hearts';
+	src: url('/fonts/rainyhearts.ttf') format('truetype');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@theme static {
+	--font-sans: 'Plus Jakarta Sans', 'Chanthavong', ui-sans-serif, system-ui, sans-serif;
+	--font-display: 'Space Grotesk', 'Chanthavong', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* User-selectable font families (pocket.bitos.space + OS system fonts) */
+html[data-font='chanthavong'] {
+	--font-sans: 'Chanthavong', 'Noto Sans Lao', 'Plus Jakarta Sans', system-ui, sans-serif;
+	--font-display: 'Chanthavong', 'Space Grotesk', 'Noto Sans Lao', system-ui, sans-serif;
+}
+html[data-font='kom'] {
+	--font-sans: 'Kom', 'Noto Sans Lao', 'Plus Jakarta Sans', system-ui, sans-serif;
+	--font-display: 'Kom', 'Space Grotesk', 'Noto Sans Lao', system-ui, sans-serif;
+}
+html[data-font='pixelify'] {
+	--font-sans: 'Pixelify Sans', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+	--font-display: 'Pixelify Sans', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+}
+html[data-font='rainy-hearts'] {
+	--font-sans: 'Rainy Hearts', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+	--font-display: 'Rainy Hearts', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+}
+html[data-font='system'] {
+	--font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Chanthavong', 'Noto Sans Lao', sans-serif;
+	--font-display: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Chanthavong', 'Noto Sans Lao', sans-serif;
+}
+html[data-font='macos'] {
+	--font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', 'Chanthavong', 'Noto Sans Lao', sans-serif;
+	--font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', 'Chanthavong', 'Noto Sans Lao', sans-serif;
+}
+html[data-font='ios'] {
+	--font-sans: '-apple-system', 'SF Pro Rounded', 'SF Pro Text', BlinkMacSystemFont, 'Chanthavong', 'Noto Sans Lao', sans-serif;
+	--font-display: '-apple-system', 'SF Pro Rounded', 'SF Pro Display', BlinkMacSystemFont, 'Chanthavong', 'Noto Sans Lao', sans-serif;
+}
+html[data-font='windows'] {
+	--font-sans: 'Segoe UI Variable', 'Segoe UI', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+	--font-display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', 'Chanthavong', 'Noto Sans Lao', sans-serif;
+}
+html[data-font='android'] {
+	--font-sans: 'Roboto', 'Noto Sans', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+	--font-display: 'Roboto', 'Noto Sans', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+}
+
+/* --------------------------------------------------------------------------
+   LIGHT THEME (default :root)
+   -------------------------------------------------------------------------- */
+:root {
+	--bg: #f3f6f1;
+	--bg-2: #e9eee5;
+	--surface: rgba(20, 24, 16, 0.025);
+	--surface-2: rgba(20, 24, 16, 0.05);
+	--surface-3: rgba(20, 24, 16, 0.085);
+	--overlay: rgba(22, 32, 15, 0.42);
+	--panel: #fbfdf8;
+	--border: rgba(20, 24, 16, 0.09);
+	--border-bright: rgba(20, 24, 16, 0.18);
+
+	--fg: #16200f;
+	--muted: #5b6852;
+	--muted-2: #8b9682;
+
+	--accent: #4d7c0f;
+	--accent-2: #65a30d;
+	--accent-hover: #3f6710;
+	--accent-dim: rgba(77, 124, 15, 0.12);
+	--accent-glow: rgba(77, 124, 15, 0.22);
+	--accent-contrast: #f6faf2;
+
+	--positive: #2f9e4f;
+	--negative: #d6453d;
+	--warning: #c2790a;
+	--info: #2f6fd6;
+
+	--glass-blur: 16px;
+	--app-header-height: 5rem;
+	--content-padding: 1rem;
+	--content-padding-sm: 1.5rem;
+	--content-padding-md: 2rem;
+	--sidebar-padding-y: 1.5rem;
+	--sidebar-padding-x: 1.25rem;
+	--bg-gradient:
+		radial-gradient(ellipse 60% 40% at 15% -10%, rgba(77, 124, 15, 0.08), transparent 60%),
+		radial-gradient(ellipse 50% 40% at 90% 110%, rgba(47, 158, 79, 0.05), transparent 60%),
+		linear-gradient(180deg, #f3f6f1 0%, #eef2ea 100%);
+
+	/* Radius token used by shadcn-svelte components */
+	--radius: 0.625rem;
+}
+
+/* --------------------------------------------------------------------------
+   DARK THEME (.dark on <html>)
+   -------------------------------------------------------------------------- */
+:root.dark {
+	--bg: #0a0e0a;
+	--bg-2: #0d130d;
+	--surface: rgba(255, 255, 255, 0.035);
+	--surface-2: rgba(255, 255, 255, 0.06);
+	--surface-3: rgba(255, 255, 255, 0.09);
+	--overlay: rgba(0, 0, 0, 0.58);
+	--panel: #141a13;
+	--border: rgba(255, 255, 255, 0.07);
+	--border-bright: rgba(255, 255, 255, 0.14);
+
+	--fg: #f5f7f5;
+	--muted: #8a948a;
+	--muted-2: #5a635a;
+
+	--accent: #c4f042;
+	--accent-2: #8de314;
+	--accent-hover: #d4ff52;
+	--accent-dim: rgba(196, 240, 66, 0.15);
+	--accent-glow: rgba(196, 240, 66, 0.35);
+	--accent-contrast: #0a0e0a;
+
+	--positive: #4ade80;
+	--negative: #f87171;
+	--warning: #fbbf24;
+	--info: #60a5fa;
+
+	--bg-gradient:
+		radial-gradient(ellipse 60% 40% at 15% -10%, rgba(196, 240, 66, 0.07), transparent 60%),
+		radial-gradient(ellipse 50% 40% at 90% 110%, rgba(74, 222, 128, 0.04), transparent 60%),
+		linear-gradient(180deg, #0a0e0a 0%, #0c110c 100%);
+}
+
+/* --------------------------------------------------------------------------
+   Base
+   -------------------------------------------------------------------------- */
+html,
+body {
+	height: 100%;
+}
+
+html {
+	background: var(--bg);
+	color-scheme: light;
+	transition:
+		background-color 0.3s ease,
+		color 0.3s ease;
+}
+html.dark {
+	color-scheme: dark;
+}
+
+/* Display-density settings are applied by the settings store (Comfortable vs Compact). */
+html[data-density='compact'] {
+	--content-padding: 0.65rem;
+	--content-padding-sm: 0.9rem;
+	--content-padding-md: 1.25rem;
+	--sidebar-padding-y: 0.875rem;
+	--sidebar-padding-x: 0.75rem;
+}
+
+html[data-density='compact'] .bento-card,
+html[data-density='compact'] .glass {
+	border-radius: 1.125rem;
+}
+
+html[data-density='compact'] .list-workspace {
+	--list-workspace-inset: 0.9rem;
+	padding-top: 0.85rem;
+}
+
+html[data-density='compact'] .list-workspace thead th {
+	height: 2.2rem;
+}
+
+html[data-density='compact'] .list-workspace tbody tr {
+	height: 3.15rem;
+}
+
+html[data-density='compact'] .list-page-shell {
+	gap: 0.75rem;
+}
+
+html[data-density='compact'] .list-pagination {
+	padding: 0.45rem 0.95rem;
+	border-radius: 1rem;
+}
+
+/* --------------------------------------------------------------------------
+   Surface Theme Styles: Classic | Liquid Glass | Frosted | High Contrast
+   -------------------------------------------------------------------------- */
+
+/* 1. Liquid Glass (Authentic Apple iOS 26 / macOS Tahoe water-lens refracting glass) */
+@keyframes liquid-caustics {
+	0% {
+		background-position:
+			0% 0%,
+			100% 0%,
+			80% 100%,
+			10% 90%,
+			0% 0%;
+	}
+	50% {
+		background-position:
+			14% 12%,
+			86% 18%,
+			68% 84%,
+			24% 76%,
+			0% 0%;
+	}
+	100% {
+		background-position:
+			0% 0%,
+			100% 0%,
+			80% 100%,
+			10% 90%,
+			0% 0%;
+	}
+}
+
+html[data-surface='liquid-glass'] body {
+	background-image:
+		radial-gradient(
+			ellipse 46% 42% at 14% 14%,
+			color-mix(in srgb, var(--accent) 44%, transparent),
+			transparent 58%
+		),
+		radial-gradient(ellipse 44% 40% at 86% 16%, rgba(14, 165, 233, 0.42), transparent 55%),
+		radial-gradient(ellipse 48% 44% at 78% 84%, rgba(249, 115, 22, 0.36), transparent 58%),
+		radial-gradient(ellipse 44% 40% at 18% 82%, rgba(139, 92, 246, 0.3), transparent 56%),
+		linear-gradient(155deg, #dce8d8 0%, #e7eff1 50%, #e5e8df 100%);
+	background-size: 118% 118%;
+	background-attachment: fixed;
+	animation: liquid-caustics 26s ease-in-out infinite;
+}
+
+html.dark[data-surface='liquid-glass'] body {
+	background-image:
+		radial-gradient(
+			ellipse 48% 44% at 14% 14%,
+			color-mix(in srgb, var(--accent) 40%, transparent),
+			transparent 56%
+		),
+		radial-gradient(ellipse 46% 42% at 86% 18%, rgba(14, 165, 233, 0.44), transparent 55%),
+		radial-gradient(ellipse 50% 46% at 78% 86%, rgba(234, 88, 12, 0.46), transparent 58%),
+		radial-gradient(ellipse 44% 42% at 18% 84%, rgba(139, 92, 246, 0.34), transparent 56%),
+		linear-gradient(160deg, #060b0f 0%, #0d1216 50%, #0b0a09 100%);
+	background-size: 118% 118%;
+	background-attachment: fixed;
+	animation: liquid-caustics 26s ease-in-out infinite;
+}
+
+/* Let floating header pills float like water droplets over the live ambient canvas */
+html[data-surface='liquid-glass'] header {
+	background: transparent !important;
+	backdrop-filter: none !important;
+	-webkit-backdrop-filter: none !important;
+}
+
+html[data-surface='liquid-glass'] .glass:not(.fixed):not(.absolute),
+html[data-surface='liquid-glass'] .bento-card:not(.fixed):not(.absolute) {
+	position: relative;
+}
+
+/* Crystal-clear water lens: light tint, small blur + saturation, hairline rim.
+   Chromium layers per-pixel rim refraction on top via <LiquidGlassRefraction>.
+   Keep the blur small so the flat middle has sharp content left to bend. */
+html[data-surface='liquid-glass'] .glass,
+html[data-surface='liquid-glass'] .bento-card {
+	background:
+		radial-gradient(120% 70% at 25% 0%, rgba(255, 255, 255, 0.34), transparent 55%),
+		linear-gradient(
+			135deg,
+			rgba(255, 255, 255, 0.16) 0%,
+			rgba(255, 255, 255, 0.05) 48%,
+			rgba(255, 255, 255, 0.11) 100%
+		);
+	backdrop-filter: blur(6px) saturate(165%);
+	-webkit-backdrop-filter: blur(6px) saturate(165%);
+	border: 0.5px solid rgba(255, 255, 255, 0.45);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.6),
+		inset 0 -1px 0 rgba(255, 255, 255, 0.15),
+		inset 0 0 0 1px rgba(255, 255, 255, 0.2),
+		0 10px 30px -10px rgba(15, 28, 36, 0.28);
+}
+
+html.dark[data-surface='liquid-glass'] .glass,
+html.dark[data-surface='liquid-glass'] .bento-card {
+	background:
+		radial-gradient(120% 70% at 25% 0%, rgba(255, 255, 255, 0.1), transparent 55%),
+		linear-gradient(
+			135deg,
+			rgba(255, 255, 255, 0.08) 0%,
+			rgba(255, 255, 255, 0.02) 50%,
+			rgba(255, 255, 255, 0.05) 100%
+		);
+	backdrop-filter: blur(6px) saturate(175%);
+	-webkit-backdrop-filter: blur(6px) saturate(175%);
+	border: 0.5px solid rgba(255, 255, 255, 0.18);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.34),
+		inset 0 -1px 0 rgba(255, 255, 255, 0.1),
+		inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+		0 14px 36px -10px rgba(0, 0, 0, 0.52);
+}
+
+/* Solid fallback when transparency is reduced or higher contrast is requested */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+	html[data-surface='liquid-glass'] .glass,
+	html[data-surface='liquid-glass'] .bento-card {
+		background: var(--panel) !important;
+		backdrop-filter: none !important;
+		-webkit-backdrop-filter: none !important;
+	}
+}
+
+/* Hairline specular diagonal glass edge glint */
+html[data-surface='liquid-glass'] .glass::after,
+html[data-surface='liquid-glass'] .bento-card::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	padding: 0.75px;
+	background: linear-gradient(
+		135deg,
+		rgba(255, 255, 255, 0.82) 0%,
+		rgba(255, 255, 255, 0.12) 32%,
+		rgba(255, 255, 255, 0.02) 64%,
+		rgba(255, 255, 255, 0.58) 100%
+	);
+	-webkit-mask:
+		linear-gradient(#fff 0 0) content-box,
+		linear-gradient(#fff 0 0);
+	-webkit-mask-composite: xor;
+	mask-composite: exclude;
+	pointer-events: none;
+}
+
+html.dark[data-surface='liquid-glass'] .glass::after,
+html.dark[data-surface='liquid-glass'] .bento-card::after {
+	background: linear-gradient(
+		135deg,
+		rgba(255, 255, 255, 0.52) 0%,
+		rgba(255, 255, 255, 0.08) 34%,
+		rgba(255, 255, 255, 0.015) 64%,
+		rgba(255, 255, 255, 0.34) 100%
+	);
+}
+
+/* Tinted Liquid Glass on primary accent hero card */
+html[data-surface='liquid-glass'] .bento-hero-accent {
+	position: relative;
+	background: linear-gradient(
+		135deg,
+		color-mix(in srgb, var(--accent) 82%, white) 0%,
+		color-mix(in srgb, var(--accent) 72%, transparent) 55%,
+		color-mix(in srgb, var(--accent) 88%, black) 100%
+	);
+	backdrop-filter: blur(18px) saturate(200%);
+	-webkit-backdrop-filter: blur(18px) saturate(200%);
+	border: 0.5px solid rgba(255, 255, 255, 0.45);
+	box-shadow:
+		inset 0 1px 1.5px rgba(255, 255, 255, 0.55),
+		inset 0 -1px 2px rgba(0, 0, 0, 0.16),
+		0 14px 32px -8px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+/* Glossy water-droplet tint on buttons & pills */
+html[data-surface='liquid-glass'] .btn-accent {
+	box-shadow:
+		inset 0 1.5px 2px rgba(255, 255, 255, 0.55),
+		inset 0 -1.5px 2px rgba(0, 0, 0, 0.22),
+		0 8px 20px -4px color-mix(in srgb, var(--accent) 52%, transparent);
+}
+
+html[data-surface='liquid-glass'] .btn-ghost {
+	background: rgba(255, 255, 255, 0.26);
+	backdrop-filter: blur(12px) saturate(200%);
+	-webkit-backdrop-filter: blur(12px) saturate(200%);
+	border-color: rgba(255, 255, 255, 0.58);
+	box-shadow:
+		inset 0 1.5px 1.5px rgba(255, 255, 255, 0.88),
+		0 4px 12px rgba(15, 28, 36, 0.08);
+}
+
+html.dark[data-surface='liquid-glass'] .btn-ghost {
+	background: rgba(255, 255, 255, 0.08);
+	border-color: rgba(255, 255, 255, 0.22);
+	box-shadow:
+		inset 0 1.5px 1.5px rgba(255, 255, 255, 0.34),
+		0 4px 16px rgba(0, 0, 0, 0.38);
+}
+
+html[data-surface='liquid-glass'] .input-glass {
+	background: rgba(255, 255, 255, 0.32);
+	backdrop-filter: blur(12px) saturate(200%);
+	-webkit-backdrop-filter: blur(12px) saturate(200%);
+	border-color: rgba(255, 255, 255, 0.65);
+	box-shadow:
+		inset 0 1.5px 2px rgba(255, 255, 255, 0.85),
+		0 2px 8px rgba(15, 28, 36, 0.05);
+}
+
+html.dark[data-surface='liquid-glass'] .input-glass {
+	background: rgba(255, 255, 255, 0.06);
+	backdrop-filter: blur(12px) saturate(200%);
+	-webkit-backdrop-filter: blur(12px) saturate(200%);
+	border-color: rgba(255, 255, 255, 0.2);
+	box-shadow: inset 0 1.5px 1.5px rgba(255, 255, 255, 0.24);
+}
+
+/* 2A. Frosted Matte (Pure matte botanical mist — zero glass shine, zero blur overhead) */
+html[data-surface='frosted-matte'] {
+	--bg: #edf1ec;
+	--bg-2: #e5ebe3;
+	--panel: #f7faf6;
+	--surface: #f7faf6;
+	--surface-2: #eef2ec;
+	--surface-3: #e3e9e1;
+	--border: rgba(24, 36, 20, 0.08);
+	--border-bright: rgba(24, 36, 20, 0.15);
+	--glass-blur: 0px;
+}
+
+html.dark[data-surface='frosted-matte'] {
+	--bg: #0f1410;
+	--bg-2: #141b15;
+	--panel: #171f18;
+	--surface: #171f18;
+	--surface-2: #1c251d;
+	--surface-3: #232d24;
+	--border: rgba(255, 255, 255, 0.07);
+	--border-bright: rgba(255, 255, 255, 0.14);
+	--glass-blur: 0px;
+}
+
+html[data-surface='frosted-matte'] body {
+	background-image: linear-gradient(180deg, #eff3ee 0%, #e7ede5 100%);
+	background-attachment: fixed;
+}
+
+html.dark[data-surface='frosted-matte'] body {
+	background-image: linear-gradient(180deg, #0f1410 0%, #121813 100%);
+	background-attachment: fixed;
+}
+
+html[data-surface='frosted-matte'] .glass,
+html[data-surface='frosted-matte'] .bento-card {
+	background-color: #f7faf6;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.026'/%3E%3C/svg%3E");
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	border: 1px solid rgba(24, 36, 20, 0.085);
+	box-shadow: 0 4px 16px -4px rgba(20, 30, 16, 0.06);
+}
+
+html.dark[data-surface='frosted-matte'] .glass,
+html.dark[data-surface='frosted-matte'] .bento-card {
+	background-color: #171f18;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.036'/%3E%3C/svg%3E");
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	border: 1px solid rgba(255, 255, 255, 0.075);
+	box-shadow: 0 6px 20px -6px rgba(0, 0, 0, 0.36);
+}
+
+html[data-surface='frosted-matte'] .input-glass {
+	background: #eef2ec;
+	border-color: rgba(24, 36, 20, 0.1);
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+html.dark[data-surface='frosted-matte'] .input-glass {
+	background: #121813;
+	border-color: rgba(255, 255, 255, 0.08);
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+html[data-surface='frosted-matte'] .btn-ghost {
+	background: #f1f5ef;
+	border-color: rgba(24, 36, 20, 0.09);
+}
+
+html.dark[data-surface='frosted-matte'] .btn-ghost {
+	background: #1c241d;
+	border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* 2B. Mono Silk (Swiss Monochrome Satin Mist — silver canvas + 1px inner top rim) */
+html[data-surface='mono-silk'] {
+	--bg: #e2e4e8;
+	--bg-2: #d8dbe0;
+	--panel: #f2f3f6;
+	--surface: #f2f3f6;
+	--surface-2: #e9ebef;
+	--surface-3: #dfe2e7;
+	--border: rgba(17, 17, 20, 0.075);
+	--border-bright: rgba(17, 17, 20, 0.14);
+	--glass-blur: 0px;
+}
+
+html.dark[data-surface='mono-silk'] {
+	--bg: #0e1012;
+	--bg-2: #14171a;
+	--panel: #181b1f;
+	--surface: #181b1f;
+	--surface-2: #202429;
+	--surface-3: #282d33;
+	--border: rgba(255, 255, 255, 0.075);
+	--border-bright: rgba(255, 255, 255, 0.15);
+	--glass-blur: 0px;
+}
+
+html[data-surface='mono-silk'] body {
+	background-image: linear-gradient(180deg, #e5e7eb 0%, #dcdfe4 100%);
+	background-attachment: fixed;
+}
+
+html.dark[data-surface='mono-silk'] body {
+	background-image: linear-gradient(180deg, #0e1012 0%, #121518 100%);
+	background-attachment: fixed;
+}
+
+html[data-surface='mono-silk'] .glass,
+html[data-surface='mono-silk'] .bento-card {
+	background-color: #f2f3f6;
+	background-image:
+		linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(238, 240, 244, 0.72) 100%),
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.022'/%3E%3C/svg%3E");
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	border: 1px solid rgba(255, 255, 255, 0.85);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.95),
+		0 2px 10px -2px rgba(17, 17, 20, 0.05);
+}
+
+html.dark[data-surface='mono-silk'] .glass,
+html.dark[data-surface='mono-silk'] .bento-card {
+	background-color: #181b1f;
+	background-image:
+		linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.01) 100%),
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.032'/%3E%3C/svg%3E");
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.09),
+		0 4px 16px -4px rgba(0, 0, 0, 0.38);
+}
+
+html[data-surface='mono-silk'] .input-glass {
+	background: #ffffff;
+	border-color: rgba(17, 17, 20, 0.08);
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+html.dark[data-surface='mono-silk'] .input-glass {
+	background: #121518;
+	border-color: rgba(255, 255, 255, 0.08);
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+html[data-surface='mono-silk'] .btn-ghost {
+	background: rgba(255, 255, 255, 0.86);
+	border-color: rgba(17, 17, 20, 0.07);
+}
+
+html.dark[data-surface='mono-silk'] .btn-ghost {
+	background: #202429;
+	border-color: rgba(255, 255, 255, 0.08);
+}
+
+/* 2B. Frosted Glass (Calm matte Glassmorphism with soft static botanical backdrop) */
+html[data-surface='frosted'] body {
+	background-image:
+		radial-gradient(ellipse 55% 45% at 15% 12%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 60%),
+		radial-gradient(ellipse 50% 45% at 88% 20%, rgba(56, 189, 248, 0.14), transparent 58%),
+		radial-gradient(ellipse 52% 45% at 75% 88%, rgba(251, 191, 36, 0.14), transparent 60%),
+		linear-gradient(180deg, #edf2ea 0%, #e7eee6 100%);
+	background-attachment: fixed;
+}
+
+html.dark[data-surface='frosted'] body {
+	background-image:
+		radial-gradient(ellipse 55% 45% at 15% 12%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 60%),
+		radial-gradient(ellipse 50% 45% at 88% 20%, rgba(56, 189, 248, 0.14), transparent 58%),
+		radial-gradient(ellipse 52% 45% at 75% 88%, rgba(251, 146, 60, 0.12), transparent 60%),
+		linear-gradient(180deg, #0b100c 0%, #0e1410 100%);
+	background-attachment: fixed;
+}
+
+html[data-surface='frosted'] .glass:not(.fixed):not(.absolute),
+html[data-surface='frosted'] .bento-card:not(.fixed):not(.absolute) {
+	position: relative;
+}
+
+html[data-surface='frosted'] .glass,
+html[data-surface='frosted'] .bento-card {
+	background-color: rgba(252, 254, 250, 0.58);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.035'/%3E%3C/svg%3E");
+	backdrop-filter: blur(24px) saturate(160%);
+	-webkit-backdrop-filter: blur(24px) saturate(160%);
+	border: 1px solid rgba(255, 255, 255, 0.65);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.85),
+		0 8px 24px -6px rgba(22, 32, 15, 0.08);
+}
+
+html.dark[data-surface='frosted'] .glass,
+html.dark[data-surface='frosted'] .bento-card {
+	background-color: rgba(20, 26, 20, 0.58);
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23g)' opacity='0.045'/%3E%3C/svg%3E");
+	backdrop-filter: blur(24px) saturate(160%);
+	-webkit-backdrop-filter: blur(24px) saturate(160%);
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	box-shadow:
+		inset 0 1px 0 rgba(255, 255, 255, 0.14),
+		0 10px 28px -6px rgba(0, 0, 0, 0.38);
+}
+
+html[data-surface='frosted'] .input-glass {
+	background: rgba(255, 255, 255, 0.55);
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+}
+
+html.dark[data-surface='frosted'] .input-glass {
+	background: rgba(255, 255, 255, 0.06);
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+}
+
+/* 3. Soft Morphism (Tactile Neumorphism with extruded cards & recessed inputs) */
+html[data-surface='morphism'] {
+	--bg: #ecf1e9;
+	--bg-2: #e3eadf;
+	--panel: #ecf1e9;
+	--surface: #ecf1e9;
+	--surface-2: #e3eadf;
+	--border: rgba(22, 32, 15, 0.05);
+}
+
+html.dark[data-surface='morphism'] {
+	--bg: #111712;
+	--bg-2: #161d17;
+	--panel: #111712;
+	--surface: #111712;
+	--surface-2: #161d17;
+	--border: rgba(255, 255, 255, 0.04);
+}
+
+html[data-surface='morphism'] .glass,
+html[data-surface='morphism'] .bento-card {
+	background: #ecf1e9;
+	border: 1px solid rgba(255, 255, 255, 0.55);
+	box-shadow:
+		6px 6px 14px rgba(18, 30, 14, 0.09),
+		-6px -6px 14px rgba(255, 255, 255, 0.88);
+}
+
+html.dark[data-surface='morphism'] .glass,
+html.dark[data-surface='morphism'] .bento-card {
+	background: #111712;
+	border: 1px solid rgba(255, 255, 255, 0.04);
+	box-shadow:
+		6px 6px 14px rgba(0, 0, 0, 0.52),
+		-5px -5px 12px rgba(255, 255, 255, 0.035);
+}
+
+html[data-surface='morphism'] .input-glass {
+	background: #e6ece2;
+	border-color: transparent;
+	box-shadow:
+		inset 2px 2px 5px rgba(18, 30, 14, 0.1),
+		inset -2px -2px 5px rgba(255, 255, 255, 0.85);
+}
+
+html.dark[data-surface='morphism'] .input-glass {
+	background: #0d120e;
+	border-color: transparent;
+	box-shadow:
+		inset 2px 2px 6px rgba(0, 0, 0, 0.58),
+		inset -2px -2px 5px rgba(255, 255, 255, 0.03);
+}
+
+html[data-surface='morphism'] .btn-ghost {
+	background: #ecf1e9;
+	border-color: rgba(255, 255, 255, 0.5);
+	box-shadow:
+		3px 3px 8px rgba(18, 30, 14, 0.08),
+		-3px -3px 8px rgba(255, 255, 255, 0.85);
+}
+
+html.dark[data-surface='morphism'] .btn-ghost {
+	background: #131a14;
+	border-color: rgba(255, 255, 255, 0.04);
+	box-shadow:
+		3px 3px 8px rgba(0, 0, 0, 0.5),
+		-3px -3px 8px rgba(255, 255, 255, 0.035);
+}
+
+/* 3. High Contrast (Outdoor direct sunlight readability) */
+html[data-surface='high-contrast'] {
+	--border: rgba(20, 24, 16, 0.24);
+	--border-bright: rgba(20, 24, 16, 0.42);
+	--muted: #394433;
+	--muted-2: #525f4a;
+}
+
+html.dark[data-surface='high-contrast'] {
+	--bg: #050705;
+	--panel: #101610;
+	--border: rgba(255, 255, 255, 0.22);
+	--border-bright: rgba(255, 255, 255, 0.38);
+	--muted: #b8c2b8;
+	--muted-2: #93a093;
+}
+
+html[data-surface='high-contrast'] .glass,
+html[data-surface='high-contrast'] .bento-card {
+	border-width: 1.5px;
+	box-shadow: none;
+}
+
+body {
+	font-family: var(--font-sans);
+	background: var(--bg);
+	color: var(--fg);
+	min-height: 100vh;
+	background-image: var(--bg-gradient);
+	background-attachment: fixed;
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+/* Smooth theme transition for surfaces */
+.glass,
+.glass-2,
+.stat-card,
+.wallet-card,
+.input-glass,
+.btn-accent,
+.btn-ghost {
+	transition:
+		background-color 0.3s ease,
+		border-color 0.3s ease,
+		color 0.3s ease,
+		transform 0.3s ease;
+}
+
+/* --------------------------------------------------------------------------
+   Utilities mapped to design tokens (theme-aware)
+   -------------------------------------------------------------------------- */
+@layer utilities {
+	.display-font {
+		font-family: var(--font-display);
+	}
+
+	.text-fg {
+		color: var(--fg);
+	}
+	.text-muted {
+		color: var(--muted);
+	}
+	.text-muted-2 {
+		color: var(--muted-2);
+	}
+	.text-accent {
+		color: var(--accent);
+	}
+	.text-positive {
+		color: var(--positive);
+	}
+	.text-negative {
+		color: var(--negative);
+	}
+	.text-warning {
+		color: var(--warning);
+	}
+	.text-info {
+		color: var(--info);
+	}
+
+	.bg-app {
+		background: var(--bg);
+	}
+	.bg-app-2 {
+		background: var(--bg-2);
+	}
+	.bg-surface {
+		background: var(--surface);
+	}
+	.bg-surface-2 {
+		background: var(--surface-2);
+	}
+	.bg-surface-3 {
+		background: var(--surface-3);
+	}
+	.bg-accent {
+		background: var(--accent);
+	}
+	.bg-accent-dim {
+		background: var(--accent-dim);
+	}
+
+	.border-app {
+		border-color: var(--border);
+	}
+	.border-bright {
+		border-color: var(--border-bright);
+	}
+	.border-accent {
+		border-color: var(--accent);
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Component classes
+   -------------------------------------------------------------------------- */
+@layer components {
+	.glass {
+		background: var(--panel);
+		border: 1px solid var(--border);
+		box-shadow: 0 2px 14px rgba(20, 24, 16, 0.04);
+		transition:
+			border-color 0.2s ease,
+			box-shadow 0.2s ease;
+	}
+	:root.dark .glass {
+		background: var(--surface);
+		box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
+	}
+	.glass-2 {
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
+	}
+	/* Elevated Bento card: crisp white panel in light mode, glass surface in dark mode */
+	.bento-card {
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: 1.5rem;
+		box-shadow: 0 2px 14px rgba(20, 24, 16, 0.04);
+		transition:
+			border-color 0.2s ease,
+			transform 0.2s ease,
+			box-shadow 0.2s ease;
+	}
+	:root.dark .bento-card {
+		background: var(--surface);
+		box-shadow: 0 8px 28px rgba(0, 0, 0, 0.24);
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
+	}
+	/* Primary-theme gradient hero tile (adapts to whichever accent color is active) */
+	.bento-hero-accent {
+		background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+		color: var(--accent-contrast);
+		border: 1px solid transparent;
+		border-radius: 1.5rem;
+		box-shadow: 0 10px 28px var(--accent-glow);
+	}
+	/* Hatched progress track (inspired by modern SaaS limit bars) */
+	.hatched-track {
+		background-image: repeating-linear-gradient(
+			-45deg,
+			var(--surface-2),
+			var(--surface-2) 6px,
+			var(--surface-3) 6px,
+			var(--surface-3) 12px
+		);
+	}
+	.no-scrollbar::-webkit-scrollbar {
+		display: none;
+	}
+	.no-scrollbar {
+		-ms-overflow-style: none;
+		scrollbar-width: none;
+	}
+	/* Temporary UI needs a stable, opaque surface in both themes. */
+	.overlay-backdrop {
+		background: var(--overlay);
+		backdrop-filter: blur(4px);
+		-webkit-backdrop-filter: blur(4px);
+	}
+	.overlay-panel,
+	.popover-panel {
+		background: var(--panel);
+		border: 1px solid var(--border-bright);
+		box-shadow: 0 18px 48px rgba(0, 0, 0, 0.2);
+	}
+	.popover-panel {
+		max-height: calc(100dvh - 5.5rem);
+		max-width: calc(100vw - 1.5rem);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-width: thin;
+		scrollbar-color: transparent transparent;
+		backdrop-filter: blur(var(--glass-blur));
+		-webkit-backdrop-filter: blur(var(--glass-blur));
+	}
+	.popover-panel:hover {
+		scrollbar-color: var(--border-bright) transparent;
+	}
+	.popover-panel::-webkit-scrollbar {
+		width: 4px;
+		height: 4px;
+	}
+	.popover-panel::-webkit-scrollbar-thumb {
+		background: transparent;
+		border-radius: 9999px;
+	}
+	.popover-panel:hover::-webkit-scrollbar-thumb {
+		background: var(--border-bright);
+	}
+
+	.btn-accent {
+		background: var(--accent);
+		color: var(--accent-contrast);
+		transition: all 0.2s ease;
+		font-weight: 600;
+	}
+	.btn-accent:hover {
+		background: var(--accent-hover);
+		box-shadow: 0 0 24px var(--accent-glow);
+		transform: translateY(-1px);
+	}
+
+	.btn-ghost {
+		background: var(--surface);
+		border: 1px solid var(--border);
+		transition: all 0.2s ease;
+		color: var(--fg);
+	}
+	.btn-ghost:hover {
+		background: var(--surface-2);
+		border-color: var(--border-bright);
+	}
+
+	.accent-glow {
+		box-shadow: 0 0 40px var(--accent-glow);
+	}
+	.avatar-grad {
+		background: linear-gradient(135deg, var(--accent) 0%, var(--positive) 100%);
+	}
+
+	.icon-box {
+		background: var(--surface-2);
+		border: 1px solid var(--border);
+		transition: all 0.3s ease;
+	}
+}
+
+/* --------------------------------------------------------------------------
+   Effects
+   -------------------------------------------------------------------------- */
+.stat-card {
+	transition:
+		transform 0.3s ease,
+		border-color 0.3s ease;
+}
+.stat-card:hover {
+	transform: translateY(-2px);
+	border-color: var(--border-bright);
+}
+.stat-card:hover .icon-box {
+	background: var(--accent-dim);
+	border-color: var(--accent);
+}
+
+.wallet-card {
+	transition: all 0.3s ease;
+	cursor: pointer;
+}
+.wallet-card:hover {
+	transform: translateY(-3px);
+	border-color: var(--border-bright);
+}
+.wallet-card.featured {
+	background: linear-gradient(135deg, var(--accent-dim) 0%, rgba(74, 222, 128, 0.04) 100%);
+	border-color: var(--accent);
+}
+
+.transaction-row {
+	transition: background 0.2s ease;
+	cursor: pointer;
+}
+.transaction-row:hover {
+	background: var(--surface);
+}
+
+/* Elevated Bento table workspace (aligned flush inside centered page container) */
+.list-workspace {
+	--list-workspace-inset: 1.25rem;
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 1.5rem;
+	box-shadow: 0 2px 14px rgba(20, 24, 16, 0.04);
+	overflow: hidden;
+	padding-top: 1.25rem;
+}
+
+:root.dark .list-workspace {
+	background: var(--surface);
+	box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+	backdrop-filter: blur(var(--glass-blur));
+	-webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+.list-workspace .list-toolbar-embedded {
+	padding-inline: var(--list-workspace-inset) !important;
+	margin-bottom: 1rem;
+}
+
+.list-workspace :is(th, td):first-child {
+	padding-left: var(--list-workspace-inset) !important;
+}
+
+.list-workspace :is(th, td):last-child {
+	padding-right: var(--list-workspace-inset) !important;
+}
+
+.list-workspace thead tr {
+	background: var(--surface-2);
+	border-top: 1px solid var(--border);
+	border-bottom: 1px solid var(--border);
+}
+
+.list-workspace thead th {
+	height: 2.75rem;
+	vertical-align: middle;
+}
+
+.list-workspace tbody tr {
+	height: 4.25rem;
+}
+
+.list-workspace tbody tr:hover {
+	background: color-mix(in srgb, var(--accent-dim) 45%, transparent);
+}
+
+/* --------------------------------------------------------------------------
+   Floating Bento pagination footer (shared by every list/data-table page)
+   -------------------------------------------------------------------------- */
+.list-page-shell {
+	display: flex;
+	min-height: calc(100dvh - 5.25rem);
+	flex-direction: column;
+	gap: 1.25rem;
+}
+
+.list-pagination {
+	position: sticky;
+	bottom: 0.5rem;
+	z-index: 20;
+	margin-top: auto;
+	margin-inline: auto;
+	align-self: center;
+	width: fit-content;
+	max-width: 100%;
+	background: color-mix(in srgb, var(--panel) 94%, transparent);
+	border: 1px solid var(--border);
+	border-radius: 1.25rem;
+	box-shadow: 0 6px 24px rgba(20, 24, 16, 0.06);
+	backdrop-filter: blur(var(--glass-blur));
+	-webkit-backdrop-filter: blur(var(--glass-blur));
+	padding: 0.45rem 0.85rem;
+}
+
+@media (min-width: 640px) {
+	.list-pagination {
+		border-radius: 9999px;
+	}
+}
+
+:root.dark .list-pagination {
+	background: color-mix(in srgb, var(--panel) 88%, transparent);
+	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.pulse-dot {
+	animation: pulseDot 2s ease-in-out infinite;
+}
+@keyframes pulseDot {
+	0%,
+	100% {
+		opacity: 1;
+		transform: scale(1);
+	}
+	50% {
+		opacity: 0.5;
+		transform: scale(0.85);
+	}
+}
+
+@keyframes fadeUp {
+	from {
+		opacity: 0;
+		transform: translateY(12px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+.fade-up {
+	--motion-duration: 520ms;
+	--motion-delay: 0ms;
+	animation: fadeUp var(--motion-duration) cubic-bezier(0.22, 1, 0.36, 1) both;
+	animation-delay: var(--motion-delay);
+	will-change: opacity, transform;
+}
+.am-1 {
+	--motion-delay: 50ms;
+}
+.am-2 {
+	--motion-delay: 100ms;
+}
+.am-3 {
+	--motion-delay: 150ms;
+}
+.am-4 {
+	--motion-delay: 200ms;
+}
+.am-5 {
+	--motion-delay: 250ms;
+}
+.am-6 {
+	--motion-delay: 300ms;
+}
+.motion-fast {
+	--motion-duration: 360ms;
+}
+.motion-slow {
+	--motion-duration: 700ms;
+}
+
+:where(.grid > .fade-up:nth-child(1)) {
+	--motion-delay: 0ms;
+}
+:where(.grid > .fade-up:nth-child(2)) {
+	--motion-delay: 50ms;
+}
+:where(.grid > .fade-up:nth-child(3)) {
+	--motion-delay: 100ms;
+}
+:where(.grid > .fade-up:nth-child(4)) {
+	--motion-delay: 150ms;
+}
+:where(.grid > .fade-up:nth-child(5)) {
+	--motion-delay: 200ms;
+}
+:where(.grid > .fade-up:nth-child(6)) {
+	--motion-delay: 250ms;
+}
+
+/* Progress bar shimmer */
+.progress-fill {
+	background: linear-gradient(90deg, var(--accent-2) 0%, var(--accent) 100%);
+	height: 100%;
+	border-radius: inherit;
+	position: relative;
+	transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.progress-fill::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+	animation: shimmer 2.5s infinite;
+}
+@keyframes shimmer {
+	0% {
+		transform: translateX(-100%);
+	}
+	100% {
+		transform: translateX(100%);
+	}
+}
+
+/* Sidebar nav rail */
+.nav-item {
+	position: relative;
+	transition: all 0.2s ease;
+	color: var(--muted);
+}
+.nav-item.router-link-active {
+	background: var(--surface-2);
+	color: var(--fg);
+}
+.nav-item.router-link-active::before {
+	content: '';
+	position: absolute;
+	left: -20px;
+	top: 50%;
+	transform: translateY(-50%);
+	width: 3px;
+	height: 60%;
+	background: var(--accent);
+	border-radius: 0 3px 3px 0;
+}
+.nav-item:hover:not(.router-link-active) {
+	background: var(--surface);
+	color: var(--fg);
+}
+html[data-density='compact'] .nav-item {
+	padding-top: 0.375rem;
+	padding-bottom: 0.375rem;
+}
+
+/* Global Display Density: Compact mode (more data per screen across cards, tables & grids) */
+html[data-density='compact'] {
+	--list-workspace-inset: 0.9rem;
+}
+html[data-density='compact'] .bento-card.p-6,
+html[data-density='compact'] .glass.p-6 {
+	padding: 1rem !important;
+}
+html[data-density='compact'] .bento-card.p-5,
+html[data-density='compact'] .glass.p-5 {
+	padding: 0.85rem !important;
+}
+html[data-density='compact'] .bento-card.p-4,
+html[data-density='compact'] .glass.p-4 {
+	padding: 0.7rem !important;
+}
+html[data-density='compact'] .list-workspace thead th {
+	height: 2.2rem;
+	padding-top: 0.35rem;
+	padding-bottom: 0.35rem;
+}
+html[data-density='compact'] .list-workspace tbody tr {
+	height: 3rem;
+}
+html[data-density='compact'] .list-workspace td {
+	padding-top: 0.4rem;
+	padding-bottom: 0.4rem;
+}
+html[data-density='compact'] main .gap-6 {
+	gap: 0.9rem;
+}
+html[data-density='compact'] main .gap-5 {
+	gap: 0.75rem;
+}
+html[data-density='compact'] main .gap-4 {
+	gap: 0.65rem;
+}
+html[data-density='compact'] main .space-y-6 > :not(:last-child) {
+	margin-bottom: 0.9rem;
+}
+html[data-density='compact'] main .space-y-5 > :not(:last-child) {
+	margin-bottom: 0.75rem;
+}
+html[data-density='compact'] main .space-y-4 > :not(:last-child) {
+	margin-bottom: 0.65rem;
+}
+html[data-density='compact'] .input-glass {
+	padding-top: 0.375rem;
+	padding-bottom: 0.375rem;
+}
+
+/* User-selectable corner radius */
+html[data-radius='sharp'] .rounded {
+	border-radius: 0.125rem !important;
+}
+html[data-radius='sharp'] .rounded-sm {
+	border-radius: 0.125rem !important;
+}
+html[data-radius='sharp'] .rounded-md {
+	border-radius: 0.1875rem !important;
+}
+html[data-radius='sharp'] .rounded-lg {
+	border-radius: 0.25rem !important;
+}
+html[data-radius='sharp'] .rounded-xl {
+	border-radius: 0.375rem !important;
+}
+html[data-radius='sharp'] .rounded-2xl {
+	border-radius: 0.5rem !important;
+}
+html[data-radius='sharp'] .rounded-3xl {
+	border-radius: 0.625rem !important;
+}
+html[data-radius='soft'] .rounded {
+	border-radius: 0.5rem !important;
+}
+html[data-radius='soft'] .rounded-sm {
+	border-radius: 0.5rem !important;
+}
+html[data-radius='soft'] .rounded-md {
+	border-radius: 0.75rem !important;
+}
+html[data-radius='soft'] .rounded-lg {
+	border-radius: 1rem !important;
+}
+html[data-radius='soft'] .rounded-xl {
+	border-radius: 1.25rem !important;
+}
+html[data-radius='soft'] .rounded-2xl {
+	border-radius: 1.5rem !important;
+}
+html[data-radius='soft'] .rounded-3xl {
+	border-radius: 2rem !important;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+::-webkit-scrollbar-track {
+	background: transparent;
+}
+::-webkit-scrollbar-thumb {
+	background: var(--border-bright);
+	border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+	background: var(--muted-2);
+}
+
+.sidebar-nav {
+	scrollbar-width: none;
+}
+.sidebar-nav::-webkit-scrollbar {
+	width: 0;
+}
+.sidebar-nav.is-scrolling {
+	scrollbar-width: thin;
+	scrollbar-color: var(--border-bright) transparent;
+}
+.sidebar-nav.is-scrolling::-webkit-scrollbar {
+	width: 6px;
+}
+
+.no-scrollbar {
+	-ms-overflow-style: none;
+	scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+	display: none;
+}
+
+/* Glass form controls */
+.input-glass {
+	background: var(--surface);
+	border: 1px solid var(--border);
+	transition: all 0.2s ease;
+	color: var(--fg);
+}
+.input-glass::placeholder {
+	color: var(--muted-2);
+}
+.input-glass:focus {
+	outline: none;
+	border-color: var(--border-bright);
+	background: var(--surface-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		scroll-behavior: auto !important;
+		animation-duration: 1ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 1ms !important;
+	}
+	.fade-up {
+		opacity: 1;
+		transform: none;
+		will-change: auto;
+	}
+}
