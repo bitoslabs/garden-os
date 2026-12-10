@@ -242,11 +242,15 @@ html[data-surface='liquid-glass'] .bento-card {
 		0 1px 4px rgba(15, 28, 36, 0.05);
 }
 
-/* Enable real optical water-lens SVG displacement on Chromium/Blink */
-@supports (backdrop-filter: url(#liquid-water-refract) blur(12px)) {
+/* Enable real convex-bezel optical refraction on Chromium/Blink (ultra-low blur so edges bend crisply like Regular Glass) */
+@supports (backdrop-filter: url(#liquid-water-refract) blur(2px)) {
 	html[data-surface='liquid-glass'] .glass,
 	html[data-surface='liquid-glass'] .bento-card {
-		backdrop-filter: url(#liquid-water-refract) blur(12px) saturate(220%) contrast(1.04) brightness(1.05);
+		backdrop-filter: url(#liquid-water-refract) blur(3px) saturate(190%) contrast(1.04) brightness(1.04);
+	}
+	html[data-surface='liquid-glass'] header .bento-card,
+	html[data-surface='liquid-glass'] .list-pagination.bento-card {
+		backdrop-filter: url(#liquid-water-refract) blur(1.5px) saturate(200%) contrast(1.06) brightness(1.05);
 	}
 }
 
@@ -269,10 +273,14 @@ html.dark[data-surface='liquid-glass'] .bento-card {
 		0 2px 8px rgba(0, 0, 0, 0.30);
 }
 
-@supports (backdrop-filter: url(#liquid-water-refract) blur(12px)) {
+@supports (backdrop-filter: url(#liquid-water-refract) blur(2px)) {
 	html.dark[data-surface='liquid-glass'] .glass,
 	html.dark[data-surface='liquid-glass'] .bento-card {
-		backdrop-filter: url(#liquid-water-refract) blur(12px) saturate(230%) contrast(1.06) brightness(1.1);
+		backdrop-filter: url(#liquid-water-refract) blur(3px) saturate(200%) contrast(1.06) brightness(1.08);
+	}
+	html.dark[data-surface='liquid-glass'] header .bento-card,
+	html.dark[data-surface='liquid-glass'] .list-pagination.bento-card {
+		backdrop-filter: url(#liquid-water-refract) blur(1.5px) saturate(210%) contrast(1.08) brightness(1.1);
 	}
 }
 
