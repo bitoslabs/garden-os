@@ -107,13 +107,13 @@
 <svelte:window onkeydown={handleKeydown} />
 
 {#if ai.enabled && aiAssistant.open}
-	<!-- Floating Non-Blocking Panel (no drawer overlay) -->
+	<!-- Floating panel on desktop; full-screen frosted sheet on mobile -->
 	<div
 		role="dialog"
 		aria-modal="false"
 		aria-label="GardenOS AI Copilot"
 		transition:fly={{ y: 18, duration: 200 }}
-		class="bento-card fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex h-[min(78dvh,620px)] max-h-[calc(100dvh-5.5rem)] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl transition-[max-width] duration-200 sm:right-5 lg:right-6 lg:bottom-6 {expanded
+		class="bento-card fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex h-[min(78dvh,620px)] max-h-[calc(100dvh-5.5rem)] w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl transition-[max-width] duration-200 max-sm:inset-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:bg-[color-mix(in_srgb,var(--bg)_80%,transparent)] max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)] max-sm:backdrop-blur-2xl sm:right-5 lg:right-6 lg:bottom-6 {expanded
 			? 'max-w-[560px]'
 			: 'max-w-[400px]'}"
 	>
