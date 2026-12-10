@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { mode, userPrefersMode, setMode } from 'mode-watcher';
-	import { settings, type SurfaceStyle } from '$lib/stores/settings.svelte';
+	import { settings, type SurfaceStyle, type FontFamily } from '$lib/stores/settings.svelte';
 	import { ACCENTS } from '$lib/utils/accents';
 	import { t } from '$lib/utils/i18n.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -12,6 +12,92 @@
 		{ value: 'dark', label: t('theme.dark'), icon: 'moon', desc: 'Low-glare field mode' },
 		{ value: 'system', label: t('theme.auto'), icon: 'monitor', desc: 'Follows device schedule' }
 	] as const;
+
+	const customFontOptions: {
+		value: FontFamily;
+		label: string;
+		sample: string;
+		cssFont: string;
+	}[] = [
+		{
+			value: 'chanthavong',
+			label: 'Chanthavong',
+			sample: 'ສະບາຍດີ',
+			cssFont: "'Chanthavong', 'Noto Sans Lao', sans-serif"
+		},
+		{
+			value: 'kom',
+			label: 'Kom',
+			sample: 'ສະບາຍດີ',
+			cssFont: "'Kom', 'Noto Sans Lao', sans-serif"
+		},
+		{
+			value: 'pixelify',
+			label: 'Pixelify Sans',
+			sample: 'Pixel 01',
+			cssFont: "'Pixelify Sans', sans-serif"
+		},
+		{
+			value: 'rainy-hearts',
+			label: 'Rainy Hearts',
+			sample: 'Rainy ♥',
+			cssFont: "'Rainy Hearts', sans-serif"
+		}
+	];
+
+	const systemFontOptions: {
+		value: FontFamily;
+		label: string;
+		desc: string;
+		sample: string;
+		cssFont: string;
+	}[] = [
+		{
+			value: 'system',
+			label: 'System Auto',
+			desc: 'Native OS',
+			sample: 'Aa',
+			cssFont: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
+		},
+		{
+			value: 'macos',
+			label: 'macOS',
+			desc: 'SF Pro',
+			sample: 'Aa',
+			cssFont: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif"
+		},
+		{
+			value: 'ios',
+			label: 'iOS',
+			desc: 'SF Rounded',
+			sample: 'Aa',
+			cssFont: "'-apple-system', 'SF Pro Rounded', 'SF Pro Text', sans-serif"
+		},
+		{
+			value: 'windows',
+			label: 'Windows',
+			desc: 'Segoe UI',
+			sample: 'Aa',
+			cssFont: "'Segoe UI Variable', 'Segoe UI', sans-serif"
+		},
+		{
+			value: 'android',
+			label: 'Android',
+			desc: 'Roboto',
+			sample: 'Aa',
+			cssFont: "'Roboto', 'Noto Sans', sans-serif"
+		}
+	];
+
+	const activeFontLabel = $derived.by(() => {
+		const current = settings.state.appearance.fontFamily ?? 'default';
+		if (current === 'default') return 'Default';
+		return (
+			customFontOptions.find((f) => f.value === current)?.label ??
+			systemFontOptions.find((f) => f.value === current)?.label ??
+			'Default'
+		);
+	});
 
 	const fontOptions = [
 		{ value: 'sm', label: 'A', size: '14px', name: 'Small', px: '14px' },
@@ -274,6 +360,87 @@
 						{#if active}
 							<Icon name="check" size={14} class="text-[var(--bg)]" />
 						{/if}
+					</button>
+				{/each}
+			</div>
+		</GlassCard>
+
+		<!-- Font Family (pocket.bitos.space style + OS system fonts) -->
+		<GlassCard class="p-5">
+			<div class="mb-3 flex items-center justify-between gap-2">
+				<div class="text-muted text-xs font-semibold tracking-wider uppercase">Font</div>
+				<span class="text-accent text-xs font-semibold">{activeFontLabel}</span>
+			</div>
+
+			<!-- Default full-width option -->
+			{@const isDefaultFont = (settings.state.appearance.fontFamily ?? 'default') === 'default'}
+			<button
+				type="button"
+				onclick={() => settings.setFontFamily('default')}
+				class="mb-2.5 flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition {isDefaultFont
+					? 'border-accent bg-accent-dim'
+					: 'border-app bg-surface hover:bg-surface-2'}"
+			>
+				<span
+					class="text-sm font-semibold"
+					style="font-family: 'Plus Jakarta Sans', 'Chanthavong', sans-serif">Default</span
+				>
+				<span
+					class="text-xs font-medium {isDefaultFont ? 'text-accent' : 'text-muted'}"
+					style="font-family: 'Plus Jakarta Sans', 'Chanthavong', sans-serif">Aa ກຂ</span
+				>
+			</button>
+
+			<!-- Custom & Lao Fonts (2-column grid matching pocket.bitos.space) -->
+			<div class="mb-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+				{#each customFontOptions as opt (opt.value)}
+					{@const active = (settings.state.appearance.fontFamily ?? 'default') === opt.value}
+					<button
+						type="button"
+						onclick={() => settings.setFontFamily(opt.value)}
+						class="flex items-center justify-between rounded-xl border px-4 py-3 text-left transition {active
+							? 'border-accent bg-accent-dim'
+							: 'border-app bg-surface hover:bg-surface-2'}"
+					>
+						<span class="text-sm font-semibold" style={`font-family: ${opt.cssFont}`}>
+							{opt.label}
+						</span>
+						<span
+							class="text-xs {active ? 'text-accent font-medium' : 'text-muted'}"
+							style={`font-family: ${opt.cssFont}`}
+						>
+							{opt.sample}
+						</span>
+					</button>
+				{/each}
+			</div>
+
+			<!-- System Platform Fonts (Auto / macOS / iOS / Windows / Android) -->
+			<div class="text-muted-2 mb-2 text-[10px] font-semibold tracking-wider uppercase">
+				System Fonts
+			</div>
+			<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+				{#each systemFontOptions as opt (opt.value)}
+					{@const active = (settings.state.appearance.fontFamily ?? 'default') === opt.value}
+					<button
+						type="button"
+						onclick={() => settings.setFontFamily(opt.value)}
+						class="flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left transition {active
+							? 'border-accent bg-accent-dim'
+							: 'border-app bg-surface hover:bg-surface-2'}"
+					>
+						<div class="min-w-0">
+							<div class="truncate text-xs font-semibold" style={`font-family: ${opt.cssFont}`}>
+								{opt.label}
+							</div>
+							<div class="text-muted truncate text-[10px]">{opt.desc}</div>
+						</div>
+						<span
+							class="shrink-0 text-xs font-semibold {active ? 'text-accent' : 'text-muted'}"
+							style={`font-family: ${opt.cssFont}`}
+						>
+							{opt.sample}
+						</span>
 					</button>
 				{/each}
 			</div>

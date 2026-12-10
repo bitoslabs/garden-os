@@ -220,9 +220,22 @@ export type SurfaceStyle =
 	| 'morphism'
 	| 'high-contrast';
 
+export type FontFamily =
+	| 'default'
+	| 'chanthavong'
+	| 'kom'
+	| 'pixelify'
+	| 'rainy-hearts'
+	| 'system'
+	| 'macos'
+	| 'ios'
+	| 'windows'
+	| 'android';
+
 export interface Settings {
 	appearance: {
 		accentKey: string;
+		fontFamily: FontFamily;
 		fontScale: 'sm' | 'base' | 'lg' | 'xl';
 		density: 'comfortable' | 'compact';
 		radius: 'sharp' | 'normal' | 'soft';
@@ -268,6 +281,7 @@ const LEGACY_DEFAULT_RELAY_URLS = new Set([
 const DEFAULTS: Settings = {
 	appearance: {
 		accentKey: 'lime',
+		fontFamily: 'default',
 		fontScale: 'base',
 		density: 'comfortable',
 		radius: 'normal',
@@ -339,6 +353,11 @@ class SettingsStore {
 	// ---- Appearance ----
 	setAccent(key: string) {
 		this.state.appearance.accentKey = key;
+		this.applyAppearanceForMode();
+		this.saveToStorage();
+	}
+	setFontFamily(fontFamily: FontFamily) {
+		this.state.appearance.fontFamily = fontFamily;
 		this.applyAppearanceForMode();
 		this.saveToStorage();
 	}
@@ -808,6 +827,7 @@ class SettingsStore {
 		document.documentElement.dataset.density = this.state.appearance.density;
 		document.documentElement.dataset.radius = this.state.appearance.radius;
 		document.documentElement.dataset.surface = this.state.appearance.surfaceStyle ?? 'classic';
+		document.documentElement.dataset.font = this.state.appearance.fontFamily ?? 'default';
 	}
 
 	/** Convenience: apply appearance based on the active mode-watcher state. */

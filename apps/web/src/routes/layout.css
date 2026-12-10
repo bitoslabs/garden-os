@@ -12,9 +12,55 @@
    when <html> swaps between `.dark` and `.light`.
    ========================================================================= */
 
+@font-face {
+	font-family: 'Rainy Hearts';
+	src: url('/fonts/rainyhearts.ttf') format('truetype');
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
 @theme static {
 	--font-sans: 'Plus Jakarta Sans', 'Chanthavong', ui-sans-serif, system-ui, sans-serif;
 	--font-display: 'Space Grotesk', 'Chanthavong', ui-sans-serif, system-ui, sans-serif;
+}
+
+/* User-selectable font families (pocket.bitos.space + OS system fonts) */
+html[data-font='chanthavong'] {
+	--font-sans: 'Chanthavong', 'Noto Sans Lao', 'Plus Jakarta Sans', system-ui, sans-serif;
+	--font-display: 'Chanthavong', 'Space Grotesk', 'Noto Sans Lao', system-ui, sans-serif;
+}
+html[data-font='kom'] {
+	--font-sans: 'Kom', 'Noto Sans Lao', 'Plus Jakarta Sans', system-ui, sans-serif;
+	--font-display: 'Kom', 'Space Grotesk', 'Noto Sans Lao', system-ui, sans-serif;
+}
+html[data-font='pixelify'] {
+	--font-sans: 'Pixelify Sans', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+	--font-display: 'Pixelify Sans', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+}
+html[data-font='rainy-hearts'] {
+	--font-sans: 'Rainy Hearts', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+	--font-display: 'Rainy Hearts', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+}
+html[data-font='system'] {
+	--font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Chanthavong', 'Noto Sans Lao', sans-serif;
+	--font-display: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Chanthavong', 'Noto Sans Lao', sans-serif;
+}
+html[data-font='macos'] {
+	--font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', 'Chanthavong', 'Noto Sans Lao', sans-serif;
+	--font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', 'Chanthavong', 'Noto Sans Lao', sans-serif;
+}
+html[data-font='ios'] {
+	--font-sans: '-apple-system', 'SF Pro Rounded', 'SF Pro Text', BlinkMacSystemFont, 'Chanthavong', 'Noto Sans Lao', sans-serif;
+	--font-display: '-apple-system', 'SF Pro Rounded', 'SF Pro Display', BlinkMacSystemFont, 'Chanthavong', 'Noto Sans Lao', sans-serif;
+}
+html[data-font='windows'] {
+	--font-sans: 'Segoe UI Variable', 'Segoe UI', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+	--font-display: 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', 'Chanthavong', 'Noto Sans Lao', sans-serif;
+}
+html[data-font='android'] {
+	--font-sans: 'Roboto', 'Noto Sans', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
+	--font-display: 'Roboto', 'Noto Sans', 'Chanthavong', 'Noto Sans Lao', system-ui, sans-serif;
 }
 
 /* --------------------------------------------------------------------------
@@ -1076,6 +1122,57 @@ body {
 	color: var(--fg);
 }
 html[data-density='compact'] .nav-item {
+	padding-top: 0.375rem;
+	padding-bottom: 0.375rem;
+}
+
+/* Global Display Density: Compact mode (more data per screen across cards, tables & grids) */
+html[data-density='compact'] {
+	--list-workspace-inset: 0.9rem;
+}
+html[data-density='compact'] .bento-card.p-6,
+html[data-density='compact'] .glass.p-6 {
+	padding: 1rem !important;
+}
+html[data-density='compact'] .bento-card.p-5,
+html[data-density='compact'] .glass.p-5 {
+	padding: 0.85rem !important;
+}
+html[data-density='compact'] .bento-card.p-4,
+html[data-density='compact'] .glass.p-4 {
+	padding: 0.7rem !important;
+}
+html[data-density='compact'] .list-workspace thead th {
+	height: 2.2rem;
+	padding-top: 0.35rem;
+	padding-bottom: 0.35rem;
+}
+html[data-density='compact'] .list-workspace tbody tr {
+	height: 3rem;
+}
+html[data-density='compact'] .list-workspace td {
+	padding-top: 0.4rem;
+	padding-bottom: 0.4rem;
+}
+html[data-density='compact'] main .gap-6 {
+	gap: 0.9rem;
+}
+html[data-density='compact'] main .gap-5 {
+	gap: 0.75rem;
+}
+html[data-density='compact'] main .gap-4 {
+	gap: 0.65rem;
+}
+html[data-density='compact'] main .space-y-6 > :not(:last-child) {
+	margin-bottom: 0.9rem;
+}
+html[data-density='compact'] main .space-y-5 > :not(:last-child) {
+	margin-bottom: 0.75rem;
+}
+html[data-density='compact'] main .space-y-4 > :not(:last-child) {
+	margin-bottom: 0.65rem;
+}
+html[data-density='compact'] .input-glass {
 	padding-top: 0.375rem;
 	padding-bottom: 0.375rem;
 }
